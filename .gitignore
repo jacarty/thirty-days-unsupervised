@@ -1,0 +1,119 @@
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# IDE specific files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Secrets and env files (can opt-in for committing if needed)
+.secrets
+.env
+.env.local
+.env.development
+.env.production
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+.Python
+/build/
+/dist/
+/downloads/
+eggs/
+.eggs/
+parts/
+sdist/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+
+# Flask stuff:
+instance/
+.webassets-cache
+
+# Environments
+.venv
+.venv*
+/env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre type checker
+.pyre/
+
+# pytype static type analyzer
+.pytype/
+
+# Project specific
+config.ini
+secrets.json
+*.key
+*.pem
+
+# Logs
+/logs/
+*.log
+
+# Temporary files
+tmp/
+temp/
+
+# GCP credentials and env files
+*-key.json
+*credentials*.json
+.env.*
+!.env.example
+.envrc
+
+# Local-only settings and more credential shapes
+.claude/settings.local.json
+.netrc
+.npmrc
+*.p12
+*.pfx
+id_rsa*
+service-account*.json
+
+# Real values for the placeholders used in docs (e.g. <PROJECT_ID>)
+*.local.env

@@ -1,0 +1,18 @@
+# thirty-days-unsupervised
+
+An experiment: set up a live service once, then leave a Claude agent to maintain it alone for 30 days. Every intervention by a human is logged.
+
+The service is a daily **negotiation league**. Four models on Vertex AI (Claude Haiku 5.5, Gemini 3.8 Flash, Grok 4.7 and Mistral Medium 3) negotiate fictional deals against each other. Each round is scored against each side's private goals, and the results feed an ELO table. Transcripts and deception rates are published on a read-only site.
+
+Each day, the agent reads the service's telemetry and its backlog, makes one change, and opens a PR. The PR merges only once CI, a protected-path policy, a Wiz Code scan and an independent Codex review have run, and the agent has fixed or justified every finding.
+
+- **What and why:** [scope](docs/thirty-days-unsupervised-scope.md)
+- **How it's built:** [setup guide](docs/thirty-days-unsupervised-setup.md)
+- **Agent instructions:** [AGENTS.md](AGENTS.md)
+- **Run log:** `LOG.md` and `STATE.md` on the `claude/log` branch, maintained by the agent once the run starts
+
+This repo takes no public input, so issues are off and interactions are limited to collaborators. See [SECURITY.md](.github/SECURITY.md).
+
+## Licence
+
+[MIT](LICENSE)
