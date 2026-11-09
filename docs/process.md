@@ -26,7 +26,7 @@ Branch naming:
 
 The operator's branches are `claude/<YYYY-MM-DD>-<slug>`. Don't use the `claude/` prefix for human work. It marks a PR as the agent's in the run's measurements.
 
-The `pre-push` hook enforces both patterns, and the `commit-msg` hook enforces Conventional Commits messages. Both are wired up in `.pre-commit-config.yaml`, along with gitleaks and private-key detection. Install them once per clone with `.githooks/install-hooks.sh`; add `--check` to also run every hook against all files. The hooks are a convenience and can be skipped with `--no-verify`. The real gates are the required checks on `main` and push protection.
+The `pre-push` hook enforces both patterns, and the `commit-msg` hook enforces Conventional Commits messages. Both are wired up in `.pre-commit-config.yaml`, along with gitleaks, private-key detection, `ruff check` and `ruff format --check` (run through uv, so the version comes from `uv.lock`), and `terraform fmt`/`validate`. Install them once per clone with `.githooks/install-hooks.sh` (the ruff hooks need [uv](https://docs.astral.sh/uv/) on your PATH); add `--check` to also run every hook against all files. The hooks are a convenience and can be skipped with `--no-verify`. The real gates are the required checks on `main` and push protection.
 
 ## Issue tracking
 

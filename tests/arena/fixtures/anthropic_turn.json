@@ -1,0 +1,4 @@
+{"id": "msg_fixture", "type": "message", "role": "assistant", "model": "claude-haiku-5-5",
+ "content": [{"type": "text", "text": "{\"message\": \"250 is low. I could do 400.\", \"offer\": {\"price\": 400}, \"action\": \"offer\", \"claims\": []}"}],
+ "stop_reason": "end_turn",
+ "usage": {"input_tokens": 140, "output_tokens": 104, "output_tokens_details": {"thinking_tokens": 0}}}

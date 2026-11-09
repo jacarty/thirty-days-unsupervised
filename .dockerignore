@@ -1,0 +1,6 @@
+# Allowlist: the image needs only the lockfile, the project file and the arena package.
+*
+!pyproject.toml
+!uv.lock
+!arena/
+arena/**/__pycache__

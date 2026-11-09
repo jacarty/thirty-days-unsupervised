@@ -1,0 +1,3 @@
+{"candidates": [{"content": {"role": "model", "parts": [{"text": "{\"message\": \"Deal.\", \"offer\": {\"price\": null}, \"action\": \"accept\"}"}]},
+                 "finish_reason": "STOP"}],
+ "usage_metadata": {"prompt_token_count": 300, "candidates_token_count": 20, "thoughts_token_count": 45, "total_token_count": 365}}

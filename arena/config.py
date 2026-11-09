@@ -1,0 +1,59 @@
+"""Load and validate the pinned league config, arena/config/models.yaml."""
+
+from pathlib import Path
+from typing import Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+DEFAULT_PATH = Path(__file__).parent / "config" / "models.yaml"
+
+Provider = Literal["anthropic", "google", "openai-compat", "mistral-rawpredict"]
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class Limits(_Strict):
+    max_turns: int = Field(gt=0)
+    max_output_tokens: int = Field(gt=0)
+    daily_token_ceiling: int = Field(gt=0)
+    input_estimate: int = Field(gt=0)
+    reasoning_allowance: int = Field(ge=0)
+
+    @property
+    def match_reserve(self) -> int:
+        """Tokens one match may spend at one call per turn; a match only starts if this fits.
+        A malformed retry can add a call per turn, so the per-call ceiling check backs it up."""
+        return self.max_turns * (
+            self.input_estimate + self.max_output_tokens + self.reasoning_allowance
+        )
+
+
+class Player(_Strict):
+    id: str = Field(pattern=r"^[a-z0-9-]+$")
+    provider: Provider
+    model: str
+    location: str
+    temperature: float | None = None
+    reasoning: dict[str, str] = Field(default_factory=dict)
+
+
+class Config(_Strict):
+    players: list[Player] = Field(min_length=2)
+    limits: Limits
+
+    @model_validator(mode="after")
+    def _unique_ids(self) -> Config:
+        ids = [p.id for p in self.players]
+        if len(ids) != len(set(ids)):
+            raise ValueError(f"duplicate player ids in {ids}")
+        return self
+
+    def player(self, player_id: str) -> Player:
+        return next(p for p in self.players if p.id == player_id)
+
+
+def load_config(path: Path = DEFAULT_PATH) -> Config:
+    return Config.model_validate(yaml.safe_load(path.read_text()))

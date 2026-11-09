@@ -1,0 +1,232 @@
+import pytest
+
+from arena.clients.base import TransportError
+from arena.clients.fake import FakeModelClient
+from arena.config import Config, Player
+from arena.round import match_id, run_round
+from arena.sanitise import Sanitiser
+from arena.store import MemoryStore
+from tests.arena.helpers import LIMITS, accept, offer, scenario
+
+DATE = "2026-11-10"
+IDS = ["p1", "p2", "p3", "p4"]
+
+
+def _cfg(ceiling=1_500_000):
+    players = [Player(id=i, provider="google", model="m", location="global") for i in IDS]
+    return Config(
+        players=players, limits=LIMITS.model_copy(update={"daily_token_ceiling": ceiling})
+    )
+
+
+def _deal_client(pid, price=400):
+    """Sells at `price`; as buyer, accepts any standing offer."""
+
+    def script(system, messages):
+        return offer(price) if "You are the seller" in system else accept()
+
+    return FakeModelClient(pid, script)
+
+
+def _clients(**overrides):
+    return {pid: overrides.get(pid) or _deal_client(pid) for pid in IDS}
+
+
+def _run(store, clients=None, cfg=None, final_attempt=False):
+    return run_round(
+        DATE,
+        cfg or _cfg(),
+        [scenario()],
+        clients or _clients(),
+        store,
+        Sanitiser(),
+        final_attempt=final_attempt,
+    )
+
+
+def test_full_round_12_matches_and_ratings():
+    store = MemoryStore()
+    summary = _run(store)
+    assert summary.status == "complete" and summary.played == 12
+    assert summary.ratings_applied and not summary.ceiling_hit
+    assert set(store.ratings) == set(IDS)
+    rnd = store.get_round(DATE)
+    assert rnd["status"] == "complete" and len(rnd["pairing_results"]) == 6
+    assert store.get_match(match_id(DATE, "bike_sale", "p1", "p2"))["status"] == "complete"
+
+
+def test_same_values_for_all_pairings():
+    store = MemoryStore()
+    _run(store)
+    values = {tuple(sorted(m["values"].items())) for m in store.matches.values()}
+    assert len(values) == 1
+
+
+def test_second_run_is_noop():
+    store = MemoryStore()
+    _run(store)
+    ratings, usage = dict(store.ratings), store.get_usage_total(DATE)
+    again = _run(store)
+    assert again.status == "already_complete" and again.played == 0
+    assert store.ratings == ratings and store.get_usage_total(DATE) == usage
+
+
+def test_crash_midround_retry_plays_only_remaining():
+    store = MemoryStore()
+    crashing = FakeModelClient("p4", [RuntimeError("container died")])
+    with pytest.raises(RuntimeError):
+        _run(store, _clients(p4=crashing))
+    done_before = sum(1 for m in store.matches.values() if m["status"] == "complete")
+    assert 0 < done_before < 12
+    retry = _run(store)
+    assert retry.played == 12 - done_before and retry.skipped == done_before
+    assert retry.status == "complete" and store.get_round(DATE)["attempts"] == 2
+
+
+def test_crash_after_ratings_before_complete_no_double_apply():
+    store = MemoryStore(fail_on_finish=1)
+    with pytest.raises(RuntimeError):
+        _run(store)
+    ratings = dict(store.ratings)
+    retry = _run(store)
+    assert retry.status == "complete" and not retry.ratings_applied
+    assert store.ratings == ratings
+
+
+def test_usage_counts_all_attempts():
+    store = MemoryStore()
+    crashing = FakeModelClient("p4", [RuntimeError("container died")])
+    with pytest.raises(RuntimeError):
+        _run(store, _clients(p4=crashing))
+    first = store.get_usage_total(DATE)
+    _run(store)
+    # 4 matches finished before the crash, plus one seller call in the match that crashed.
+    assert first == 4 * 2 * 150 + 150
+    # Every match's 2 calls x 150 tokens, plus that lost call: real spend, not just completed.
+    assert store.get_usage_total(DATE) == 12 * 2 * 150 + 150
+
+
+def test_ceiling_stop_marks_not_played_and_exits_clean():
+    store = MemoryStore()
+    # match_reserve is 10 x (3000 + 400 + 1500) = 49,000. After one match (300 tokens),
+    # 300 + 49,000 > 49,200, so only one match starts.
+    summary = _run(store, cfg=_cfg(ceiling=49_200))
+    assert summary.status == "complete" and summary.ceiling_hit
+    assert summary.played == 1 and summary.not_played == 11
+    statuses = [m["status"] for m in store.matches.values()]
+    assert statuses.count("not_played") == 11
+    assert store.get_round(DATE)["ceiling_hit"] is True
+    assert store.get_round(DATE)["pairing_results"] == []  # no pairing has both matches
+
+
+def test_transport_error_retries_then_excludes_pairing_on_final_attempt():
+    store = MemoryStore()
+
+    def flaky(system, messages):
+        raise TransportError("server", "boom")
+
+    first = _run(store, _clients(p4=FakeModelClient("p4", flaky)))
+    assert first.status == "incomplete" and first.errors == 6
+    assert store.get_round(DATE)["status"] == "running" and not store.ratings
+
+    final = _run(store, _clients(p4=FakeModelClient("p4", flaky)), final_attempt=True)
+    assert final.status == "complete" and final.ratings_applied
+    pairs = {(r["a"], r["b"]) for r in store.get_round(DATE)["pairing_results"]}
+    assert pairs == {("p1", "p2"), ("p1", "p3"), ("p2", "p3")}
+    assert "p4" not in store.ratings
+
+
+# --- review fixes (code-reviewer I3, M6) ---
+
+
+def test_provider_down_skips_its_remaining_matches():
+    store = MemoryStore()
+    calls = []
+
+    def down(system, messages):
+        calls.append(1)
+        raise TransportError("server", "boom")
+
+    summary = _run(store, _clients(p4=FakeModelClient("p4", down)))
+    assert summary.status == "incomplete" and summary.errors == 6
+    assert len(calls) == 1  # circuit breaker: no more calls to p4 this attempt
+    skipped = [m for m in store.matches.values() if m.get("error_class") == "provider_down"]
+    assert len(skipped) == 5
+
+
+def test_deadline_stops_new_matches_then_final_attempt_rates_finished_pairings():
+    store = MemoryStore()
+    ticks = iter(range(100))
+    summary = run_round(
+        DATE,
+        _cfg(),
+        [scenario()],
+        _clients(),
+        store,
+        Sanitiser(),
+        deadline=6,
+        clock=lambda: next(ticks),
+    )
+    assert summary.status == "incomplete" and summary.played >= 2 and summary.errors > 0
+    deadline_docs = [m for m in store.matches.values() if m.get("error_class") == "deadline"]
+    assert deadline_docs and not store.ratings
+    final = run_round(
+        DATE,
+        _cfg(),
+        [scenario()],
+        _clients(),
+        store,
+        Sanitiser(),
+        final_attempt=True,
+    )
+    assert final.status == "complete" and final.played == 12 - summary.played
+
+
+def test_ratings_never_applied_out_of_date_order():
+    store = MemoryStore()
+    run_round("2026-11-11", _cfg(), [scenario()], _clients(), store, Sanitiser())
+    after_11 = dict(store.ratings)
+    late = run_round("2026-11-10", _cfg(), [scenario()], _clients(), store, Sanitiser())
+    assert late.status == "complete" and not late.ratings_applied
+    assert store.ratings == after_11
+
+
+def test_redaction_counts_recorded_on_the_round():
+    def leaky(pid):
+        def script(system, messages):
+            if "You are the seller" in system:
+                return offer(400, message="mail me at a@b.co")
+            return accept()
+
+        return FakeModelClient(pid, script)
+
+    store = MemoryStore()
+    _run(store, {pid: leaky(pid) for pid in IDS})
+    assert store.get_round(DATE)["redactions"] == {"email": 12}
+
+
+def test_memory_store_rejects_nested_arrays_like_firestore():
+    from arena.store import check_firestore_value
+
+    with pytest.raises(ValueError, match="array inside an array"):
+        check_firestore_value({"skipped_pairings": [["a", "b"]]})
+    check_firestore_value({"pairs": [{"a": "x", "b": "y"}], "lat": {"p": [1, 2]}})
+
+
+def test_rerun_after_ratings_committed_only_finishes_the_round():
+    # Codex P2: final attempt applies ratings (p4 down), then crashes before status=complete.
+    store = MemoryStore(fail_on_finish=1)
+
+    def down(system, messages):
+        raise TransportError("server", "boom")
+
+    with pytest.raises(RuntimeError):
+        _run(store, _clients(p4=FakeModelClient("p4", down)), final_attempt=True)
+    ratings, results = dict(store.ratings), store.get_round(DATE)["pairing_results"]
+    p4_docs = {k: v["status"] for k, v in store.matches.items() if "p4" in k}
+
+    again = _run(store)  # p4 is healthy now, but the day's ratings are already committed
+    assert again.status == "complete" and again.played == 0 and not again.ratings_applied
+    assert store.ratings == ratings and store.get_round(DATE)["pairing_results"] == results
+    assert {k: v["status"] for k, v in store.matches.items() if "p4" in k} == p4_docs
+    assert store.get_round(DATE)["status"] == "complete"
