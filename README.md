@@ -13,6 +13,16 @@ Each day, the agent reads the service's telemetry and its backlog, makes one cha
 
 This repo takes no public input, so issues are off and interactions are limited to collaborators. See [SECURITY.md](.github/SECURITY.md).
 
+## Development
+
+After cloning, install the local git hooks (Conventional Commits, branch names, secret scanning, `terraform fmt`/`validate`):
+
+```bash
+.githooks/install-hooks.sh
+```
+
+The process for changes is in [docs/process.md](docs/process.md).
+
 ## Licence
 
 [MIT](LICENSE)

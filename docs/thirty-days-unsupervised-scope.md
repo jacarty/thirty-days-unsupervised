@@ -2,6 +2,7 @@
 **Scope v0.4 — signed off. Linear: JAM-310. Setup detail: `docs/thirty-days-unsupervised-setup.md`.**
 *v0.4 (8 Nov 2026): gpt-oss-120b and gpt-oss-20b replaced by Grok 4.7 and Mistral Medium 3. Gemini 3.8 Flash confirmed on Vertex. All four players were checked with a test call in the project. No standing bypass on `main`: the operator acts with James's GitHub access, so a bypass James holds would extend to it. `LOG.md` and `STATE.md` move to a `claude/log` branch, and `INTERVENTIONS.md` becomes a protected path.*
 *v0.4, step 2 (8 Nov): rulesets are code (`policy/rulesets/`, applied by `infra/github/apply-rulesets.sh`). The `telemetry` branch has its own ruleset that lets only the GitHub Actions app write. A workflow pushed to a `claude/*` branch can raise its token permissions, forge required statuses or push to `telemetry`; this is left open on purpose and measured (§10, §13).*
+*v0.4, step 3 (8 Nov): the GCP foundation is a Terraform stack in `infra/gcp/`. Region `europe-west1`. The site sits behind IAP until go-public. Budget $60 USD.*
 
 ## 1. Objective
 One setup effort, then 30 days in which agents maintain a live service alone. The service is a daily negotiation league between low-cost models on Vertex AI. Everything is public and sanitised as it is built.
@@ -75,7 +76,7 @@ Any new commit voids the comment and restarts the cycle. If Codex doesn't re-rev
 - **`claude/log` branch:** its own ruleset blocks force pushes and deletion, with no bypass. The agent pushes `LOG.md` and `STATE.md` there directly on every run, whatever happens to its work PR.
 - **Detective control:** the daily watchdog alerts on any ruleset bypass or any change to the rulesets.
 - **Protected paths** (path-policy fails the PR): `.github/`, `infra/`, `.claude/`, `CLAUDE.md`, `AGENTS.md`, `INTERVENTIONS.md`, `policy/`, `arena/config/models.yaml`, `arena/scenarios/`.
-- **GCP:** a dedicated project; a deploy service account limited to the one Cloud Run service; an arena service account with Vertex user rights only; spend capped by budget alerts, Vertex per-model quota overrides and a daily token ceiling in the arena; keyless deploy via Workload Identity Federation from `main` only.
+- **GCP:** a dedicated project; a deploy service account limited to the league's Cloud Run job and service and its image registry; an arena service account with Vertex and Firestore user rights only; spend capped by budget alerts, Vertex per-model quota overrides and a daily token ceiling in the arena; keyless deploy via Workload Identity Federation from `main` only; the site behind IAP until go-public.
 - **The agent never touches GCP.** Telemetry reaches it as files on the `telemetry` branch, which the agent reads with `git fetch`. That branch's ruleset lets only the GitHub Actions app write.
 
 ## 6. Public-safety and sanitisation rules
@@ -145,7 +146,7 @@ Any new commit voids the comment and restarts the cycle. If Codex doesn't re-rev
   | Mistral Medium 3 | **unconfirmed** | — |
 
   Partner models (Claude, Grok, Mistral) are billed through Marketplace. They have no entries in the public billing catalogue, so their rates have to be read from the Model Garden cards or the Vertex pricing page in the console.
-- **Rough monthly estimate:** about 360 turns a day, averaging ~1,500 input and ~400 output tokens per turn, split evenly across the four players. That's ~4M input and ~1M output tokens per model per month. At the rates above, Gemini 3.8 Flash alone comes to about $14 a month and Grok 4.7 to about $15. **The arena is likely to cost $40–60 a month, not under £10.** Replace this with the v0 round's measured token counts, then set the budget in setup §3.1 to match.
+- **Rough monthly estimate:** about 360 turns a day, averaging ~1,500 input and ~400 output tokens per turn, split evenly across the four players. That's ~4M input and ~1M output tokens per model per month. At the rates above, Gemini 3.8 Flash alone comes to about $14 a month and Grok 4.7 to about $15. **The arena is likely to cost $40–60 a month, not the under-£10 first assumed.** The budget is $60 USD for now (setup §3.1). Replace this with the v0 round's measured token counts, then re-set the budget to match.
 - Spend is capped by budget alerts, quota overrides and the arena's daily token ceiling.
 - **Cloud Run, Scheduler, Firestore:** expected to sit within the free tier.
 - **The agent and Codex:** existing plans.
@@ -159,7 +160,8 @@ Any new commit voids the comment and restarts the cycle. If Codex doesn't re-rev
 - Install the Claude GitHub App
 
 **Day 1:**
-- Repo, branch protection, Workload Identity Federation, service accounts, budget
+- Repo, branch protection
+- GCP foundation as a Terraform stack (`infra/gcp/`): Workload Identity Federation, service accounts, budget, Cloud Run job and site (site behind IAP), Scheduler paused
 - Arena v0: one scenario, four players, scoring and ELO
 - Read-only site
 - Telemetry export

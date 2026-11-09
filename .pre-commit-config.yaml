@@ -1,5 +1,4 @@
-# Local hooks. Install once per clone:
-#   uv tool install pre-commit==4.6.2 && pre-commit install
+# Local hooks. Install once per clone with: .githooks/install-hooks.sh
 # These are a convenience, not a gate: they can be skipped with --no-verify.
 # The gates are the required checks on main (ci, path-policy, Wiz, claude-review)
 # and GitHub push protection.
@@ -28,6 +27,18 @@ repos:
 
   - repo: local
     hooks:
+      - id: terraform-fmt
+        name: terraform fmt
+        entry: terraform fmt -check -recursive infra
+        language: system
+        files: \.tf$
+        pass_filenames: false
+      - id: terraform-validate
+        name: terraform validate (no backend, no GCP calls)
+        entry: bash -c 'TF_DATA_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/tdu/tf-validate" terraform -chdir=infra/gcp init -backend=false -input=false -lockfile=readonly >/dev/null && TF_DATA_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/tdu/tf-validate" TF_VAR_project_id=x TF_VAR_github_repo=a/b TF_VAR_repo_id=1 TF_VAR_iap_members="[]" TF_VAR_site_domain=x.example.com TF_VAR_dns_project_id=x TF_VAR_dns_zone=x terraform -chdir=infra/gcp validate'
+        language: system
+        files: ^infra/gcp/.*\.(tf|hcl)$
+        pass_filenames: false
       - id: conventional-commit-msg
         name: conventional commit message
         entry: .githooks/commit-msg
