@@ -24,7 +24,8 @@ class Limits(_Strict):
 
     @property
     def match_reserve(self) -> int:
-        """Worst-case tokens one match can spend; a match only starts if this still fits."""
+        """Tokens one match may spend at one call per turn; a match only starts if this fits.
+        A malformed retry can add a call per turn, so the per-call ceiling check backs it up."""
         return self.max_turns * (
             self.input_estimate + self.max_output_tokens + self.reasoning_allowance
         )

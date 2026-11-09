@@ -11,7 +11,7 @@ def test_url_http_and_www():
 
 
 def test_phone_run():
-    assert Sanitiser().clean("call +44 20 7946 0958 today") == "call +[number] today"
+    assert Sanitiser().clean("call +44 20 7946 0958 today") == "call [number] today"
 
 
 # Key-shaped strings are assembled at runtime so no literal in this file looks like a credential
@@ -53,3 +53,52 @@ def test_counts():
     s.clean("a@b.co and c@d.co, https://x.test")
     assert s.counts["email"] == 2
     assert s.counts["url"] == 1
+
+
+def test_url_followed_by_punctuation_is_fully_redacted():
+    s = Sanitiser()
+    for tail in (".", ",", "!", "?", ";"):
+        out = s.clean(f"see https://example.com/deal{tail} ok")
+        assert "example" not in out and "[url]" in out
+
+
+def test_url_in_parentheses_keeps_closing_bracket():
+    assert Sanitiser().clean("(see https://example.com/a) ok") == "(see [url]) ok"
+
+
+def test_url_trailing_full_stop_is_kept():
+    assert Sanitiser().clean("Visit https://example.com/deal. Then call.") == (
+        "Visit [url]. Then call."
+    )
+
+
+def test_email_inside_sentence_with_trailing_full_stop():
+    assert Sanitiser().clean("Write to ana.k@example.org. Thanks.") == "Write to [email]. Thanks."
+
+
+def test_email_with_multi_label_domain_and_comma():
+    assert Sanitiser().clean("ana@mail.example.co.uk, please") == "[email], please"
+
+
+# --- review fixes (code-reviewer I4, M1) ---
+
+
+def test_dates_ranges_and_price_lists_untouched():
+    for text in ("between 1250 1300", "1250-1300", "350 360 370", "on 2026-11-09", "1200 - 1300"):
+        assert Sanitiser().clean(text) == text
+
+
+def test_phone_shapes_redacted():
+    s = Sanitiser()
+    assert s.clean("ring 020 7946 0958") == "ring [number]"
+    assert s.clean("ring (555) 123-4567") == "ring [number]"
+    assert s.clean("ring 555-123-4567") == "ring [number]"
+    assert s.clean("acct 998877665544") == "acct [number]"
+
+
+def test_service_account_email_fully_redacted():
+    s = Sanitiser(project_terms=["demo-league-123"])
+    out = s.clean("runs as arena-runner@demo-league-123.iam.gserviceaccount.com ok")
+    assert out == "runs as [email] ok"
+    url = s.clean("see https://console.example.test/demo-league-123/x")
+    assert url == "see [url]"

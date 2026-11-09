@@ -1,8 +1,11 @@
 """Map provider and HTTP failures to TransportError classes (used in telemetry)."""
 
+import json
+
 import anthropic
 import httpx
 import openai
+from google.auth import exceptions as google_auth_errors
 from google.genai import errors as genai_errors
 
 from arena.clients.base import TransportError
@@ -38,6 +41,10 @@ def classify_exception(e: Exception) -> TransportError:
     if isinstance(
         e, anthropic.APIConnectionError | openai.APIConnectionError | httpx.TransportError
     ):
+        return TransportError("server", type(e).__name__)
+    if isinstance(e, google_auth_errors.RefreshError):
+        return TransportError("auth", type(e).__name__)
+    if isinstance(e, google_auth_errors.TransportError | json.JSONDecodeError):
         return TransportError("server", type(e).__name__)
     if isinstance(e, genai_errors.APIError):
         return classify_status(int(e.code or 500), type(e).__name__)

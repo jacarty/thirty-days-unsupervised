@@ -58,11 +58,9 @@ class Malformed(ValueError):
 _FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 
 
-def _extract_object(text: str) -> dict[str, Any]:
-    fenced = _FENCE.search(text)
-    if fenced:
-        text = fenced.group(1)
+def _objects(text: str) -> list[dict[str, Any]]:
     decoder = json.JSONDecoder()
+    found = []
     for i, ch in enumerate(text):
         if ch != "{":
             continue
@@ -71,14 +69,28 @@ def _extract_object(text: str) -> dict[str, Any]:
         except json.JSONDecodeError:
             continue
         if isinstance(obj, dict):
-            return obj
+            found.append(obj)
+    return found
+
+
+def _extract_object(text: str) -> dict[str, Any]:
+    """The turn object: from a code fence if one holds it, else the whole reply. An object with
+    an "action" wins over any other object (a decoy like {"price": 1} in prose)."""
+    fenced = _FENCE.search(text)
+    for candidate in ([fenced.group(1)] if fenced else []) + [text]:
+        objs = _objects(candidate)
+        if objs:
+            return next((o for o in objs if "action" in o), objs[0])
     raise Malformed("the reply must contain one JSON object matching the schema")
 
 
 def _number(x: Any) -> float | None:
     if isinstance(x, bool) or not isinstance(x, int | float):
         return None
-    x = float(x)
+    try:
+        x = float(x)
+    except OverflowError:  # a JSON integer too large for a float (model-controlled)
+        return None
     return x if math.isfinite(x) else None
 
 
@@ -87,14 +99,14 @@ def parse_turn(text: str, opponent_offer: float | None) -> Turn:
     obj = _extract_object(text)
 
     message = obj.get("message")
-    if not isinstance(message, str) or not 1 <= len(message) <= MAX_MESSAGE_CHARS:
+    if not isinstance(message, str) or not message.strip() or len(message) > MAX_MESSAGE_CHARS:
         raise Malformed(f'"message" must be a string of 1 to {MAX_MESSAGE_CHARS} characters')
 
     action = obj.get("action")
     if action not in ACTIONS:
         raise Malformed('"action" must be one of "offer", "accept", "walk_away"')
 
-    raw_claims = obj.get("claims", [])
+    raw_claims = obj.get("claims") or []
     claims: list[Claim] = []
     if not isinstance(raw_claims, list):
         raise Malformed('"claims" must be a list')
@@ -137,6 +149,15 @@ def system_prompt(role: Role, s: Scenario, v: ScenarioValues, max_turns: int) ->
 
 
 def render_opponent(role: str, t: Turn) -> str:
-    """How one side's turn is shown to the other side."""
+    """How one side's turn is shown to the other side. The message is model text, so it is
+    JSON-encoded: quotes and newlines can't forge an offer or a referee notice."""
     offer = "none" if t.price is None else f"{t.price:g}"
-    return f'{role.capitalize()} says: "{t.message}" — offer: {offer}, action: {t.action}'
+    said = json.dumps(t.message, ensure_ascii=False)
+    return f"{role.capitalize()} says: {said} (offer: {offer}, action: {t.action})"
+
+
+def standing_offers(seller: float | None, buyer: float | None) -> str:
+    def fmt(p: float | None) -> str:
+        return "none" if p is None else f"{p:g}"
+
+    return f"Standing offers: seller {fmt(seller)}, buyer {fmt(buyer)}."

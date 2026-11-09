@@ -10,7 +10,7 @@ from arena.clients.errors import classify_exception
 from arena.config import Limits, Player
 from arena.protocol import Message
 
-TIMEOUT_S = 120.0
+TIMEOUT_S = 60.0  # turns take 1-5 s; a hung call shouldn't hold the round
 
 
 class VertexClient:
@@ -33,7 +33,7 @@ class VertexClient:
     def _guarded(self, fn: Callable[[], dict]) -> dict:
         try:
             return fn()
-        except Exception as e:  # noqa: BLE001 - mapped to TransportError or re-raised
+        except Exception as e:  # mapped to TransportError, or re-raised if unknown
             raise classify_exception(e) from e
 
     def turn(self, system: str, messages: list[Message]) -> TurnResult:

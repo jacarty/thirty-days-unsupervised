@@ -138,3 +138,47 @@ def test_missing_text_is_empty_not_crash():
     raw = _fx("grok_turn.json")
     raw["choices"][0]["message"]["content"] = None
     assert OpenAICompatClient.parse_response(raw).text == ""
+
+
+def test_gemini_parser_skips_thought_parts():
+    raw = {
+        "candidates": [
+            {
+                "content": {
+                    "role": "model",
+                    "parts": [
+                        {"text": "I should open high.", "thought": True},
+                        {"text": '{"action": "offer"}'},
+                        {"text": "more reasoning", "thought": True},
+                    ],
+                },
+                "finish_reason": "STOP",
+            }
+        ],
+        "usage_metadata": {"prompt_token_count": 10, "candidates_token_count": 5},
+    }
+    r = GeminiClient.parse_response(raw)
+    assert r.text == '{"action": "offer"}'
+
+
+def test_gemini_thought_only_reply_is_empty_text():
+    raw = {"candidates": [{"content": {"parts": [{"text": "hmm", "thought": True}]}}]}
+    assert GeminiClient.parse_response(raw).text == ""
+
+
+def test_gemini_no_candidates_is_empty_not_crash():
+    r = GeminiClient.parse_response({})
+    assert (r.text, r.output_tokens, r.stop_reason) == ("", 0, None)
+
+
+def test_google_auth_and_json_errors_are_classified():
+    import json as _json
+
+    from google.auth import exceptions as gauth
+
+    from arena.clients.errors import classify_exception
+
+    assert classify_exception(gauth.RefreshError("expired")).error_class == "auth"
+    assert classify_exception(gauth.TransportError("dns")).error_class == "server"
+    bad = _json.JSONDecodeError("Expecting value", "", 0)
+    assert classify_exception(bad).error_class == "server"

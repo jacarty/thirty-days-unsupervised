@@ -10,7 +10,9 @@ import argparse
 import logging
 import os
 import sys
-from datetime import UTC, datetime
+import time
+import traceback
+from datetime import UTC, date, datetime
 
 from arena.clients.base import TransportError
 from arena.clients.fake import FakeModelClient, league_script
@@ -22,6 +24,8 @@ from arena.scenarios import load_scenarios
 from arena.store import MemoryStore
 
 JOB_MAX_RETRIES = 1  # infra/gcp/runtime.tf: arena-round max_retries
+JOB_TIMEOUT_S = 1800  # infra/gcp/runtime.tf: arena-round timeout
+DEADLINE_MARGIN_S = 300  # stop new calls early enough to write ratings before the job is killed
 PROBE_SYSTEM = 'Reply only with this JSON and nothing else: {"ok": true}'
 
 
@@ -70,6 +74,7 @@ def cmd_round(args) -> int:
         store,
         Sanitiser(project_terms=terms),
         final_attempt=attempt >= JOB_MAX_RETRIES,
+        deadline=time.monotonic() + JOB_TIMEOUT_S - DEADLINE_MARGIN_S,
     )
     print(
         "round "
@@ -98,6 +103,14 @@ def cmd_probe(args) -> int:
     return 1 if failed else 0
 
 
+def _iso_date(value: str) -> str:
+    """--date becomes a Firestore document ID, so it must be a real YYYY-MM-DD date."""
+    try:
+        return date.fromisoformat(value).isoformat()
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a YYYY-MM-DD date: {value!r}") from None
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
     # HTTP client logs carry full request URLs (with the project ID); keep them out of job logs.
@@ -106,12 +119,21 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m arena")
     sub = parser.add_subparsers(dest="command", required=True)
     r = sub.add_parser("round", help="play or resume the day's round")
-    r.add_argument("--date", default=datetime.now(UTC).date().isoformat())
+    r.add_argument("--date", type=_iso_date, default=datetime.now(UTC).date().isoformat())
     r.add_argument("--store", choices=["firestore", "memory"], default="firestore")
     r.add_argument("--fake", action="store_true", help="scripted players; no model calls")
     sub.add_parser("probe", help="one tiny call per player; writes nothing")
     args = parser.parse_args(argv)
-    return cmd_round(args) if args.command == "round" else cmd_probe(args)
+    try:
+        return cmd_round(args) if args.command == "round" else cmd_probe(args)
+    except Exception:
+        # SDK and Firestore errors can name the project, its number or a service account.
+        # Print the trace for debugging, but through the sanitiser, then exit non-zero so the
+        # job retries (scope §6: identifiers are masked in logs).
+        terms = [os.environ.get("ARENA_PROJECT"), os.environ.get("ARENA_PROJECT_NUMBER")]
+        trace = Sanitiser(project_terms=[t for t in terms if t]).clean(traceback.format_exc())
+        print(trace, file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

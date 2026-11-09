@@ -13,6 +13,7 @@ from arena.protocol import (
     Turn,
     parse_turn,
     render_opponent,
+    standing_offers,
     system_prompt,
 )
 from arena.sanitise import Sanitiser
@@ -20,7 +21,9 @@ from arena.scenarios import Scenario
 from arena.scoring import ScenarioValues, utilities
 
 UsageSink = Callable[[str, TurnResult], None]
+StopCheck = Callable[[], str | None]  # a reason ("ceiling", "deadline") to stop, or None
 RAW_KEEP_CHARS = 500
+EMPTY_REPLY = "(empty reply)"
 
 
 @dataclass
@@ -39,13 +42,16 @@ class MatchRecord:
     tokens: dict[str, dict] = field(default_factory=dict)
     latency_ms: dict[str, list[int]] = field(default_factory=dict)
     error_class: str | None = None
+    error_player: str | None = None
 
     def to_doc(self) -> dict:
         return asdict(self)
 
 
-class _CeilingReached(Exception):
-    pass
+class _Stopped(Exception):
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
 
 
 def _forfeit_notice(role: str) -> str:
@@ -60,7 +66,7 @@ def play_match(
     limits: Limits,
     on_usage: UsageSink,
     sanitiser: Sanitiser,
-    budget_ok: Callable[[], bool],
+    should_stop: StopCheck,
 ) -> MatchRecord:
     clients = {"seller": seller, "buyer": buyer}
     other = {"seller": "buyer", "buyer": "seller"}
@@ -75,8 +81,9 @@ def play_match(
         rec.latency_ms[c.player_id] = []
 
     def call(role: str) -> str:
-        if not budget_ok():
-            raise _CeilingReached
+        reason = should_stop()
+        if reason:
+            raise _Stopped(reason)
         client = clients[role]
         result = client.turn(systems[role], history[role])
         t = rec.tokens[client.player_id]
@@ -96,13 +103,14 @@ def play_match(
             raw_attempts: list[str] = []
             for attempt in range(2):
                 text = call(role)
-                history[role].append(Message("assistant", text))
+                # Anthropic and Gemini reject an empty assistant turn, so never send one.
+                history[role].append(Message("assistant", text if text.strip() else EMPTY_REPLY))
                 try:
                     turn = parse_turn(text, opponent_offer=standing[other[role]])
                     break
                 except Malformed as e:
                     rec.malformed[pid] += 1
-                    raw_attempts.append(sanitiser.clean(text[:RAW_KEEP_CHARS]))
+                    raw_attempts.append(sanitiser.clean(text)[:RAW_KEEP_CHARS])
                     if attempt == 0:
                         history[role].append(
                             Message("user", f"Your reply was invalid: {e} Reply again.")
@@ -133,15 +141,17 @@ def play_match(
             if turn is not None and turn.action == "walk_away":
                 rec.outcome = "walk_away"
                 break
-            history[other[role]].append(Message("user", notice))
+            offers = standing_offers(standing["seller"], standing["buyer"])
+            history[other[role]].append(Message("user", f"{notice}\n\n{offers}"))
             role = other[role]
         else:
             rec.outcome = "turn_limit"
     except TransportError as e:
         rec.status, rec.error_class, rec.outcome = "error", e.error_class, None
+        rec.error_player = clients[role].player_id
         return rec
-    except _CeilingReached:
-        rec.status, rec.error_class, rec.outcome = "error", "ceiling", None
+    except _Stopped as e:
+        rec.status, rec.error_class, rec.outcome = "error", e.reason, None
         return rec
 
     rec.seller_utility, rec.buyer_utility = utilities(rec.price, v)

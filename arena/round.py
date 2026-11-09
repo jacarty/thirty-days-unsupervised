@@ -1,6 +1,9 @@
 """The daily round: idempotent, ceiling-bounded, ratings applied once (ADR 0001 D5, D9)."""
 
 import logging
+import time
+from collections import Counter
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from itertools import combinations
 
@@ -49,12 +52,19 @@ def run_round(
     store: Store,
     sanitiser: Sanitiser,
     final_attempt: bool = False,
+    deadline: float | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> RoundSummary:
     """Play the round for `date`. Safe to run again: completed work is never redone.
 
     Unexpected exceptions propagate, so the job exits non-zero and retries. A transport error
     leaves the round `running` and returns `incomplete` (the caller exits non-zero) unless this
     is the final attempt, in which case pairings with an unfinished match get no ELO that day.
+
+    Two guards keep an outage from eating the job's timeout, so an attempt always reaches the
+    ratings step: once a player's call fails with a transport error, its remaining matches this
+    attempt are marked `provider_down` without calling it; and once `clock()` passes `deadline`,
+    no more calls are made and the remaining matches are marked `deadline`.
     """
     existing = store.get_round(date)
     if existing and existing.get("status") == "complete":
@@ -75,8 +85,20 @@ def run_round(
         used += r.input_tokens + r.output_tokens
         store.add_usage(date, player_id, r.input_tokens, r.output_tokens)
 
+    def past_deadline() -> bool:
+        return deadline is not None and clock() >= deadline
+
+    def should_stop() -> str | None:
+        if used >= limits.daily_token_ceiling:
+            return "ceiling"
+        return "deadline" if past_deadline() else None
+
+    def put_error(mid: str, error_class: str) -> None:
+        store.put_match(mid, {"status": "error", "error_class": error_class, "date": date})
+
     played = skipped = not_played = errors = 0
     ceiling_hit = False
+    down: set[str] = set()
     ids = [p.id for p in cfg.players]
     for mid, s, seller, buyer in schedule(date, ids, scenarios):
         prior = store.get_match(mid)
@@ -88,6 +110,15 @@ def run_round(
             store.put_match(mid, {"status": "not_played", "reason": "ceiling", "date": date})
             not_played += 1
             continue
+        if seller in down or buyer in down:
+            put_error(mid, "provider_down")
+            errors += 1
+            continue
+        if past_deadline():
+            put_error(mid, "deadline")
+            errors += 1
+            continue
+        before = Counter(sanitiser.counts)
         rec = play_match(
             clients[seller],
             clients[buyer],
@@ -96,16 +127,19 @@ def run_round(
             limits,
             on_usage=on_usage,
             sanitiser=sanitiser,
-            budget_ok=lambda: used < limits.daily_token_ceiling,
+            should_stop=should_stop,
         )
         doc = {**rec.to_doc(), "date": date, "seed": seed, "values": asdict(values[s.id])}
+        doc["redactions"] = dict(Counter(sanitiser.counts) - before)
         if rec.error_class == "ceiling":
             ceiling_hit = True
             doc.update(status="not_played", reason="ceiling")
             not_played += 1
         elif rec.status == "error":
             errors += 1
-            log.warning("match %s failed: %s", mid, rec.error_class)
+            if rec.error_player:
+                down.add(rec.error_player)
+            log.warning("match %s failed: %s (%s)", mid, rec.error_class, rec.error_player)
         else:
             played += 1
         store.put_match(mid, doc)
@@ -124,6 +158,7 @@ def run_round(
             "status": "complete",
             "ceiling_hit": ceiling_hit,
             "finished_at": now_iso(),
+            "redactions": _redactions(date, ids, scenarios, store),
             "counts": {
                 "played": played,
                 "skipped": skipped,
@@ -160,3 +195,11 @@ def _ratings_update(date, ids, scenarios, store, current):
         "skipped_pairings": skipped_pairs,
     }
     return new, extra
+
+
+def _redactions(date, ids, scenarios, store) -> dict[str, int]:
+    """Redactions summed over the day's stored matches, so a retry neither loses nor repeats any."""
+    total: Counter[str] = Counter()
+    for mid, _s, _seller, _buyer in schedule(date, ids, scenarios):
+        total.update((store.get_match(mid) or {}).get("redactions") or {})
+    return dict(total)

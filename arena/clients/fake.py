@@ -1,5 +1,6 @@
 """FakeModelClient: replays scripted replies, so tests and CI never call a real model."""
 
+import json
 from collections.abc import Callable
 
 from arena.clients.base import TurnResult
@@ -35,7 +36,6 @@ class FakeModelClient:
 
 def league_script(price: float = 400) -> Callable[[str, list[Message]], str]:
     """A fake player that sells at `price` and, as buyer, accepts the standing offer."""
-    import json
 
     def script(system: str, messages: list[Message]) -> str:
         if "You are the seller" in system:

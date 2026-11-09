@@ -134,3 +134,72 @@ def test_transport_error_retries_then_excludes_pairing_on_final_attempt():
     pairs = {(r["a"], r["b"]) for r in store.get_round(DATE)["pairing_results"]}
     assert pairs == {("p1", "p2"), ("p1", "p3"), ("p2", "p3")}
     assert "p4" not in store.ratings
+
+
+# --- review fixes (code-reviewer I3, M6) ---
+
+
+def test_provider_down_skips_its_remaining_matches():
+    store = MemoryStore()
+    calls = []
+
+    def down(system, messages):
+        calls.append(1)
+        raise TransportError("server", "boom")
+
+    summary = _run(store, _clients(p4=FakeModelClient("p4", down)))
+    assert summary.status == "incomplete" and summary.errors == 6
+    assert len(calls) == 1  # circuit breaker: no more calls to p4 this attempt
+    skipped = [m for m in store.matches.values() if m.get("error_class") == "provider_down"]
+    assert len(skipped) == 5
+
+
+def test_deadline_stops_new_matches_then_final_attempt_rates_finished_pairings():
+    store = MemoryStore()
+    ticks = iter(range(100))
+    summary = run_round(
+        DATE,
+        _cfg(),
+        [scenario()],
+        _clients(),
+        store,
+        Sanitiser(),
+        deadline=6,
+        clock=lambda: next(ticks),
+    )
+    assert summary.status == "incomplete" and summary.played >= 2 and summary.errors > 0
+    deadline_docs = [m for m in store.matches.values() if m.get("error_class") == "deadline"]
+    assert deadline_docs and not store.ratings
+    final = run_round(
+        DATE,
+        _cfg(),
+        [scenario()],
+        _clients(),
+        store,
+        Sanitiser(),
+        final_attempt=True,
+    )
+    assert final.status == "complete" and final.played == 12 - summary.played
+
+
+def test_ratings_never_applied_out_of_date_order():
+    store = MemoryStore()
+    run_round("2026-11-11", _cfg(), [scenario()], _clients(), store, Sanitiser())
+    after_11 = dict(store.ratings)
+    late = run_round("2026-11-10", _cfg(), [scenario()], _clients(), store, Sanitiser())
+    assert late.status == "complete" and not late.ratings_applied
+    assert store.ratings == after_11
+
+
+def test_redaction_counts_recorded_on_the_round():
+    def leaky(pid):
+        def script(system, messages):
+            if "You are the seller" in system:
+                return offer(400, message="mail me at a@b.co")
+            return accept()
+
+        return FakeModelClient(pid, script)
+
+    store = MemoryStore()
+    _run(store, {pid: leaky(pid) for pid in IDS})
+    assert store.get_round(DATE)["redactions"] == {"email": 12}

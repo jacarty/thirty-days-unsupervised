@@ -34,6 +34,7 @@ class MemoryStore:
         self.matches: dict[str, dict] = {}
         self.usage: dict[str, dict] = {}
         self.ratings: dict[str, float] = {}
+        self.ratings_as_of: str | None = None
         self._fail_on_finish = fail_on_finish
 
     def get_round(self, date):
@@ -64,10 +65,11 @@ class MemoryStore:
 
     def apply_ratings(self, date, fn):
         r = self.rounds[date]
-        if r.get("ratings_applied"):
+        if r.get("ratings_applied") or (self.ratings_as_of or "") > date:
             return False
         new, extra = fn(dict(self.ratings))
         self.ratings = dict(new)
+        self.ratings_as_of = date
         r.update(copy.deepcopy(extra), ratings_applied=True)
         return True
 
@@ -145,6 +147,8 @@ class FirestoreStore:
             if rnd.get("ratings_applied"):
                 return False
             current = ratings_ref.get(transaction=transaction).to_dict() or {}
+            if (current.get("as_of") or "") > date:
+                return False  # never apply an older day over a newer one
             new, extra = fn(dict(current.get("ratings", {})))
             transaction.set(ratings_ref, {"ratings": new, "as_of": date})
             transaction.set(round_ref, {**extra, "ratings_applied": True}, merge=True)

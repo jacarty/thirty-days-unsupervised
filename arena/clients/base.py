@@ -10,6 +10,7 @@ from arena.protocol import Message
 
 ErrorClass = Literal["rate_limited", "server", "timeout", "bad_request", "auth"]
 RETRYABLE: frozenset[str] = frozenset({"rate_limited", "server", "timeout"})
+MAX_RETRY_AFTER_S = 60.0  # a huge Retry-After must not eat the job's 30-minute timeout
 
 
 @dataclass(frozen=True)
@@ -27,7 +28,9 @@ class TurnResult:
 class TransportError(Exception):
     """The call failed for a reason that isn't the model's reply (network, quota, server)."""
 
-    def __init__(self, error_class: ErrorClass, message: str, retry_after: float | None = None):
+    def __init__(
+        self, error_class: ErrorClass, message: str, retry_after: float | None = None
+    ) -> None:
         super().__init__(f"{error_class}: {message}")
         self.error_class = error_class
         self.retry_after = retry_after
@@ -53,6 +56,9 @@ def with_retries[T](
         except TransportError as e:
             if e.error_class not in RETRYABLE or i == attempts:
                 raise
-            delay = e.retry_after if e.retry_after is not None else base * 2**i
+            if e.retry_after is not None:
+                delay = min(e.retry_after, MAX_RETRY_AFTER_S)
+            else:
+                delay = base * 2**i
             sleep(delay + (0 if e.retry_after is not None else random.random() * base))  # noqa: S311
     raise AssertionError("unreachable")

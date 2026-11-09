@@ -10,11 +10,19 @@ from collections import Counter
 from collections.abc import Iterable
 
 _EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-_URL = re.compile(r"(?:https?://|www\.)[^\s<>\"')\]]+", re.IGNORECASE)
+# A URL may not end in sentence punctuation, so "see https://x.test/a." keeps its full stop.
+_URL = re.compile(r"(?:https?://|www\.)[^\s<>\"')\]]*[^\s<>\"')\].,;:!?]", re.IGNORECASE)
 _KNOWN_KEYS = re.compile(r"AIza[0-9A-Za-z_-]{30,}|sk-[A-Za-z0-9_-]{16,}")
 _TOKEN = re.compile(r"[A-Za-z0-9_+/=-]{21,}")
-# 7+ digits, optionally separated by single spaces or dashes: phone numbers, account numbers.
-_DIGIT_RUN = re.compile(r"\d(?:[ -]?\d){6,}")
+# Phone- and account-shaped numbers only, so prices, price ranges and dates stay readable:
+# international (+44 20 7946 0958), trunk-prefixed (020 7946 0958), North American
+# ((555) 123-4567, 555-123-4567), or any bare run of 7+ digits.
+_NUMBER = re.compile(
+    r"\+\d(?:[ -]?\d){6,}"
+    r"|\b0\d(?:[ -]?\d){5,}"
+    r"|(?:\(\d{3}\)|\b\d{3})[ -]\d{3}-\d{4}\b"
+    r"|\b\d{7,}\b"
+)
 
 MIN_ENTROPY_BITS = 3.5
 
@@ -57,10 +65,11 @@ class Sanitiser:
         return pattern.sub(repl, text)
 
     def clean(self, text: str) -> str:
-        if self._project is not None:
-            text = self._sub(self._project, "project", text)
+        # Emails and URLs first, so one containing the project ID is redacted whole.
         text = self._sub(_EMAIL, "email", text)
         text = self._sub(_URL, "url", text)
+        if self._project is not None:
+            text = self._sub(self._project, "project", text)
         text = self._sub(_KNOWN_KEYS, "key", text)
         text = self._sub(_TOKEN, "key", text, keep=_looks_like_key)
-        return self._sub(_DIGIT_RUN, "number", text)
+        return self._sub(_NUMBER, "number", text)
