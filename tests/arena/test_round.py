@@ -211,3 +211,22 @@ def test_memory_store_rejects_nested_arrays_like_firestore():
     with pytest.raises(ValueError, match="array inside an array"):
         check_firestore_value({"skipped_pairings": [["a", "b"]]})
     check_firestore_value({"pairs": [{"a": "x", "b": "y"}], "lat": {"p": [1, 2]}})
+
+
+def test_rerun_after_ratings_committed_only_finishes_the_round():
+    # Codex P2: final attempt applies ratings (p4 down), then crashes before status=complete.
+    store = MemoryStore(fail_on_finish=1)
+
+    def down(system, messages):
+        raise TransportError("server", "boom")
+
+    with pytest.raises(RuntimeError):
+        _run(store, _clients(p4=FakeModelClient("p4", down)), final_attempt=True)
+    ratings, results = dict(store.ratings), store.get_round(DATE)["pairing_results"]
+    p4_docs = {k: v["status"] for k, v in store.matches.items() if "p4" in k}
+
+    again = _run(store)  # p4 is healthy now, but the day's ratings are already committed
+    assert again.status == "complete" and again.played == 0 and not again.ratings_applied
+    assert store.ratings == ratings and store.get_round(DATE)["pairing_results"] == results
+    assert {k: v["status"] for k, v in store.matches.items() if "p4" in k} == p4_docs
+    assert store.get_round(DATE)["status"] == "complete"

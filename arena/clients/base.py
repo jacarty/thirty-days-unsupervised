@@ -10,6 +10,7 @@ from arena.protocol import Message
 
 ErrorClass = Literal["rate_limited", "server", "timeout", "bad_request", "auth"]
 RETRYABLE: frozenset[str] = frozenset({"rate_limited", "server", "timeout"})
+DEFAULT_RETRIES = 3
 MAX_RETRY_AFTER_S = 60.0  # a huge Retry-After must not eat the job's 30-minute timeout
 
 
@@ -45,7 +46,7 @@ class ModelClient(Protocol):
 def with_retries[T](
     fn: Callable[[], T],
     *,
-    attempts: int = 3,
+    attempts: int = DEFAULT_RETRIES,
     base: float = 1.0,
     sleep: Callable[[float], None] = time.sleep,
 ) -> T:

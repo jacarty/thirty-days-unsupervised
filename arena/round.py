@@ -70,6 +70,21 @@ def run_round(
     if existing and existing.get("status") == "complete":
         log.info("round %s already complete; nothing to do", date)
         return RoundSummary(date=date, status="already_complete")
+    if existing and existing.get("ratings_applied"):
+        # The day's ratings are committed but the round wasn't marked complete (a crash in
+        # between). Replaying matches now would make them disagree with those ratings, so only
+        # finish the round.
+        log.info("round %s ratings already applied; finishing without replaying", date)
+        ids = [p.id for p in cfg.players]
+        store.finish_round(
+            date,
+            {
+                "status": "complete",
+                "finished_at": now_iso(),
+                "redactions": _redactions(date, ids, scenarios, store),
+            },
+        )
+        return RoundSummary(date=date, status="complete")
 
     limits = cfg.limits
     seed = round_seed(date)

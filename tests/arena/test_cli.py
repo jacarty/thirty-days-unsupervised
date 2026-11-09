@@ -107,3 +107,13 @@ def test_unexpected_error_prints_scrubbed_trace_and_exits_1(monkeypatch, capsys)
     assert "RuntimeError" in err and "Traceback" in err
     assert "demo-league-123" not in err and "998877665544" not in err
     assert "gserviceaccount" not in err
+
+
+def test_deadline_margin_covers_a_worst_case_call_and_finishing():
+    import arena.__main__ as cli
+    from arena.clients import base
+    from arena.clients._common import TIMEOUT_S
+
+    retries = 3  # with_retries default
+    worst_call = (retries + 1) * TIMEOUT_S + retries * base.MAX_RETRY_AFTER_S
+    assert cli.DEADLINE_MARGIN_S >= worst_call + cli.FINISH_RESERVE_S

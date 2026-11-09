@@ -475,7 +475,8 @@ Reasoning and sampling were checked with live calls on 9 Nov:
 - **Transport errors:** if a match fails this way, the round stays `running` and the job exits non-zero, so Cloud Run's retry replays it. On that final attempt (`CLOUD_RUN_TASK_ATTEMPT` ≥ 1), pairings with an unfinished match are left out of ELO and the round completes.
 - **Outage guards,** so a down provider can't use up the 30-minute job timeout:
   - *Circuit breaker:* after a transport error from a player, its remaining matches in that attempt are recorded `error` with class `provider_down`, without calling it.
-  - *Deadline:* the job timeout (1800 s) less a 300 s margin, measured from start. Past it, no calls are made and the remaining matches are recorded `error` with class `deadline`.
+  - *Deadline:* the job timeout (1800 s) less a 540 s margin, measured from start. The margin covers one worst-case call started just before the deadline (4 tries × 60 s plus 3 capped `Retry-After` waits × 60 s = 420 s) plus 120 s to write ratings; `arena/__main__.py` derives it from the client constants. Past it, no calls are made and the remaining matches are recorded `error` with class `deadline`.
+  - *Ratings already committed:* if a crash leaves the round `running` after its ratings were applied, the next run only marks it complete. It doesn't replay matches, which would then disagree with the ratings.
   - Both count as errors, so the attempt exits non-zero and the retry plays those matches. On the final attempt, ratings are applied without the unfinished pairings.
   - A call times out after 60 s, and `Retry-After` is capped at 60 s.
 - **Date order:** ratings are never applied out of date order. If `ratings/current.as_of` is later than the round's date, the update is skipped.
@@ -510,7 +511,7 @@ Reasoning and sampling were checked with live calls on 9 Nov:
 
   A real match averaged about 8.2K tokens, so the 49K reserve is deliberately about 6× that. At v1 (36 matches) plus two judge calls per match, a day comes to about 600K tokens, so the 1.5M ceiling stands (scope §11).
 
-**Done when:** one manual round finishes (6 pairings × 2 roles × 1 scenario = 12 matches), writes ratings, stays under the token ceiling, and the unit tests pass for scoring, ELO, the sanitiser and malformed-turn handling. *Met 9 Nov: the round above; `uv run pytest` passes (150 tests).*
+**Done when:** one manual round finishes (6 pairings × 2 roles × 1 scenario = 12 matches), writes ratings, stays under the token ceiling, and the unit tests pass for scoring, ELO, the sanitiser and malformed-turn handling. *Met 9 Nov: the round above; `uv run pytest` passes (152 tests).*
 
 ---
 

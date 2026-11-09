@@ -14,7 +14,8 @@ import time
 import traceback
 from datetime import UTC, date, datetime
 
-from arena.clients.base import TransportError
+from arena.clients._common import TIMEOUT_S
+from arena.clients.base import DEFAULT_RETRIES, MAX_RETRY_AFTER_S, TransportError
 from arena.clients.fake import FakeModelClient, league_script
 from arena.config import load_config
 from arena.protocol import Message
@@ -25,7 +26,12 @@ from arena.store import MemoryStore
 
 JOB_MAX_RETRIES = 1  # infra/gcp/runtime.tf: arena-round max_retries
 JOB_TIMEOUT_S = 1800  # infra/gcp/runtime.tf: arena-round timeout
-DEADLINE_MARGIN_S = 300  # stop new calls early enough to write ratings before the job is killed
+FINISH_RESERVE_S = 120  # writing ratings and marking the round complete
+# The deadline is checked before each call, so one call can still start just before it. The
+# margin covers that call's worst case (every try timing out, every Retry-After at its cap) plus
+# finishing, so the final attempt always writes ratings before the job timeout kills it.
+WORST_CALL_S = (DEFAULT_RETRIES + 1) * TIMEOUT_S + DEFAULT_RETRIES * MAX_RETRY_AFTER_S
+DEADLINE_MARGIN_S = WORST_CALL_S + FINISH_RESERVE_S
 PROBE_SYSTEM = 'Reply only with this JSON and nothing else: {"ok": true}'
 
 
