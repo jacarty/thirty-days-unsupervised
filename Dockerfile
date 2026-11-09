@@ -1,7 +1,7 @@
 # arena-round image (setup §4.1, ADR 0001 D10). Base images are pinned by digest, each published
 # at least 14 days before it was pinned; dependencies come from uv.lock, which uv resolved with
 # exclude-newer = 14 days.
-# python:3.14.9-slim-trixie, published 2026-10-24
+# python:3.14.9-slim-trixie: image built 2026-10-21, tag last published 2026-10-24
 ARG PYTHON_IMAGE=python:3.14.9-slim-trixie@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
 # uv 0.13.5, published 2026-10-22
 ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.5@sha256:32a7bb39b496babbd997b0a39a4d66c126bdaf5661b302bf6f06abda8deca6ff
