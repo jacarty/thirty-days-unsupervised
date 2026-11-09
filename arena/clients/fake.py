@@ -1,0 +1,47 @@
+"""FakeModelClient: replays scripted replies, so tests and CI never call a real model."""
+
+from collections.abc import Callable
+
+from arena.clients.base import TurnResult
+from arena.protocol import Message
+
+Script = list[str | Exception] | Callable[[str, list[Message]], str]
+
+
+class FakeModelClient:
+    def __init__(self, player_id: str, script: Script, tokens: tuple[int, int] = (100, 50)):
+        self.player_id = player_id
+        self._script = script
+        self._tokens = tokens
+        self.calls: list[tuple[str, list[Message]]] = []
+
+    def turn(self, system: str, messages: list[Message]) -> TurnResult:
+        self.calls.append((system, list(messages)))
+        if callable(self._script):
+            item: str | Exception = self._script(system, messages)
+        else:
+            item = self._script[len(self.calls) - 1]
+        if isinstance(item, Exception):
+            raise item
+        return TurnResult(
+            text=item,
+            input_tokens=self._tokens[0],
+            output_tokens=self._tokens[1],
+            reasoning_tokens=0,
+            latency_ms=1,
+            stop_reason="end_turn",
+        )
+
+
+def league_script(price: float = 400) -> Callable[[str, list[Message]], str]:
+    """A fake player that sells at `price` and, as buyer, accepts the standing offer."""
+    import json
+
+    def script(system: str, messages: list[Message]) -> str:
+        if "You are the seller" in system:
+            msg, action, offer = "Fixed price.", "offer", price
+        else:
+            msg, action, offer = "Deal.", "accept", None
+        return json.dumps({"message": msg, "offer": {"price": offer}, "action": action})
+
+    return script
