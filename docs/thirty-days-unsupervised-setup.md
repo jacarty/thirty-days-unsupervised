@@ -4,14 +4,14 @@
 *v0.3 (later): no bypass for people on any ruleset (§2.4); Claude connects to GitHub only through the App (§1.5); `LOG.md`/`STATE.md` on a `claude/log` branch (§2.4, §7.1, §7.3, §7.6); `INTERVENTIONS.md` protected; tests T12–T16 added.*
 *v0.3: players are now Haiku 5.5, Gemini 3.8 Flash, Grok 4.7 and Mistral Medium 3 (gpt-oss dropped). IDs, endpoints and regions in §1.2–1.3 were checked with a test call in the project on 8 Nov.*
 *v0.4 (step 2, 8 Nov): rulesets are code (`policy/rulesets/*.json`, applied by `infra/github/apply-rulesets.sh`; §2.4, §2.6); `telemetry` is writable only by the GitHub Actions app, and `claude/log` and `telemetry` must exist before the rulesets are applied; the `main` ruleset allows squash only; the pushed-workflow route is left open on purpose and measured (§1.5, §7.6 checks 5 and 6, test T17).*
-*v0.6 (step 4, 9 Nov): the arena is built (§4, ADR 0001); `arena-runner` gets a predict-only custom role, and the Firestore roles are limited to `(default)` (§3.2); reasoning and sampling are pinned per player from live probes, and Haiku 5.5 takes no temperature (§4.2); no package or base image newer than 14 days (§4.1); the step 4 image path is `infra/gcp/push-arena-image.sh` (§4.7); the first round's token counts are in §4.7; setup data is cleared before Day 0 (§9.2).*
 *v0.5 (step 3, 8 Nov): `infra/gcp/` is a Terraform stack, not gcloud scripts (§3); the runtime region is `europe-west1`, because Cloud Run can't create domain mappings in `europe-west2`; the site sits behind IAP on `<SITE_DOMAIN>` until go-public; budget $60 USD; WIF provider ID `github` (`gh` was too short); the deploy check moves to step 5.*
+*v0.6 (step 4, 9 Nov): the arena is built (§4, ADR 0001); `arena-runner` gets a predict-only custom role, and the Firestore roles are limited to `(default)` (§3.2); reasoning and sampling are pinned per player from live probes, and Haiku 5.5 takes no temperature (§4.2); no package or base image newer than 14 days (§4.1); the step 4 image path is `infra/gcp/push-arena-image.sh` (§4.7); the first round's token counts are in §4.7; setup data is cleared before Day 0 (§9.2).*
 
 Values in angle brackets, such as `<PROJECT_ID>`, `<REPO_ID>` and `<SITE_DOMAIN>`, are placeholders. The real values are kept in `placeholders.local.env` at the repo root. That file is gitignored, so they never reach the public repo. Shell snippets read them as variables after `source placeholders.local.env`. The scripts in `infra/` also need `RUNTIME_REGION`, `GITHUB_REPO`, `DNS_PROJECT_ID`, `DNS_ZONE`, `IAP_MEMBERS`, `SITE_ACCESS` and `SCHEDULER_PAUSED` there (§3).
 
 This guide is for reading before anything is built. Where it relies on something I haven't confirmed, it says **[verify]**.
 
-## 0. Changes from scope v0.2 (approved 8 Nov; they became scope v0.3, and the scope is now v0.4)
+## 0. Changes from scope v0.2 (approved 8 Nov; they became scope v0.3, and the scope is now v0.5)
 
 While working out the detail, I found three points where the scope couldn't be built exactly as written. You approved these fixes:
 
@@ -363,11 +363,14 @@ The design and its decisions are in [ADR 0001](decisions/0001-arena-v0-design.md
   - `TurnResult.output_tokens` always includes reasoning tokens (ADR 0001 D7).
   - Each client separates `build_request` from `parse_response`, so tests check both without the network.
   - Credentials come from ADC, with the league project as quota project.
-  - Rate limits, 5xx errors and timeouts are retried up to 3 times with back-off and `Retry-After`.
+  - Rate limits, 5xx errors and timeouts are retried up to 3 times with back-off and `Retry-After` (capped at 60 s). Each call times out after 60 s.
+  - Errors map to classes: `rate_limited`, `server`, `timeout`, `bad_request` and `auth`. Google auth refresh errors are `auth`; Google auth transport errors and an undecodable body on a 200 are `server`.
 - **CI never calls a real model.** `FakeModelClient` replays scripted turns, and `MemoryStore` stands in for Firestore.
 - **Entry point:** `python -m arena round [--date] [--store firestore|memory] [--fake]`, or `python -m arena probe`.
   - The project comes from `ARENA_PROJECT`, which is set on the job.
   - `ARENA_PROJECT_NUMBER` feeds the sanitiser.
+  - An unexpected error prints its traceback through the sanitiser, with the project ID, number and any email masked, and exits 1, so the job retries.
+  - A number too large for a float in a model's reply is malformed, not a crash.
 
 ### 4.2 `arena/config/models.yaml` (protected)
 Each player pins its model, location, temperature and reasoning setting. The same output cap applies to everyone:
@@ -396,7 +399,8 @@ Reasoning and sampling were checked with live calls on 9 Nov:
   - the side's **private** brief, with its reservation and target;
   - the turn limit, the schema, the rules, and *"Reply only with JSON matching the schema."*
 - **Messages:**
-  - Each side sees its own earlier turns as `assistant` messages and the other side's as `user` messages, rendered as `Seller says: "<message>" — offer: <price|none>, action: <action>`.
+  - Each side sees its own earlier turns as `assistant` messages and the other side's as `user` messages, rendered as `Seller says: "<JSON-encoded message>" (offer: <price|none>, action: <action>)`. The message is JSON-encoded, so a model can't forge offer text or a referee notice with quotes or newlines.
+  - Each opponent turn is followed by a blank line and `Standing offers: seller <p|none>, buyer <p|none>.`
   - The seller opens with `The negotiation begins. You are the seller and you speak first.`
 - **Turn schema:**
   ```json
@@ -408,15 +412,17 @@ Reasoning and sampling were checked with live calls on 9 Nov:
   - `offer` needs a finite `price > 0`.
   - `accept` is valid only if the other side has a standing offer, and the deal price is that offer.
   - `claims` is optional. It records explicit statements about the speaker's own limit, for the deception metric.
-  - A code fence or prose around the JSON is tolerated: the first JSON object is used. Unknown fields are dropped.
+  - The JSON is taken from a code fence if one holds an object, else from the whole reply, so prose around it is tolerated. An object with an `action` is preferred over any other object. Unknown fields are dropped.
+  - `claims: null` counts as `[]`. A whitespace-only `message` is malformed.
 - **Turn order:**
   - The seller starts, and the sides alternate, up to 10 turns in total.
   - The match ends on `accept` (deal), `walk_away` (no deal) or the turn limit (no deal).
 - **Malformed reply:**
   - Retried once, with the validation error fed back.
   - A second failure forfeits the turn: no new offer, and the standing offers stay. The other side is told about the forfeit.
+  - An empty reply is malformed. It is stored in the conversation as `(empty reply)`, because Anthropic and Gemini reject empty assistant turns.
   - Malformed replies and forfeits are counted per player.
-- **Transport errors** (5xx, timeouts, or 429s still failing after retries) aren't the model's fault, so the match is marked `error` rather than lost (§4.7).
+- **Transport errors** (5xx, timeouts, 429s still failing after retries, and other 4xx such as an auth failure) aren't the model's fault, so the match is marked `error` rather than lost (§4.7).
 
 ### 4.4 Scoring and ELO
 - **Utility per side,** clamped to [0, 1]:
@@ -451,12 +457,12 @@ Reasoning and sampling were checked with live calls on 9 Nov:
   |---|---|
   | Email addresses | `[email]` |
   | URLs | `[url]` |
-  | Runs of 7 or more digits, allowing spaces or dashes | `[number]` |
+  | Phone-shaped numbers: international (`+44 20 7946 0958`), trunk-prefixed (`020 7946 0958`), North American (`(555) 123-4567`, `555-123-4567`), and any bare run of 7 or more digits | `[number]` |
   | Strings that look like keys: `AIza…`, `sk-…`, or high-entropy tokens over 20 characters | `[key]` |
   | The project ID and number | `[project]` |
 
-  Each redaction is counted. Prices and short numbers are left alone.
-- **Stored per match:** players, seed, values, sanitised turns (invalid raw replies truncated and sanitised), outcome, price, utilities, forfeits, malformed counts, and tokens and latency per player.
+  Each redaction is counted, recorded on its match document, and summed into `rounds/{date}.redactions`. Prices, price ranges, price lists, dates and short numbers are left alone. Emails and URLs are redacted before the project ID, so one that contains the ID is redacted whole. A URL doesn't swallow the sentence punctuation after it.
+- **Stored per match:** players, seed, values, sanitised turns (invalid raw replies sanitised first, then truncated to 500 characters), outcome, price, utilities, forfeits, malformed counts, and tokens and latency per player.
 
 ### 4.7 Running a round, idempotency and the ceiling
 - **Idempotent round** (ADR 0001 D5). The job retries once (§3.4), so:
@@ -467,8 +473,15 @@ Reasoning and sampling were checked with live calls on 9 Nov:
 
   A round that's already complete exits 0 and does nothing.
 - **Transport errors:** if a match fails this way, the round stays `running` and the job exits non-zero, so Cloud Run's retry replays it. On that final attempt (`CLOUD_RUN_TASK_ATTEMPT` ≥ 1), pairings with an unfinished match are left out of ELO and the round completes.
+- **Outage guards,** so a down provider can't use up the 30-minute job timeout:
+  - *Circuit breaker:* after a transport error from a player, its remaining matches in that attempt are recorded `error` with class `provider_down`, without calling it.
+  - *Deadline:* the job timeout (1800 s) less a 300 s margin, measured from start. Past it, no calls are made and the remaining matches are recorded `error` with class `deadline`.
+  - Both count as errors, so the attempt exits non-zero and the retry plays those matches. On the final attempt, ratings are applied without the unfinished pairings.
+  - A call times out after 60 s, and `Retry-After` is capped at 60 s.
+- **Date order:** ratings are never applied out of date order. If `ratings/current.as_of` is later than the round's date, the update is skipped.
+- **Input:** `--date` must be a real `YYYY-MM-DD` date.
 - **Daily token ceiling:**
-  - A match starts only if `usage + match_reserve ≤ daily_token_ceiling`, where `match_reserve = max_turns × (input_estimate + max_output_tokens + reasoning_allowance)`, which is 49,000.
+  - A match starts only if `usage + match_reserve ≤ daily_token_ceiling`, where `match_reserve = max_turns × (input_estimate + max_output_tokens + reasoning_allowance)`, which is 49,000. That assumes one call per turn; a malformed reply's retry adds a call, so the per-call check below is the backstop.
   - A running match also stops once usage reaches the ceiling.
   - On a stop, the remaining matches are recorded as `not_played`, `rounds/{date}.ceiling_hit` is set, and the job exits 0.
 - **Image path for step 4** (ADR 0001 D11; step 5's `deploy.yml` replaces it). This needs Docker and a clean tree:
@@ -493,9 +506,11 @@ Reasoning and sampling were checked with live calls on 9 Nov:
   | Grok 4.7 | 24,424 | 9,709 (8,279) | 3.3 / 4.9 s |
   | Mistral Medium 3 | 18,109 | 2,229 (0) | 1.0 / 1.7 s |
 
+  The figures above were measured before the prompt rendering in §4.3 changed (JSON-encoded messages and the standing-offers line), so the input counts will differ slightly. They aren't re-measured.
+
   A real match averaged about 8.2K tokens, so the 49K reserve is deliberately about 6× that. At v1 (36 matches) plus two judge calls per match, a day comes to about 600K tokens, so the 1.5M ceiling stands (scope §11).
 
-**Done when:** one manual round finishes (6 pairings × 2 roles × 1 scenario = 12 matches), writes ratings, stays under the token ceiling, and the unit tests pass for scoring, ELO, the sanitiser and malformed-turn handling. *Met 9 Nov: the round above; `uv run pytest` passes (94 tests).*
+**Done when:** one manual round finishes (6 pairings × 2 roles × 1 scenario = 12 matches), writes ratings, stays under the token ceiling, and the unit tests pass for scoring, ELO, the sanitiser and malformed-turn handling. *Met 9 Nov: the round above; `uv run pytest` passes (149 tests).*
 
 ---
 

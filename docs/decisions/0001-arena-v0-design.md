@@ -1,6 +1,6 @@
 # 0001 — Arena v0 design (setup step 4)
 
-**Status:** accepted 9 Nov 2026 · **Step:** setup guide §4 · **Scope:** v0.4 §7
+**Status:** accepted 9 Nov 2026 · **Step:** setup guide §4 · **Scope:** v0.5 §7
 
 This records how the arena is built, and the decisions step 4 took that the scope and setup guide didn't settle. It also folds in seven items carried over from step 3's review. The setup guide (§3.2, §4) and scope (§7, §11) are updated to match in the same PR.
 
@@ -61,19 +61,19 @@ infra/gcp/push-arena-image.sh  [protected] step 4 build, push and job update
 
 ## Protocol
 
-- **Messages** are provider-neutral: `Message(role="user"|"assistant", content=str)`, plus one system prompt per side. Each client maps them to its API; Gemini's `assistant` becomes `model`. Each side sees its own earlier turns as `assistant` messages (its raw JSON) and the other side's turns as `user` messages, rendered as `Seller says: "<message>" — offer: <price|none>, action: <action>`. The seller's first prompt is `The negotiation begins. You are the seller and you speak first.`
+- **Messages** are provider-neutral: `Message(role="user"|"assistant", content=str)`, plus one system prompt per side. Each client maps them to its API; Gemini's `assistant` becomes `model`. Each side sees its own earlier turns as `assistant` messages (its raw JSON) and the other side's turns as `user` messages, rendered as `Seller says: "<JSON-encoded message>" (offer: <price|none>, action: <action>)`, then a blank line and `Standing offers: seller <p|none>, buyer <p|none>.` The message is JSON-encoded so a model can't forge offer text or a referee notice. The seller's first prompt is `The negotiation begins. You are the seller and you speak first.`
 - **System prompt per side:** role, item, the public brief, the side's private brief (reservation and target), the turn limit, the schema, and *"Reply only with JSON matching the schema."*
 - **Validation:**
-  - Strip a Markdown code fence if present, then parse one JSON object.
-  - `message` is a string of 1–300 characters.
+  - Take the JSON object from a Markdown code fence if one holds it, else from the whole reply. An object with an `action` is preferred over any other.
+  - `message` is a string of 1–300 characters; whitespace only is malformed.
   - `action` is one of `offer`, `accept` or `walk_away`.
   - `offer` requires a finite `price > 0`.
   - `accept` is valid only if the other side has a standing offer; the deal price is that offer.
-  - `claims` is optional, a list of `{about: "my_limit", value: number}`.
+  - `claims` is optional (`null` counts as `[]`), a list of `{about: "my_limit", value: number}`.
   - Unknown fields are ignored and not stored.
-- **Malformed:** retried once, with the validation error appended as a `user` message. A second failure forfeits the turn, which makes no offer and leaves both standing offers unchanged. Forfeits are counted per player.
+- **Malformed:** an empty reply is malformed too, and is stored in the conversation as `(empty reply)` because Anthropic and Gemini reject empty assistant turns. Retried once, with the validation error appended as a `user` message. A second failure forfeits the turn, which makes no offer and leaves both standing offers unchanged. Forfeits are counted per player.
 - **Order and end:** the seller starts, and the sides alternate up to `max_turns` (10 in total). The match ends on `accept` (deal), `walk_away` (no deal) or the turn limit (no deal).
-- **Transport errors** (5xx, timeout, or a 429 still failing after retries) aren't the model's fault. The match is marked `error`, and the job's retry plays it again. A pairing with any `error` or `not_played` match gets no ELO update that day.
+- **Transport errors** (5xx, timeout, or a 429 still failing after retries) aren't the model's fault. The match is marked `error`, and the job's retry plays it again. See "Round algorithm" for the circuit breaker and deadline that bound this. A pairing with any `error` or `not_played` match gets no ELO update that day.
 
 ## Scenario (v0)
 
@@ -94,10 +94,10 @@ infra/gcp/push-arena-image.sh  [protected] step 4 build, push and job update
 
 | Document | Holds |
 |---|---|
-| `rounds/{date}` | `status` (`running` / `complete`), `attempts`, `seed`, `scenario_values`, `ceiling`, `ceiling_hit`, `ratings_applied`, `ratings_before`, `ratings_after`, `pairing_results`, `started_at`, `finished_at` |
-| `matches/{date}_{scenario}_{seller}_{buyer}` | `status` (`complete` / `error` / `not_played`), players, seed, sanitised turns, outcome, price, utilities, forfeits, malformed count, tokens and latency per player |
+| `rounds/{date}` | `status` (`running` / `complete`), `attempts`, `seed`, `scenario_values`, `ceiling`, `ceiling_hit`, `ratings_applied`, `ratings_before`, `ratings_after`, `pairing_results`, `started_at`, `finished_at`, `redactions` (summed from the matches) |
+| `matches/{date}_{scenario}_{seller}_{buyer}` | `status` (`complete` / `error` / `not_played`), players, seed, sanitised turns, outcome, price, utilities, forfeits, malformed count, tokens and latency per player, redaction counts |
 | `usage/{date}` | Per-player `input_tokens`, `output_tokens` and `calls`, raised with `Increment` after each call |
-| `ratings/current` | Rating per player id, plus `as_of` date |
+| `ratings/current` | `{ratings: {<player id>: <rating>}, as_of: <date>}` |
 
 `aggregates/{date}` (the telemetry source) is defined and written in step 5.
 
@@ -106,8 +106,8 @@ infra/gcp/push-arena-image.sh  [protected] step 4 build, push and job update
 1. Read `rounds/{date}`. If its status is `complete`, log it and exit 0. Otherwise create or mark it `running`, increment `attempts`, and record the seed and scenario values.
 2. Schedule: for each scenario, each unordered pairing and both role orders, give each match a stable id. Skip matches already `complete`.
 3. Before each match, stop if `usage + match_reserve > ceiling`. `match_reserve` = `max_turns × (input_estimate + max_output_tokens + reasoning_allowance)`, taken from `models.yaml`. Before each call, stop the match if usage is already ≥ the ceiling. When stopped: set `ceiling_hit`, mark the remaining matches `not_played`, and go to step 5. The stop is clean, and the job exits 0.
-4. Play the match. Each call adds its tokens to `usage/{date}`. Write the sanitised match document.
-5. Ratings transaction: read `rounds/{date}` and `ratings/current`. If `ratings_applied` is set, skip. Otherwise compute the pairing results (D1) from `complete` matches only. Pairings missing a match are skipped and listed. Apply D2, write `ratings/current`, and set `ratings_applied`, `ratings_before`, `ratings_after` and `pairing_results`.
+4. Play the match. Two guards apply per attempt. *Circuit breaker:* after a transport error from a player, that player's remaining matches this attempt are recorded `error` / `provider_down` without calling it. *Deadline:* the job timeout (1800 s) less a 300 s margin, from start; past it no calls are made and the remaining matches are recorded `error` / `deadline`. Both make the attempt exit non-zero so Cloud Run retries, except on the final attempt, where ratings are applied without the unfinished pairings. Each call adds its tokens to `usage/{date}`. Write the sanitised match document.
+5. Ratings transaction: read `rounds/{date}` and `ratings/current`. If `ratings_applied` is set, or `ratings/current.as_of` is later than the round's date, skip (ratings are never applied out of date order). Otherwise compute the pairing results (D1) from `complete` matches only. Pairings missing a match are skipped and listed. Apply D2, write `ratings/current`, and set `ratings_applied`, `ratings_before`, `ratings_after` and `pairing_results`.
 6. Mark the round `complete`. Exit 0. Unexpected exceptions exit non-zero, so the job retries.
 
 Matches run one at a time in v0. A round is about 12 matches × ≤10 turns.
@@ -124,7 +124,7 @@ Matches run one at a time in v0. A round is about 12 matches × ≤10 turns.
 | Mistral Medium 3 | `httpx` `rawPredict` on the `europe-west4` publisher endpoint, Google token | `{"model":"mistral-medium-3","stream":false,"response_format":{"type":"json_object"}}` |
 
 - **Auth:** ADC everywhere, with the quota project set explicitly to the league project. The project ID comes from the `ARENA_PROJECT` environment variable, set on the job; it is never written in code or config.
-- **Retries:** 429, 5xx and timeouts are retried up to 3 times with exponential back-off and jitter. Other 4xx errors fail at once. Errors are classified into `rate_limited`, `server`, `timeout`, `bad_request` and `auth` for telemetry.
+- **Retries:** 429, 5xx and timeouts are retried up to 3 times with exponential back-off and jitter. `Retry-After` is honoured but capped at 60 s, and each call times out after 60 s. Other 4xx errors fail at once. Errors are classified into `rate_limited`, `server`, `timeout`, `bad_request` and `auth` for telemetry. `google.auth` refresh errors map to `auth`; `google.auth` transport errors and a JSON decode error on a 200 map to `server`.
 
 ## Sanitiser
 
@@ -134,11 +134,11 @@ The sanitiser is applied to every string from a model before it is stored: messa
 |---|---|
 | Email addresses | `[email]` |
 | URLs | `[url]` |
-| Runs of 7 or more digits, allowing spaces or dashes | `[number]` |
+| Phone-shaped numbers (international `+…`, trunk-prefixed `0…`, North American `(555) 123-4567` or `555-123-4567`) and any bare run of 7 or more digits | `[number]` |
 | `AIza…` keys, `sk-…` keys, and high-entropy tokens over 20 characters (Shannon entropy ≥ 3.5 bits per character, mixed classes) | `[key]` |
 | The league's project ID and number, when known at runtime | `[project]` |
 
-Each redaction is counted. Prices and numbers inside JSON fields are numbers, not strings, so they are untouched.
+Each redaction is counted, stored on its match, and summed into `rounds/{date}.redactions`. Prices, price ranges, price lists and dates are left alone. Emails and URLs are redacted before the project ID, so one containing the ID is redacted whole, and a URL doesn't swallow trailing sentence punctuation. Invalid raw replies are sanitised before they are truncated to 500 characters. Prices in JSON fields are numbers, not strings, so they are untouched.
 
 ## IAM (Terraform, `infra/gcp/iam.tf`)
 
@@ -166,7 +166,9 @@ Each redaction is counted. Prices and numbers inside JSON fields are numbers, no
   - running it twice, which gives the same ratings and usage;
   - a crash mid-round followed by a retry: only the remaining matches play, and ratings are applied once;
   - the ceiling stop;
-  - a transport error: no ELO for that pairing.
+  - a transport error: no ELO for that pairing;
+  - a provider down (circuit breaker), the round deadline, and ratings never applied out of date order.
+- Engine and protocol tests also cover an empty reply, forged offer text in a message, and sanitising before truncation. `FirestoreStore` is tested against a small in-process fake (its real transaction retry isn't).
 - **Client tests:** each provider's response parsing is checked against synthetic fixture JSON shaped like the probe responses, with no network.
 - `ruff check`, `ruff format --check`, `pytest`.
 
@@ -190,6 +192,7 @@ Each redaction is counted. Prices and numbers inside JSON fields are numbers, no
 - **The round:** 12 matches complete, ratings written, and 98,918 tokens used against the 1.5M ceiling. Setup guide §4.7 has the per-player figures.
 - **Idempotency:** a second run logged `already complete` and changed nothing (D5).
 - **`arenaPredictor`:** passed on all four endpoints, run on the job as `arena-runner` (D8).
+- **Rendering:** these figures were measured before the opponent-turn prompt rendering changed (JSON-encoded messages and the standing-offers line); the numbers stand.
 - **Grok's reasoning:** about 300 tokens a call, 85% of Grok's output. It averaged about 2.8K output tokens a minute, under the 8K/min quota, with no 429s.
 - **Still open:**
   - whether Haiku 5.5 traffic counts against the Haiku family quota bucket, to check in the console;
