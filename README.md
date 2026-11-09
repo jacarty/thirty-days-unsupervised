@@ -21,6 +21,17 @@ After cloning, install the local git hooks (Conventional Commits, branch names, 
 .githooks/install-hooks.sh
 ```
 
+The arena (Python 3.14, managed with [uv](https://docs.astral.sh/uv/)):
+
+```bash
+uv sync                                               # install from uv.lock
+uv run ruff check . && uv run ruff format --check .   # lint
+uv run pytest                                         # unit tests; no model calls
+uv run python -m arena round --fake --store memory    # a whole round with scripted players
+```
+
+Real rounds run on the `arena-round` Cloud Run job; see the [setup guide §4.7](docs/thirty-days-unsupervised-setup.md#47-running-a-round-idempotency-and-the-ceiling).
+
 The process for changes is in [docs/process.md](docs/process.md).
 
 ## Licence

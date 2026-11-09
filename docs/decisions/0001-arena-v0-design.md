@@ -185,9 +185,12 @@ Each redaction is counted. Prices and numbers inside JSON fields are numbers, no
   - §11: measured token counts and cost after the round.
 - README: development commands.
 
-## Still to verify on the first round
+## First round (9 Nov)
 
-- Whether Haiku 5.5 traffic counts against the Haiku family quota bucket (setup §1.4).
-- Grok's reasoning tokens against its 8K output/min quota.
-- The `arenaPredictor` role on all four endpoints (`probe`).
-- Real tokens per turn, so the ceiling and the $40–60 estimate can be re-set.
+- **The round:** 12 matches complete, ratings written, and 98,918 tokens used against the 1.5M ceiling. Setup guide §4.7 has the per-player figures.
+- **Idempotency:** a second run logged `already complete` and changed nothing (D5).
+- **`arenaPredictor`:** passed on all four endpoints, run on the job as `arena-runner` (D8).
+- **Grok's reasoning:** about 300 tokens a call, 85% of Grok's output. It averaged about 2.8K output tokens a minute, under the 8K/min quota, with no 429s.
+- **Still open:**
+  - whether Haiku 5.5 traffic counts against the Haiku family quota bucket, to check in the console;
+  - the partner-model rates, before the budget is re-set (scope §11).
