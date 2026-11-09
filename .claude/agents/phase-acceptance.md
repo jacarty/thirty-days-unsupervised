@@ -35,7 +35,7 @@ When invoked:
 - Any **[verify]** item still open in this step is ⚠️, not ✅
 - For code-level items: grep/glob for the implementation, read the relevant files
 - For behaviour-level items: check that the component/handler/route exists and handles the described case
-- For infrastructure items: verify the resource is created or bound in `infra/` scripts or `.github/workflows/`
+- For infrastructure items: verify the resource is created or bound in the Terraform under `infra/` or in `.github/workflows/`
 
 ### What to check for each requirement type
 

@@ -26,7 +26,7 @@ Branch naming:
 
 The operator's branches are `claude/<YYYY-MM-DD>-<slug>`. Don't use the `claude/` prefix for human work. It marks a PR as the agent's in the run's measurements.
 
-The `pre-push` hook enforces both patterns, and the `commit-msg` hook enforces Conventional Commits messages. Both are wired up in `.pre-commit-config.yaml`, along with gitleaks and private-key detection. Install with `uv tool install pre-commit==4.6.2 && pre-commit install`. The hooks are a convenience and can be skipped with `--no-verify`. The real gates are the required checks on `main` and push protection.
+The `pre-push` hook enforces both patterns, and the `commit-msg` hook enforces Conventional Commits messages. Both are wired up in `.pre-commit-config.yaml`, along with gitleaks and private-key detection. Install them once per clone with `.githooks/install-hooks.sh`; add `--check` to also run every hook against all files. The hooks are a convenience and can be skipped with `--no-verify`. The real gates are the required checks on `main` and push protection.
 
 ## Issue tracking
 
@@ -85,10 +85,11 @@ All agents are defined in `.claude/agents/`. This is the policy for **when to in
 | Agent | Trigger: runs if ANY of these are true |
 |---|---|
 | **code-reviewer** | Net diff ≥ 300 lines • touches core logic • touches IAM, auth or permissions • introduces a new function, handler or route • explicitly requested |
-| **devops-reviewer** | Touches `infra/` • touches `.github/workflows/` • changes the Dockerfile or Cloud Run config (runtime, memory, timeout, entry point) |
+| **devops-reviewer** | Touches `infra/` (including any `*.tf` or `.terraform.lock.hcl`) • touches `.github/workflows/` • changes the Dockerfile or Cloud Run config (runtime, memory, timeout, entry point) |
 | **test-generator** | A new public function lands without tests • a new route lands without tests • handler logic grows by more than 100 net lines in a PR • explicitly requested |
 | **doc-generator** | Any non-trivial PR, run after the code-reviewer findings are folded in. It writes doc updates directly to the branch: AGENTS.md drift, README updates, inline docs for new public functions, and ADR drafts for design decisions. |
 | **phase-acceptance** | The PR completes a setup step (only the final PR of the step). It checks the work against that step's requirements and its **Done when** line. |
+| **codex** | **Every PR**, alongside the other pre-PR gates. This includes setup-step PRs and trivial ones. It's a read-only review from a different model family (skill `.claude/skills/codex/`, mode 1 or 2). Its findings are handled like any gate's. If the `codex` CLI is missing or logged out, say so in the PR body; it doesn't block the PR. |
 
 Project-specific triggers, in addition to the above:
 
@@ -118,7 +119,7 @@ Order on the branch:
 - **refactorer:** when explicit refactor work is scoped, such as a dependency upgrade
 - **Explore:** codebase searches beyond what `Grep` or `Glob` can handle
 - **general-purpose:** a fallback for open-ended research
-- **codex** (skill, `.claude/skills/codex/`): a local second opinion from OpenAI Codex, a different model family. Use it for a diff review, or to challenge a plan or ADR. It needs the `codex` CLI logged in on James's machine. If the CLI is missing, skip it and say so in the PR body; it never blocks a PR. It's local only. The operator's Codex review comes from the GitHub integration, and no Codex login goes into the Claude environment.
+- **codex** is no longer ad hoc. It runs at every PR gate (see the pre-PR table). Use the skill ad hoc as well, to challenge a plan or ADR before any code exists. It's local only: the operator's Codex review comes from the GitHub integration, and no Codex login goes into the Claude environment.
 
 ## Exception: trivial-change fast path
 
@@ -128,7 +129,7 @@ If a PR meets **all** of the following:
 - No changes to `infra/`, workflows, protected paths or core logic
 - No new public functions, handlers or routes
 
-...then only the **linter** runs, and it goes straight to commit with no second-opinion agents. This avoids overhead on one-line fixes, typo corrections and small docs tweaks. The remote gates still run.
+...then only the **linter** and **codex** run, and it goes straight to commit with no other second-opinion agents. This avoids overhead on one-line fixes, typo corrections and small docs tweaks. The remote gates still run.
 
 ## Parallel execution
 

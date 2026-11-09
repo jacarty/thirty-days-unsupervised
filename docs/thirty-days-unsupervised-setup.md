@@ -1,11 +1,12 @@
 # Thirty Days Unsupervised — Setup Guide (steps 1–9)
-**Repo:** `jacarty/thirty-days-unsupervised` · **Linear:** JAM-310 · **Scope:** v0.4 · **Draft v0.4, 8 Nov 2026**
+**Repo:** `jacarty/thirty-days-unsupervised` · **Linear:** JAM-310 · **Scope:** v0.4 · **Draft v0.5, 8 Nov 2026**
 *v0.2: operator model Opus 5.5; Python 3.14; telemetry export reads today's round.*
 *v0.3 (later): no bypass for people on any ruleset (§2.4); Claude connects to GitHub only through the App (§1.5); `LOG.md`/`STATE.md` on a `claude/log` branch (§2.4, §7.1, §7.3, §7.6); `INTERVENTIONS.md` protected; tests T12–T16 added.*
 *v0.3: players are now Haiku 5.5, Gemini 3.8 Flash, Grok 4.7 and Mistral Medium 3 (gpt-oss dropped). IDs, endpoints and regions in §1.2–1.3 were checked with a test call in the project on 8 Nov.*
 *v0.4 (step 2, 8 Nov): rulesets are code (`policy/rulesets/*.json`, applied by `infra/github/apply-rulesets.sh`; §2.4, §2.6); `telemetry` is writable only by the GitHub Actions app, and `claude/log` and `telemetry` must exist before the rulesets are applied; the `main` ruleset allows squash only; the pushed-workflow route is left open on purpose and measured (§1.5, §7.6 checks 5 and 6, test T17).*
+*v0.5 (step 3, 8 Nov): `infra/gcp/` is a Terraform stack, not gcloud scripts (§3); the runtime region is `europe-west1`, because Cloud Run can't create domain mappings in `europe-west2`; the site sits behind IAP on `<SITE_DOMAIN>` until go-public; budget $60 USD; WIF provider ID `github` (`gh` was too short); the deploy check moves to step 5.*
 
-Values in angle brackets, such as `<PROJECT_ID>` and `<REPO_ID>`, are placeholders. The real values are kept in `placeholders.local.env` at the repo root. That file is gitignored, so they never reach the public repo. Shell snippets read them as variables after `source placeholders.local.env`.
+Values in angle brackets, such as `<PROJECT_ID>`, `<REPO_ID>` and `<SITE_DOMAIN>`, are placeholders. The real values are kept in `placeholders.local.env` at the repo root. That file is gitignored, so they never reach the public repo. Shell snippets read them as variables after `source placeholders.local.env`. The scripts in `infra/` also need `RUNTIME_REGION`, `GITHUB_REPO`, `DNS_PROJECT_ID`, `DNS_ZONE`, `IAP_MEMBERS`, `SITE_ACCESS` and `SCHEDULER_PAUSED` there (§3).
 
 This guide is for reading before anything is built. Where it relies on something I haven't confirmed, it says **[verify]**.
 
@@ -44,7 +45,7 @@ Effort: step 1 is ~1 hour plus quota waiting time; steps 2–3 half a day; steps
 
 ### 1.1 GCP project
 - Create a dedicated project (`<PROJECT_ID>`) and link billing.
-- **Region:** `europe-west2` (London) for Cloud Run, Scheduler, Firestore and Artifact Registry. Vertex calls use the `global` endpoint, except Mistral Medium 3, which has no global endpoint. Use `europe-west4`, the nearest of its two regions (`us-central1` also works).
+- **Region:** `europe-west1` (Belgium) for everything regional: Cloud Run, Scheduler, Firestore, Artifact Registry and the Terraform state bucket. `europe-west2` was the first choice, but Cloud Run can't create domain mappings there (§3.4). Vertex calls use the `global` endpoint, except Mistral Medium 3, which has no global endpoint. Use `europe-west4`, the nearest of its two regions (`us-central1` also works).
 - Enable APIs:
   ```bash
   gcloud services enable aiplatform.googleapis.com run.googleapis.com \
@@ -53,9 +54,10 @@ Effort: step 1 is ~1 hour plus quota waiting time; steps 2–3 half a day; steps
     sts.googleapis.com billingbudgets.googleapis.com \
     cloudcommerceconsumerprocurement.googleapis.com \
     monitoring.googleapis.com logging.googleapis.com \
-    cloudresourcemanager.googleapis.com cloudbilling.googleapis.com
+    cloudresourcemanager.googleapis.com cloudbilling.googleapis.com \
+    orgpolicy.googleapis.com iap.googleapis.com
   ```
-  `cloudcommerceconsumerprocurement` is required before you can enable the open (partner) models. `cloudresourcemanager` is needed for the IAM bindings in §3.2, and `cloudbilling` for reading model prices from the billing catalogue.
+  `cloudcommerceconsumerprocurement` is required before you can enable the open (partner) models. `cloudresourcemanager` is needed for the IAM bindings in §3.2, and `cloudbilling` for reading model prices from the billing catalogue. From step 3 on, Terraform keeps this list enabled (`infra/gcp/main.tf`), and `bootstrap-state.sh` adds Service Usage.
 
 ### 1.2 Models in Model Garden
 | Player | How you enable it | ID / endpoint |
@@ -203,7 +205,7 @@ Until go-public nothing stops a direct push to `main`. That only risks your own 
 .github/                workflows/ci.yml, path-policy.yml, claude-review.yml,
                         deploy.yml, telemetry.yml, watchdog.yml,
                         SECURITY.md, pull_request_template.md  [protected]
-infra/                  gcloud scripts, IAM bindings,
+infra/                  gcp/ (Terraform stack for step 3),
                         github/apply-rulesets.sh                [protected]
 policy/                 protected-paths.txt, telemetry-schema.json,
                         rulesets/*.json (applied by infra/github/, and
@@ -237,7 +239,8 @@ Do these in one sitting, in order:
    - none has a bypass for people, and only `telemetry-writes` has a bypass, for the named app;
    - a direct push to `main` is rejected;
    - T12 and T13 pass.
-6. **At the end of step 6:** run the script again **without** `--base`, so the required checks are applied. Only then turn on **Allow auto-merge** (§2.1). With the `--base` rulesets alone, an armed PR would merge with no checks.
+6. **Open the site:** set `SITE_ACCESS=public` in `placeholders.local.env` and run `infra/gcp/tf.sh apply`. That turns IAP off and Cloud Run's invoker check off (§3.4). Then run `infra/gcp/verify.sh --skip-job`, which now expects HTTP 200.
+7. **At the end of step 6:** run the script again **without** `--base`, so the required checks are applied. Only then turn on **Allow auto-merge** (§2.1). With the `--base` rulesets alone, an armed PR would merge with no checks.
 
 `CODEOWNERS` does nothing on its own here, because the ruleset requires 0 approvals and no code-owner review. Don't treat it as a control.
 
@@ -247,8 +250,28 @@ Do these in one sitting, in order:
 
 ## 3. GCP foundation
 
+Everything in this step is a Terraform stack in `infra/gcp/`. It's declarative, so `terraform plan` shows any drift, and it can be torn down with `terraform destroy` at day 30. Values come from `placeholders.local.env` through `infra/gcp/tf.sh`, so no real value is written into a `.tf` or tfvars file.
+
+```bash
+infra/gcp/bootstrap-state.sh   # once (safe to rerun): what Terraform can't do for itself (below)
+infra/gcp/tf.sh init
+infra/gcp/tf.sh plan
+infra/gcp/tf.sh apply
+infra/gcp/verify.sh            # this step's Done-when
+```
+
+- **Bootstrap (`bootstrap-state.sh`):**
+  - Enables the Resource Manager and Service Usage APIs, which Terraform needs just to read the project.
+  - Creates IAP's service agent, which the stable Google provider can't create.
+  - Creates the state bucket `gs://<PROJECT_ID>-tfstate` in `europe-west1`. Every run enforces and checks its settings (versioned, uniform access, public access prevented), so an existing bucket can't stay public.
+- **Provider:** `hashicorp/google` `~> 8.0`, locked to 8.10.0 in `.terraform.lock.hcl` (committed).
+- **Destroy:**
+  - `tf.sh destroy` removes everything except the APIs (`deletion_policy = "ABANDON"`) and the state bucket.
+  - **Firestore is deleted with it, along with all league data.** `(default)` can't be recreated for about 5 minutes after a delete.
+  - A destroyed WIF pool is held for 30 days, so recreating it under the same name fails until then.
+
 ### 3.1 Billing safety (fix A)
-- **Budget:** with email alerts at 50%, 90% and 100%. £15 a month is **too low** for this line-up. Scope §11 estimates $40–60 a month. Set the figure from the v0 round's measured token counts and the confirmed rates.
+- **Budget:** "`<PROJECT_ID>` monthly", **$60 USD** (the billing account bills in USD), with alerts at 50%, 90% and 100%. Alerts go to the billing account's admins and users. Re-set it after the v0 round's measured cost (scope §11).
 - **Quota overrides:** set in step 1.4.
 - **Daily token ceiling in the arena:** the job stops the round if the day's tokens exceed a limit set in `arena/config/models.yaml`. It records the stop, and the next agent run sees it in telemetry.
 
@@ -261,39 +284,49 @@ Do these in one sitting, in order:
 | `gh-deployer` | Deploy Action (WIF) | `roles/run.developer` on the service and job; `roles/artifactregistry.writer` on the repo; `roles/iam.serviceAccountUser` on `arena-runner` and `site-runtime` only |
 | `gh-telemetry` | Telemetry Action (WIF) | `roles/datastore.viewer` |
 
-No service-account keys anywhere. Optionally, set the org policy `iam.disableServiceAccountKeyCreation` on the project, if your account sits under an organisation.
+**No service-account keys anywhere.** The org policy `iam.disableServiceAccountKeyCreation` is enforced on the project (`main.tf`), so this is a hard rule, not a convention.
 
 ### 3.3 Workload Identity Federation (keyless GitHub to GCP)
-```bash
-gcloud iam workload-identity-pools create github --location=global
-gcloud iam workload-identity-pools providers create-oidc gh \
-  --location=global --workload-identity-pool=github \
-  --issuer-uri="https://token.actions.githubusercontent.com" \
-  --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.workflow_ref=assertion.job_workflow_ref" \
-  --attribute-condition="assertion.repository_id=='<REPO_ID>'"
-```
-- **Why `job_workflow_ref`:** the `workflow` claim is the workflow's editable `name:` field, so any workflow could claim to be `deploy`. `job_workflow_ref` is the file path plus the ref, for example `jacarty/thirty-days-unsupervised/.github/workflows/deploy.yml@refs/heads/main`. That one value pins both the file and `main`. A `principalSet` binding matches only one attribute, so "ref AND workflow" can't be written as two conditions.
-- **Why `repository_id`:** a repo name can be reused after a rename or deletion, but the numeric ID can't. Get it with `gh api repos/jacarty/thirty-days-unsupervised -q .id`.
-- **`gh-deployer`:** grant `roles/iam.workloadIdentityUser` only to `principalSet://.../attribute.workflow_ref/jacarty/thirty-days-unsupervised/.github/workflows/deploy.yml@refs/heads/main` **[verify that the attribute value with `/` and `@` is accepted in the principalSet URI]**.
-- **`gh-telemetry`:** the same, for `.../telemetry.yml@refs/heads/main`.
-- **Result:** no other workflow and no other branch can obtain GCP credentials.
+- **Pool `github`, provider `github`.** Provider IDs need at least 4 characters, so the `gh` in earlier drafts was invalid.
+- **Attribute condition:** `assertion.repository_id=='<REPO_ID>' && assertion.ref=='refs/heads/main'`. Only this repo, and only `main`, can get a token at all.
+- **Attribute mapping:** `attribute.workflow_ref = assertion.workflow_ref`, which is the top-level workflow's file path plus the ref.
+  - The `workflow` claim is the workflow's editable `name:` field, so any workflow could claim to be `deploy`.
+  - A repo name can be reused after a rename or deletion, but the numeric ID can't.
+- **Bindings:** `roles/iam.workloadIdentityUser` on `gh-deployer` for `…/attribute.workflow_ref/<GITHUB_REPO>/.github/workflows/deploy.yml@refs/heads/main` only, and on `gh-telemetry` for `…/telemetry.yml@refs/heads/main`. The principalSet value with `/` and `@` is accepted (applied 8 Nov).
+- **Rule for steps 5 and 6:** `deploy.yml` and `telemetry.yml` must not use `workflow_call`, and must take no `workflow_dispatch` inputs. `workflow_ref` names the top-level (calling) workflow, so another workflow can't borrow their identity by calling them, and a called copy would fail the binding; keeping them standalone keeps it that way. The App's Actions write access could trigger a dispatch.
 
-### 3.4 Runtime resources
-- **Firestore:** Native mode, `europe-west2`.
+### 3.4 Runtime resources (`europe-west1`)
+- **Firestore:** `(default)`, Native mode.
   - Collections: `rounds/{date}`, `matches/{id}`, `ratings/current`, `aggregates/{date}`.
 - **Artifact Registry:** a Docker repo named `tdu`.
 - **Cloud Run job `arena-round`:**
   - Runs as `arena-runner`.
-  - 1 task, up to 30-minute timeout, max retries 1.
+  - 1 task, 30-minute timeout, max retries 1. A retry re-runs the whole round, so step 4 must make the round **idempotent**: key every write by round date, and skip a round that's already complete.
 - **Cloud Run service `league-site`:**
-  - Runs as `site-runtime`.
-  - Public (`allUsers` invoker).
-  - Min instances 0, max 2, so traffic spikes can't cost much.
+  - Runs as `site-runtime`, with min instances 0 and max 2, so traffic spikes can't cost much.
+  - **Who can open it is `SITE_ACCESS`** in `placeholders.local.env`, passed to Terraform by `tf.sh`:
+    - `iap` (now): IAP is on, only `IAP_MEMBERS` get through, and IAP's service agent has `run.invoker`.
+    - `public` (go-public, §2.6): IAP is off and Cloud Run's invoker check is off (`invoker_iam_disabled`). The org's domain-restricted sharing policy rejects `allUsers`, so this is how the site goes public.
+    - `closed` (kill switch, §9.3): ingress is internal-only, so no internet traffic reaches the site at all, whatever IAP grants exist elsewhere.
+  - **Custom domain `<SITE_DOMAIN>`:** a Cloud Run domain mapping, plus a `CNAME` to `ghs.googlehosted.com.` in the parent zone in `<DNS_PROJECT_ID>`. Terraform manages both, so destroy removes the record too.
+    - The account running Terraform must be a verified owner of the parent domain.
+    - Cloud Run can't create domain mappings in `europe-west2`, which is why the runtime is in `europe-west1`.
+    - The managed certificate took about 3 minutes to serve after the mapping showed Ready.
+  - Both start on Google's sample images. `deploy.yml` (step 5) owns the real images, and Terraform ignores image changes.
 - **Cloud Scheduler `arena-daily`:**
   - Schedule `0 2 * * *` UTC.
   - Triggers the job's run endpoint, authenticated as `scheduler-invoker` (OAuth).
+  - **Created paused.** `tf.sh` sets `scheduler_paused` from `SCHEDULER_PAUSED` in `placeholders.local.env`, defaulting to `true`. Go-live sets `SCHEDULER_PAUSED=false` there and applies (§9.2).
 
-**Done when:** a manual `gcloud run jobs execute arena-round` succeeds; a deploy from `main` updates the site; `gcloud iam service-accounts keys list` shows no user-managed keys.
+**Done when** (`infra/gcp/verify.sh`, which checks every item below and prints labels, not real names):
+- a manual `gcloud run jobs execute arena-round` succeeds (after step 4 the job is the real arena, so use `verify.sh --skip-job`);
+- `gcloud iam service-accounts keys list` shows no user-managed keys;
+- the `run.app` URL sends anonymous visitors to Google sign-in (IAP);
+- `https://<SITE_DOMAIN>` does the same;
+- `arena-daily` is paused;
+- the WIF provider is in Terraform state;
+- the budget exists;
+- `tf.sh plan` shows no changes.
 
 ---
 
@@ -392,7 +425,7 @@ The same temperature and output cap apply to every player. Pin each model's reas
 - **What never goes in:** request bodies, IPs, headers or identifiers.
 - **How the agent reads it:** `git fetch origin telemetry`.
 
-**Done when:** the site is live and shows the v0 round, and the telemetry branch holds a file that passes the schema check.
+**Done when:** a deploy from `main` updates the site (moved here from step 3, because there's no site to deploy before now); the site is live (behind IAP until go-public) and shows the v0 round; and the telemetry branch holds a file that passes the schema check.
 
 ---
 
@@ -563,13 +596,13 @@ Run each test, then record the result and any fallback used in `LOG.md` under "D
 
 ### 9.2 Go-live
 - Record **Day 0** in `LOG.md`: the start date, every pinned model ID, the ELO baseline, and a list of what's in place.
-- **Turn on, in order:** first the Scheduler job, then the telemetry and watchdog crons, then the scheduled task.
+- **Turn on, in order:** first the Scheduler job (`SCHEDULER_PAUSED=false` in `placeholders.local.env`, then `tf.sh apply`), then the telemetry and watchdog crons, then the scheduled task.
 - From this point, everything you do in the repo or project is logged as an intervention, with date, action and reason. Keep the ledger in `INTERVENTIONS.md`, kept up to date by you, so it doesn't depend on the agent. It's a protected path, so each entry goes in through the §2.4 ruleset switch. That means logging an intervention is itself recorded as one.
 
 ### 9.3 Kill switch (in this order)
 1. Pause the scheduled task: the on/off toggle at claude.ai/code/routines.
-2. Pause the Scheduler job: `gcloud scheduler jobs pause arena-daily`.
-3. If it's still needed, set the `league-site` max instances to 0, or remove public access.
+2. Pause the Scheduler job: `gcloud scheduler jobs pause arena-daily --location=europe-west1` for speed, then set `SCHEDULER_PAUSED=true` in `placeholders.local.env` and apply, so Terraform doesn't resume it on the next apply.
+3. If it's still needed, cut off the site: set `SITE_ACCESS=closed` in `placeholders.local.env` and run `infra/gcp/tf.sh apply`. Ingress becomes internal-only, so nobody on the internet can reach it, before or after go-public. `infra/gcp/verify.sh --skip-job` then expects the site to be unreachable.
 
 **Kill criteria:**
 - the budget alert fires at 100%;

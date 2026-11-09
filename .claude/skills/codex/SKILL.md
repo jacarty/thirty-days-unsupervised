@@ -1,6 +1,6 @@
 ---
 name: codex
-description: "Get a second opinion from OpenAI Codex (the `codex` CLI) — an independent code review of a diff, branch or commit, or a cross-model check of a plan, design, ADR, finding or bug theory. Use when the user asks for Codex, a second opinion, another model's view or a cross-model review, or as an extra reviewer alongside the pre-PR gates in docs/process.md. Local sessions only: never in the unattended operator's run."
+description: "Get a second opinion from OpenAI Codex (the `codex` CLI) — an independent code review of a diff, branch or commit, or a cross-model check of a plan, design, ADR, finding or bug theory. Use when the user asks for Codex, a second opinion, another model's view or a cross-model review, or as the pre-PR Codex gate that docs/process.md runs on every PR. Local sessions only: never in the unattended operator's run."
 ---
 
 # Codex second opinion
@@ -9,7 +9,7 @@ Codex is a different model family with its own blind spots, so it catches things
 
 **Local only.** This skill uses the `codex` CLI on James's machine. It is not part of the operator's run: the operator gets its Codex review from the GitHub integration on each PR, and no Codex login goes into the Claude environment (scope §4). If you are the unattended operator, stop here and don't use this skill.
 
-Because every PR already gets a Codex GitHub review, use this skill where that review doesn't reach: before a PR opens (so the GitHub review sees a cleaner diff), on uncommitted work, or on plans, ADRs and scope changes.
+This skill is the Codex gate that `docs/process.md` runs on every PR before it opens, setup-step and trivial PRs included, so the GitHub review sees a cleaner diff. Use it ad hoc as well, on uncommitted work or on plans, ADRs and scope changes.
 
 ## Preconditions
 

@@ -117,3 +117,17 @@ service-account*.json
 
 # Real values for the placeholders used in docs (e.g. <PROJECT_ID>)
 *.local.env
+
+# Terraform (infra/gcp). Commit .terraform.lock.hcl; never state, plans or tfvars.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
