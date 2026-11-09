@@ -19,7 +19,9 @@ new_env() {
   T="$(mktemp -d)"; TMPDIRS+=("$T")
   R="$T/repo"; mkdir -p "$R/infra/gcp" "$R/arena" "$T/bin" "$T/home"
   cp "$REPO_ROOT/infra/gcp/push-arena-image.sh" "$R/infra/gcp/"
-  printf '%s\n' "PROJECT_ID=$PROJ" "RUNTIME_REGION=europe-west1" > "$R/placeholders.local.env"
+  # Same shape as the real file: comments, an inline comment, a quoted value.
+  printf '%s\n' "# GCP" "PROJECT_ID=\"$PROJ\"" \
+    "RUNTIME_REGION=europe-west1        # Cloud Run, Scheduler, Firestore" > "$R/placeholders.local.env"
   printf '%s\n' placeholders.local.env '*.local.env' > "$R/.gitignore"
   echo 'print("arena")' > "$R/arena/__init__.py"
   : > "$T/docker.log"; : > "$T/gcloud.log"; echo 0 > "$T/smoke_rc"; : > "$T/gcloud_fail"

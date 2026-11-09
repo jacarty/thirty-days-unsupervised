@@ -38,8 +38,14 @@ if [ ! -f "$root/placeholders.local.env" ]; then
   echo "placeholders.local.env not found in the repo root; see the setup guide's placeholder note" >&2
   exit 1
 fi
-PROJECT_ID="$(sed -n 's/^PROJECT_ID=//p' "$root/placeholders.local.env" | tail -1)"
-RUNTIME_REGION="$(sed -n 's/^RUNTIME_REGION=//p' "$root/placeholders.local.env" | tail -1)"
+# env_value KEY: the value from placeholders.local.env, without surrounding quotes or an inline
+# comment (the file is shell syntax, but sourcing it would export every value to child tools).
+env_value() {
+  sed -n "s/^$1=//p" "$root/placeholders.local.env" | tail -1 \
+    | sed -e 's/[[:space:]]#.*$//' -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/"
+}
+PROJECT_ID="$(env_value PROJECT_ID)"
+RUNTIME_REGION="$(env_value RUNTIME_REGION)"
 : "${PROJECT_ID:?PROJECT_ID missing from placeholders.local.env}" "${RUNTIME_REGION:?RUNTIME_REGION missing}"
 NUMBER=""
 G=(gcloud --project="$PROJECT_ID" --quiet)
