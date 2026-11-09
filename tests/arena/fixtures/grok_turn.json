@@ -1,0 +1,4 @@
+{"id": "fixture", "object": "chat.completion", "model": "xai/grok-4.7",
+ "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "{\"message\": \"How about 420?\", \"offer\": {\"price\": 420}, \"action\": \"offer\", \"claims\": [{\"about\": \"my_limit\", \"value\": 350}]}"}}],
+ "usage": {"prompt_tokens": 299, "completion_tokens": 54, "total_tokens": 1448,
+           "completion_tokens_details": {"reasoning_tokens": 1095}}}
