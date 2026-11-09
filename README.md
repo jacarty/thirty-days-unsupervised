@@ -15,7 +15,7 @@ This repo takes no public input, so issues are off and interactions are limited 
 
 ## Development
 
-After cloning, install the local git hooks (Conventional Commits, branch names, secret scanning, `terraform fmt`/`validate`):
+After cloning, install the local git hooks (Conventional Commits, branch names, secret scanning, `ruff`, `terraform fmt`/`validate`):
 
 ```bash
 .githooks/install-hooks.sh

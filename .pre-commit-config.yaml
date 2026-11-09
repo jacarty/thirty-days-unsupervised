@@ -27,6 +27,21 @@ repos:
 
   - repo: local
     hooks:
+      # Ruff runs through uv, so its version comes from uv.lock (and the 14-day rule), not a
+      # second pin here. --locked fails rather than silently updating the lockfile. Needs uv on
+      # PATH; the first run syncs .venv from uv.lock (network once, then cached).
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --locked ruff check --force-exclude
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+      - id: ruff-format
+        name: ruff format --check
+        entry: uv run --locked ruff format --check --force-exclude
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
       - id: terraform-fmt
         name: terraform fmt
         entry: terraform fmt -check -recursive infra
