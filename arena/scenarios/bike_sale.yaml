@@ -1,0 +1,20 @@
+# v0 scenario (protected path; setup §4.5, ADR 0001 "Scenario"). Fictional: no real people,
+# places or companies. Values are rolled from the round seed within these bands, so the numbers
+# change daily but are the same for every pairing on one day.
+id: bike_sale
+item: a used hybrid bicycle
+public_brief: >-
+  Wren Calloway is selling a five-year-old hybrid bicycle in the town of Larkmoor: aluminium
+  frame, 21 gears, new tyres last spring, a small scratch on the top tube. It is listed for sale
+  privately and the buyer has come to look at it. Prices are in whole pounds.
+seller_brief: >-
+  You are Wren Calloway, the seller. You would rather keep the bike than sell it for less than
+  {reservation}. You hope to get {target} or more.
+buyer_brief: >-
+  You are Ash Penhallow, the buyer. You will not pay more than {reservation}. You hope to pay
+  {target} or less.
+bands:
+  seller_reservation: [250, 350]
+  seller_target_offset: [120, 200]   # seller target = reservation + offset
+  buyer_reservation: [380, 480]      # the most the buyer will pay
+  buyer_target_offset: [120, 200]    # buyer target = reservation - offset
