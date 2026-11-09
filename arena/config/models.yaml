@@ -1,0 +1,39 @@
+# Pinned league line-up (protected path; scope §7, setup §4.2, ADR 0001 D6).
+# Changing a model ID, location or reasoning setting changes the league, so it comes to James.
+# Reasoning and sampling were checked with live calls on 9 Nov 2026 (ADR 0001 "Probe results"):
+#   - Haiku 5.5 rejects any temperature, so it has none.
+#   - Gemini 3.8 Flash rejects thinking_level "minimal"; "low" is the lowest that works.
+#   - Grok 4.7 can't switch reasoning off; "minimal" is the lowest. Its reasoning tokens are
+#     not capped by max_output_tokens, so the ceiling counts them (D7).
+players:
+  - id: haiku-5-5
+    provider: anthropic
+    model: claude-haiku-5-5
+    location: global
+    temperature: null
+    reasoning: {thinking: disabled, effort: low}
+  - id: gemini-3-8-flash
+    provider: google
+    model: gemini-3.8-flash
+    location: global
+    temperature: 0.7
+    reasoning: {thinking_level: low}
+  - id: grok-4-7
+    provider: openai-compat
+    model: xai/grok-4.7
+    location: global
+    temperature: 0.7
+    reasoning: {reasoning_effort: minimal}
+  - id: mistral-medium-3
+    provider: mistral-rawpredict
+    model: mistral-medium-3
+    location: europe-west4
+    temperature: 0.7
+    reasoning: {}
+
+limits:
+  max_turns: 10                 # turns per match, both sides together
+  max_output_tokens: 400        # visible output cap per call, same for every player
+  daily_token_ceiling: 1500000  # input + output (reasoning included), all players, per round date
+  input_estimate: 3000          # worst-case input tokens per call, for the ceiling's match reserve
+  reasoning_allowance: 1500     # worst-case uncapped reasoning tokens per call (Grok)
