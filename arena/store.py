@@ -11,6 +11,19 @@ from typing import Any, Protocol
 RatingsFn = Callable[[dict[str, float]], tuple[dict[str, float], dict[str, Any]]]
 
 
+def check_firestore_value(value: Any, path: str = "doc", in_array: bool = False) -> None:
+    """Raise ValueError for what Firestore rejects: an array directly inside an array.
+    MemoryStore applies it to every write, so tests catch a document Firestore would refuse."""
+    if isinstance(value, list | tuple):
+        if in_array:
+            raise ValueError(f"{path}: Firestore does not allow an array inside an array")
+        for i, v in enumerate(value):
+            check_firestore_value(v, f"{path}[{i}]", in_array=True)
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            check_firestore_value(v, f"{path}.{k}")
+
+
 def now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
@@ -50,6 +63,7 @@ class MemoryStore:
         return copy.deepcopy(self.matches.get(match_id))
 
     def put_match(self, match_id, doc):
+        check_firestore_value(doc, match_id)
         self.matches[match_id] = copy.deepcopy(doc)
 
     def add_usage(self, date, player, input_tokens, output_tokens):
@@ -68,6 +82,7 @@ class MemoryStore:
         if r.get("ratings_applied") or (self.ratings_as_of or "") > date:
             return False
         new, extra = fn(dict(self.ratings))
+        check_firestore_value({"ratings": new, **extra}, f"rounds/{date}")
         self.ratings = dict(new)
         self.ratings_as_of = date
         r.update(copy.deepcopy(extra), ratings_applied=True)
@@ -77,6 +92,7 @@ class MemoryStore:
         if self._fail_on_finish > 0:
             self._fail_on_finish -= 1
             raise RuntimeError("simulated crash before the round was marked complete")
+        check_firestore_value(fields, f"rounds/{date}")
         self.rounds[date].update(copy.deepcopy(fields))
 
 

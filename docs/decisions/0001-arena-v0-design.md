@@ -94,7 +94,7 @@ infra/gcp/push-arena-image.sh  [protected] step 4 build, push and job update
 
 | Document | Holds |
 |---|---|
-| `rounds/{date}` | `status` (`running` / `complete`), `attempts`, `seed`, `scenario_values`, `ceiling`, `ceiling_hit`, `ratings_applied`, `ratings_before`, `ratings_after`, `pairing_results`, `started_at`, `finished_at`, `redactions` (summed from the matches) |
+| `rounds/{date}` | `status` (`running` / `complete`), `attempts`, `seed`, `scenario_values`, `ceiling`, `ceiling_hit`, `ratings_applied`, `ratings_before`, `ratings_after`, `pairing_results`, `skipped_pairings` (a list of `{a, b}` maps: Firestore allows no array inside an array), `started_at`, `finished_at`, `redactions` (summed from the matches) |
 | `matches/{date}_{scenario}_{seller}_{buyer}` | `status` (`complete` / `error` / `not_played`), players, seed, sanitised turns, outcome, price, utilities, forfeits, malformed count, tokens and latency per player, redaction counts |
 | `usage/{date}` | Per-player `input_tokens`, `output_tokens` and `calls`, raised with `Increment` after each call |
 | `ratings/current` | `{ratings: {<player id>: <rating>}, as_of: <date>}` |

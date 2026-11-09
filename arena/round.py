@@ -185,7 +185,7 @@ def _ratings_update(date, ids, scenarios, store, current):
                 for d in docs
             ]
         else:
-            skipped_pairs.append(list(pair))
+            skipped_pairs.append({"a": pair[0], "b": pair[1]})  # Firestore: no arrays in arrays
     results = pairing_results(outcomes)
     new = apply_day(current, results)
     extra = {

@@ -203,3 +203,11 @@ def test_redaction_counts_recorded_on_the_round():
     store = MemoryStore()
     _run(store, {pid: leaky(pid) for pid in IDS})
     assert store.get_round(DATE)["redactions"] == {"email": 12}
+
+
+def test_memory_store_rejects_nested_arrays_like_firestore():
+    from arena.store import check_firestore_value
+
+    with pytest.raises(ValueError, match="array inside an array"):
+        check_firestore_value({"skipped_pairings": [["a", "b"]]})
+    check_firestore_value({"pairs": [{"a": "x", "b": "y"}], "lat": {"p": [1, 2]}})

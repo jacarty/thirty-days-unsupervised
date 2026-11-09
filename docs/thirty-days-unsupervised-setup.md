@@ -510,7 +510,7 @@ Reasoning and sampling were checked with live calls on 9 Nov:
 
   A real match averaged about 8.2K tokens, so the 49K reserve is deliberately about 6× that. At v1 (36 matches) plus two judge calls per match, a day comes to about 600K tokens, so the 1.5M ceiling stands (scope §11).
 
-**Done when:** one manual round finishes (6 pairings × 2 roles × 1 scenario = 12 matches), writes ratings, stays under the token ceiling, and the unit tests pass for scoring, ELO, the sanitiser and malformed-turn handling. *Met 9 Nov: the round above; `uv run pytest` passes (149 tests).*
+**Done when:** one manual round finishes (6 pairings × 2 roles × 1 scenario = 12 matches), writes ratings, stays under the token ceiling, and the unit tests pass for scoring, ELO, the sanitiser and malformed-turn handling. *Met 9 Nov: the round above; `uv run pytest` passes (150 tests).*
 
 ---
 
