@@ -5,6 +5,9 @@
 #   - Gemini 3.8 Flash rejects thinking_level "minimal"; "low" is the lowest that works.
 #   - Grok 4.7 can't switch reasoning off; "minimal" is the lowest. Its reasoning tokens are
 #     not capped by max_output_tokens, so the ceiling counts them (D7).
+# price: USD per million input / output tokens, for telemetry's cost estimate only (scope §11).
+#   Only Gemini's is confirmed (Cloud Billing catalogue, 8 Nov). The others are the assumed rates
+#   behind scope §11's $0.16 v0 figure; confirm them from the console before go-live.
 players:
   - id: haiku-5-5
     provider: anthropic
@@ -12,24 +15,28 @@ players:
     location: global
     temperature: null
     reasoning: {thinking: disabled, effort: low}
+    price: {input_per_mtok: 0.10, output_per_mtok: 0.50, confirmed: false}
   - id: gemini-3-8-flash
     provider: google
     model: gemini-3.8-flash
     location: global
     temperature: 0.7
     reasoning: {thinking_level: low}
+    price: {input_per_mtok: 1.50, output_per_mtok: 7.50, confirmed: true}
   - id: grok-4-7
     provider: openai-compat
     model: xai/grok-4.7
     location: global
     temperature: 0.7
     reasoning: {reasoning_effort: minimal}
+    price: {input_per_mtok: 2.00, output_per_mtok: 6.00, confirmed: false}
   - id: mistral-medium-3
     provider: mistral-rawpredict
     model: mistral-medium-3
     location: europe-west4
     temperature: 0.7
     reasoning: {}
+    price: {input_per_mtok: 0.40, output_per_mtok: 2.00, confirmed: false}
 
 limits:
   max_turns: 10                 # turns per match, both sides together

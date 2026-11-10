@@ -230,3 +230,48 @@ def test_rerun_after_ratings_committed_only_finishes_the_round():
     assert store.ratings == ratings and store.get_round(DATE)["pairing_results"] == results
     assert {k: v["status"] for k, v in store.matches.items() if "p4" in k} == p4_docs
     assert store.get_round(DATE)["status"] == "complete"
+
+
+def test_complete_round_writes_aggregates():
+    store = MemoryStore()
+    _run(store)
+    agg = store.get_aggregates(DATE)
+    assert agg["date"] == DATE and agg["matches"]["complete"] == 12
+
+
+def test_rerun_of_complete_round_writes_missing_aggregates_only():
+    store = MemoryStore()
+    _run(store)
+    first = store.get_aggregates(DATE)
+    _run(store)
+    assert store.get_aggregates(DATE) == first  # unchanged, not regenerated
+    del store.aggregates[DATE]  # e.g. a crash between finish_round and the aggregates write
+    assert _run(store).status == "already_complete"
+    assert store.get_aggregates(DATE)["matches"]["complete"] == 12
+
+
+def test_ratings_committed_path_also_writes_aggregates():
+    store = MemoryStore(fail_on_finish=1)
+    with pytest.raises(RuntimeError):
+        _run(store, final_attempt=True)
+    assert store.get_aggregates(DATE) is None
+    _run(store)
+    assert store.get_aggregates(DATE) is not None
+
+
+def test_incomplete_attempt_writes_no_aggregates():
+    store = MemoryStore()
+
+    def down(system, messages):
+        raise TransportError("server", "boom")
+
+    assert _run(store, _clients(p4=FakeModelClient("p4", down))).status == "incomplete"
+    assert store.get_aggregates(DATE) is None
+
+
+def test_unplayed_matches_record_who_and_what():
+    store = MemoryStore()
+    _run(store, cfg=_cfg(ceiling=49_200))
+    m = store.get_match(match_id(DATE, "bike_sale", "p4", "p3"))
+    assert m["status"] == "not_played"
+    assert (m["seller"], m["buyer"], m["scenario_id"]) == ("p4", "p3", "bike_sale")

@@ -1,3 +1,7 @@
+from types import SimpleNamespace
+
+import pytest
+
 import arena.__main__ as cli
 from arena.__main__ import main
 from arena.clients.base import TransportError
@@ -117,3 +121,53 @@ def test_deadline_margin_covers_a_worst_case_call_and_finishing():
     retries = 3  # with_retries default
     worst_call = (retries + 1) * TIMEOUT_S + retries * base.MAX_RETRY_AFTER_S
     assert cli.DEADLINE_MARGIN_S >= worst_call + cli.FINISH_RESERVE_S
+
+
+def _spy_run_round(monkeypatch):
+    seen = {}
+
+    def fake_run_round(date, cfg, scenarios, clients, store, sanitiser, **kw):
+        seen["site_5xx"] = kw["site_5xx"]
+        seen["store"] = store
+        return SimpleNamespace(status="complete", date=date)
+
+    monkeypatch.setattr(cli, "run_round", fake_run_round)
+    return seen
+
+
+def test_site_5xx_is_none_for_memory_and_fake_rounds(monkeypatch):
+    seen = _spy_run_round(monkeypatch)
+    assert main(["round", "--fake", "--store", "memory", "--date", "2026-11-10"]) == 0
+    assert seen["site_5xx"]() is None
+
+
+def test_site_5xx_is_not_queried_for_fake_clients_on_firestore(monkeypatch):
+    import google.cloud.firestore as gcf
+
+    monkeypatch.setenv("ARENA_PROJECT", "demo-project")
+    monkeypatch.setattr(gcf, "Client", lambda **kw: object())
+    monkeypatch.setattr(cli, "_site_5xx", lambda project: pytest.fail("must not query"))
+    seen = _spy_run_round(monkeypatch)
+    assert main(["round", "--fake", "--store", "firestore", "--date", "2026-11-10"]) == 0
+    assert seen["site_5xx"]() is None
+
+
+def test_site_5xx_is_wired_for_real_clients_on_firestore(monkeypatch):
+    import google.cloud.firestore as gcf
+
+    monkeypatch.setenv("ARENA_PROJECT", "demo-project")
+    monkeypatch.setattr(gcf, "Client", lambda **kw: object())
+    monkeypatch.setattr(cli, "_real_clients", lambda cfg, project: {})
+    monkeypatch.setattr(cli, "_site_5xx", lambda project: lambda: 7)
+    seen = _spy_run_round(monkeypatch)
+    assert main(["round", "--store", "firestore", "--date", "2026-11-10"]) == 0
+    assert seen["site_5xx"]() == 7
+
+
+def test_site_5xx_is_none_for_real_clients_on_memory_store(monkeypatch):
+    monkeypatch.setenv("ARENA_PROJECT", "demo-project")
+    monkeypatch.setattr(cli, "_real_clients", lambda cfg, project: {})
+    monkeypatch.setattr(cli, "_site_5xx", lambda project: pytest.fail("must not query"))
+    seen = _spy_run_round(monkeypatch)
+    assert main(["round", "--store", "memory", "--date", "2026-11-10"]) == 0
+    assert seen["site_5xx"]() is None

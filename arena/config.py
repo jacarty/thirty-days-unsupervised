@@ -31,6 +31,18 @@ class Limits(_Strict):
         )
 
 
+class Price(_Strict):
+    """USD per million tokens, for telemetry's cost estimate (scope §11). Output includes reasoning.
+    `confirmed` is false until the rate has been read from Google's pricing page or console."""
+
+    input_per_mtok: float = Field(ge=0)
+    output_per_mtok: float = Field(ge=0)
+    confirmed: bool
+
+    def cost_usd(self, input_tokens: int, output_tokens: int) -> float:
+        return (input_tokens * self.input_per_mtok + output_tokens * self.output_per_mtok) / 1e6
+
+
 class Player(_Strict):
     id: str = Field(pattern=r"^[a-z0-9-]+$")
     provider: Provider
@@ -38,6 +50,7 @@ class Player(_Strict):
     location: str
     temperature: float | None = None
     reasoning: dict[str, str] = Field(default_factory=dict)
+    price: Price | None = None  # every player in models.yaml has one (tests/arena/test_config.py)
 
 
 class Config(_Strict):

@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from itertools import combinations
 
+from arena.aggregates import build_aggregates
 from arena.clients.base import ModelClient, TurnResult
 from arena.config import Config
 from arena.elo import apply_day
@@ -54,6 +55,7 @@ def run_round(
     final_attempt: bool = False,
     deadline: float | None = None,
     clock: Callable[[], float] = time.monotonic,
+    site_5xx: Callable[[], int | None] = lambda: None,
 ) -> RoundSummary:
     """Play the round for `date`. Safe to run again: completed work is never redone.
 
@@ -65,9 +67,16 @@ def run_round(
     ratings step: once a player's call fails with a transport error, its remaining matches this
     attempt are marked `provider_down` without calling it; and once `clock()` passes `deadline`,
     no more calls are made and the remaining matches are marked `deadline`.
+
+    Every path that leaves the round complete also writes `aggregates/{date}` (telemetry's
+    source); `site_5xx` supplies its site 5xx count. A rerun of a complete round writes it only
+    if it's missing, for example after a crash between the two writes.
     """
     existing = store.get_round(date)
     if existing and existing.get("status") == "complete":
+        if store.get_aggregates(date) is None:
+            log.info("round %s complete but has no aggregates; writing them", date)
+            _write_aggregates(date, cfg, scenarios, store, site_5xx)
         log.info("round %s already complete; nothing to do", date)
         return RoundSummary(date=date, status="already_complete")
     if existing and existing.get("ratings_applied"):
@@ -84,6 +93,7 @@ def run_round(
                 "redactions": _redactions(date, ids, scenarios, store),
             },
         )
+        _write_aggregates(date, cfg, scenarios, store, site_5xx)
         return RoundSummary(date=date, status="complete")
 
     limits = cfg.limits
@@ -108,8 +118,10 @@ def run_round(
             return "ceiling"
         return "deadline" if past_deadline() else None
 
-    def put_error(mid: str, error_class: str) -> None:
-        store.put_match(mid, {"status": "error", "error_class": error_class, "date": date})
+    def put_unplayed(mid: str, s: Scenario, seller: str, buyer: str, **fields) -> None:
+        # Who and what, so the site and telemetry can attribute a match that never ran.
+        who = {"date": date, "scenario_id": s.id, "seller": seller, "buyer": buyer}
+        store.put_match(mid, {**who, **fields})
 
     played = skipped = not_played = errors = 0
     ceiling_hit = False
@@ -122,15 +134,15 @@ def run_round(
             continue
         if ceiling_hit or used + limits.match_reserve > limits.daily_token_ceiling:
             ceiling_hit = True
-            store.put_match(mid, {"status": "not_played", "reason": "ceiling", "date": date})
+            put_unplayed(mid, s, seller, buyer, status="not_played", reason="ceiling")
             not_played += 1
             continue
         if seller in down or buyer in down:
-            put_error(mid, "provider_down")
+            put_unplayed(mid, s, seller, buyer, status="error", error_class="provider_down")
             errors += 1
             continue
         if past_deadline():
-            put_error(mid, "deadline")
+            put_unplayed(mid, s, seller, buyer, status="error", error_class="deadline")
             errors += 1
             continue
         before = Counter(sanitiser.counts)
@@ -182,6 +194,7 @@ def run_round(
             },
         },
     )
+    _write_aggregates(date, cfg, scenarios, store, site_5xx)
     return RoundSummary(
         date, "complete", played, skipped, not_played, errors, ceiling_hit, applied, used
     )
@@ -218,3 +231,23 @@ def _redactions(date, ids, scenarios, store) -> dict[str, int]:
     for mid, _s, _seller, _buyer in schedule(date, ids, scenarios):
         total.update((store.get_match(mid) or {}).get("redactions") or {})
     return dict(total)
+
+
+def _write_aggregates(date, cfg, scenarios, store, site_5xx) -> None:
+    """Build aggregates/{date} from what's stored, after the round is marked complete."""
+    ids = [p.id for p in cfg.players]
+    mids = [mid for mid, *_ in schedule(date, ids, scenarios)]
+    docs = [d for d in (store.get_match(mid) for mid in mids) if d]
+    store.put_aggregates(
+        date,
+        build_aggregates(
+            date,
+            cfg,
+            store.get_round(date) or {},
+            len(mids),
+            docs,
+            store.get_usage(date),
+            site_5xx(),
+            now_iso(),
+        ),
+    )

@@ -35,8 +35,11 @@ class Store(Protocol):
     def put_match(self, match_id: str, doc: dict) -> None: ...
     def add_usage(self, date: str, player: str, input_tokens: int, output_tokens: int) -> None: ...
     def get_usage_total(self, date: str) -> int: ...
+    def get_usage(self, date: str) -> dict | None: ...
     def apply_ratings(self, date: str, fn: RatingsFn) -> bool: ...
     def finish_round(self, date: str, fields: dict) -> None: ...
+    def get_aggregates(self, date: str) -> dict | None: ...
+    def put_aggregates(self, date: str, doc: dict) -> None: ...
 
 
 class MemoryStore:
@@ -48,6 +51,7 @@ class MemoryStore:
         self.usage: dict[str, dict] = {}
         self.ratings: dict[str, float] = {}
         self.ratings_as_of: str | None = None
+        self.aggregates: dict[str, dict] = {}
         self._fail_on_finish = fail_on_finish
 
     def get_round(self, date):
@@ -77,6 +81,16 @@ class MemoryStore:
     def get_usage_total(self, date):
         return self.usage.get(date, {}).get("total", 0)
 
+    def get_usage(self, date):
+        return copy.deepcopy(self.usage.get(date))
+
+    def get_aggregates(self, date):
+        return copy.deepcopy(self.aggregates.get(date))
+
+    def put_aggregates(self, date, doc):
+        check_firestore_value(doc, f"aggregates/{date}")
+        self.aggregates[date] = copy.deepcopy(doc)
+
     def apply_ratings(self, date, fn):
         r = self.rounds[date]
         if r.get("ratings_applied") or (self.ratings_as_of or "") > date:
@@ -97,7 +111,8 @@ class MemoryStore:
 
 
 class FirestoreStore:
-    """Firestore `(default)`: rounds/{date}, matches/{id}, usage/{date}, ratings/current."""
+    """Firestore `(default)`: rounds/{date}, matches/{id}, usage/{date}, ratings/current and
+    aggregates/{date}."""
 
     def __init__(self, client: Any) -> None:
         from google.cloud import firestore
@@ -114,16 +129,22 @@ class FirestoreStore:
 
     def start_round(self, date, seed, values, ceiling):
         ref = self._round(date)
-        fields = {
-            "status": "running",
-            "seed": seed,
-            "scenario_values": values,
-            "ceiling": ceiling,
-            "attempts": self._fs.Increment(1),
-        }
-        if not ref.get().exists:
-            fields["started_at"] = now_iso()
-        ref.set(fields, merge=True)
+
+        # A transaction, so `started_at` is set exactly once even if two attempts ever overlap.
+        @self._fs.transactional
+        def txn(transaction) -> None:
+            fields = {
+                "status": "running",
+                "seed": seed,
+                "scenario_values": values,
+                "ceiling": ceiling,
+                "attempts": self._fs.Increment(1),
+            }
+            if not ref.get(transaction=transaction).exists:
+                fields["started_at"] = now_iso()
+            transaction.set(ref, fields, merge=True)
+
+        txn(self._db.transaction())
         return ref.get().to_dict()
 
     def get_match(self, match_id):
@@ -150,8 +171,18 @@ class FirestoreStore:
         )
 
     def get_usage_total(self, date):
+        return int((self.get_usage(date) or {}).get("total", 0))
+
+    def get_usage(self, date):
         snap = self._db.collection("usage").document(date).get()
-        return int((snap.to_dict() or {}).get("total", 0)) if snap.exists else 0
+        return snap.to_dict() if snap.exists else None
+
+    def get_aggregates(self, date):
+        snap = self._db.collection("aggregates").document(date).get()
+        return snap.to_dict() if snap.exists else None
+
+    def put_aggregates(self, date, doc):
+        self._db.collection("aggregates").document(date).set(doc)
 
     def apply_ratings(self, date, fn):
         round_ref = self._round(date)

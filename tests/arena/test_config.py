@@ -41,3 +41,19 @@ def test_rejects_duplicate_ids(tmp_path):
 
     with pytest.raises(ValidationError, match="duplicate"):
         load_config(_write(tmp_path, dup))
+
+
+def test_every_shipped_player_has_a_price():
+    cfg = load_config()
+    assert all(p.price is not None for p in cfg.players)
+    gemini = cfg.player("gemini-3-8-flash").price
+    assert gemini.confirmed and gemini.cost_usd(1_000_000, 1_000_000) == 9.0
+
+
+def test_rejects_negative_price(tmp_path):
+    data = yaml.safe_load(DEFAULT_PATH.read_text())
+    data["players"][0]["price"]["input_per_mtok"] = -1
+    bad = tmp_path / "models.yaml"
+    bad.write_text(yaml.safe_dump(data))
+    with pytest.raises(ValidationError):
+        load_config(bad)
