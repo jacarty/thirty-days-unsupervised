@@ -1,0 +1,118 @@
+# Publish the day's telemetry to the `telemetry` branch (setup §5.2; fix C).
+#
+#   export  as gh-telemetry via WIF (only this file on main can get it; infra/gcp/wif.tf): read
+#           aggregates/{today}, waiting until 04:15 UTC if the round hasn't written it yet, and
+#           validate it against policy/telemetry-schema.json (an allowlist). No write access.
+#           The validated file passes to publish as an artifact, byte for byte.
+#   publish no GCP identity: commit telemetry/YYYY-MM-DD.json to `telemetry` as the GitHub Actions
+#           app, the only actor the telemetry-writes ruleset lets update the branch (setup §2.4).
+#
+# Rules (setup §3.3): no `workflow_call`, and `workflow_dispatch` takes no inputs, so a manual
+# run (setup §9.1) can only export today's document. No `set -x`; logs print labels and counts.
+name: telemetry
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: telemetry
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    # The exporter waits until 04:15 at most; GitHub can start a 03:00 cron late.
+    timeout-minutes: 100
+    # GCP secrets: repo secrets until go-public, then the `gcp` environment (see deploy.yml).
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      date: ${{ steps.export.outputs.date }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # uv and Python pinned to the Dockerfile's (14-day rule); the runner has no Python 3.14.
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: "0.13.5"
+          python-version: "3.14.9"
+          enable-cache: false
+
+      - name: Install the exporter's dependencies (uv.lock)
+        run: uv sync --locked --no-default-groups --group telemetry > /dev/null
+
+      - name: Mask the project number
+        env:
+          PROVIDER: ${{ secrets.GCP_WIF_PROVIDER }}
+        run: |
+          # STS and Firestore errors can name projects/<number>/..., and only whole secret values
+          # are masked. The provider's full name is projects/<number>/locations/global/...
+          echo "::add-mask::$(cut -d/ -f2 <<<"$PROVIDER")"
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_TELEMETRY_SA }}
+          create_credentials_file: true
+
+      - id: export
+        env:
+          PROJECT: ${{ secrets.GCP_PROJECT_ID }}
+        # Writes $RUNNER_TEMP/telemetry/<date>.json only if it passes the schema, and the date
+        # to $GITHUB_OUTPUT, from one clock.
+        run: uv run --no-sync python .github/scripts/telemetry_export.py --project "$PROJECT" --out-dir "$RUNNER_TEMP/telemetry"
+
+      # The exact bytes the exporter validated go to publish; nothing reformats them.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: telemetry
+          path: ${{ runner.temp }}/telemetry/${{ steps.export.outputs.date }}.json
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: export
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: telemetry
+          persist-credentials: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: telemetry
+          path: ${{ runner.temp }}/export
+
+      - name: Commit telemetry/${{ needs.export.outputs.date }}.json
+        env:
+          DATE: ${{ needs.export.outputs.date }}
+        run: |
+          set -euo pipefail
+          [[ "$DATE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad date from export" >&2; exit 1; }
+          src="$RUNNER_TEMP/export/$DATE.json"
+          # Belt and braces: the file must be the export's document for this date.
+          jq -e --arg d "$DATE" '.date == $d and .schema_version == 1' "$src" > /dev/null \
+            || { echo "FAIL  the exported file isn't telemetry for $DATE" >&2; exit 1; }
+          mkdir -p telemetry
+          cp "$src" "telemetry/$DATE.json"
+          git add "telemetry/$DATE.json"
+          if git diff --cached --quiet; then
+            echo "telemetry/$DATE.json unchanged; nothing to commit"
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit --quiet -m "telemetry: $DATE"
+          git push --quiet origin HEAD:telemetry
+          echo "PASS  telemetry/$DATE.json committed to telemetry"
