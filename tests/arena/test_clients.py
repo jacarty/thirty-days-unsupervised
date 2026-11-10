@@ -182,3 +182,38 @@ def test_google_auth_and_json_errors_are_classified():
     assert classify_exception(gauth.TransportError("dns")).error_class == "server"
     bad = _json.JSONDecodeError("Expecting value", "", 0)
     assert classify_exception(bad).error_class == "server"
+
+
+def test_latency_is_the_successful_attempt_only(monkeypatch):
+    """Back-off sleeps and failed tries must not count towards the published latency."""
+    clock = iter([0.0, 100.0, 105.5])  # attempt 1 starts; attempt 2 starts, then ends
+    monkeypatch.setattr("arena.clients._common.time.monotonic", lambda: next(clock))
+    monkeypatch.setattr("arena.clients.base.time.sleep", lambda s: None)
+    c = _client(MistralClient, "mistral-medium-3")
+    replies = iter([TransportError("server", "boom"), _fx("mistral_turn.json")])
+
+    def send(request):
+        r = next(replies)
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+    c.send = send
+    assert c.turn("sys", MSGS).latency_ms == 5500
+
+
+def test_reply_without_usage_warns(caplog):
+    c = _client(MistralClient, "mistral-medium-3")
+    c.send = lambda request: {"choices": [{"message": {"content": "{}"}}]}
+    with caplog.at_level("WARNING"):
+        r = c.turn("sys", MSGS)
+    assert r.input_tokens == r.output_tokens == 0
+    assert "no token usage" in caplog.text
+
+
+def test_reply_with_usage_does_not_warn(caplog):
+    c = _client(MistralClient, "mistral-medium-3")
+    c.send = lambda request: _fx("mistral_turn.json")
+    with caplog.at_level("WARNING"):
+        c.turn("sys", MSGS)
+    assert "no token usage" not in caplog.text

@@ -1,5 +1,6 @@
 """Shared plumbing for the real clients: timing, retries and error mapping."""
 
+import logging
 import time
 from collections.abc import Callable
 from dataclasses import replace
@@ -10,6 +11,7 @@ from arena.clients.errors import classify_exception
 from arena.config import Limits, Player
 from arena.protocol import Message
 
+log = logging.getLogger(__name__)
 TIMEOUT_S = 60.0  # turns take 1-5 s; a hung call shouldn't hold the round
 
 
@@ -38,10 +40,25 @@ class VertexClient:
 
     def turn(self, system: str, messages: list[Message]) -> TurnResult:
         request = self.build_request(system, messages)
-        start = time.monotonic()
-        raw = with_retries(lambda: self._guarded(lambda: self.send(request)))
-        latency = int((time.monotonic() - start) * 1000)
-        return replace(self.parse_response(raw), latency_ms=latency)
+        timing: dict[str, float] = {}
+
+        def attempt() -> dict:
+            # Latency is the successful attempt only, so back-off sleeps and failed tries don't
+            # inflate the published p50 and p95.
+            timing["start"] = time.monotonic()
+            raw = self._guarded(lambda: self.send(request))
+            timing["end"] = time.monotonic()
+            return raw
+
+        raw = with_retries(attempt)
+        result = replace(
+            self.parse_response(raw),
+            latency_ms=int((timing["end"] - timing["start"]) * 1000),
+        )
+        if result.input_tokens == 0 and result.output_tokens == 0:
+            # Every usage field was missing: the ceiling can't count this call, so say so.
+            log.warning("%s: reply carried no token usage; counted as 0", self.player_id)
+        return result
 
 
 def as_int(x: Any) -> int:

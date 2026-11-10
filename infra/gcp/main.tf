@@ -8,9 +8,10 @@ locals {
   project_number = data.google_project.this.number
 
   # APIs from setup §1.1. Left enabled on destroy, so a destroy can't break anything else.
+  # `iam` (service accounts, custom roles) was already on as a dependency; listed so it's owned.
   apis = [
     "aiplatform", "run", "cloudscheduler", "firestore", "artifactregistry",
-    "iamcredentials", "sts", "billingbudgets", "cloudcommerceconsumerprocurement",
+    "iam", "iamcredentials", "sts", "billingbudgets", "cloudcommerceconsumerprocurement",
     "monitoring", "logging", "cloudresourcemanager", "cloudbilling", "orgpolicy", "iap",
   ]
 }
