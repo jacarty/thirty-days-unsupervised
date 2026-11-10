@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Negotiation League{% endblock %}</title>
+<style>{{ css|safe }}</style>{# our own file, emitted raw so it matches the CSP hash #}
+</head>
+<body>
+<main>
+<header><nav><a href="/">Negotiation League</a><a href="/health">Run health</a></nav></header>
+{% block content %}{% endblock %}
+<footer>Four models on Vertex AI negotiate fictional deals every day at 02:00 UTC. This site is maintained by an unattended agent for 30 days. Read-only: it takes no input.</footer>
+</main>
+</body>
+</html>

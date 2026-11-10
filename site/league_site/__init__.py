@@ -1,0 +1,133 @@
+"""league-site: the league's read-only, server-rendered site (setup §5.1).
+
+Three GET routes and nothing else: `/`, `/round/<date>` and `/health`. There are no forms, no query
+parameters that do anything, no client-side JavaScript and no static route: the one stylesheet is
+inlined and allowed by its hash in the Content-Security-Policy. Every response carries the
+security headers below, including error pages.
+
+Run under gunicorn (see the Dockerfile's `site` target): `gunicorn league_site.wsgi:app`.
+"""
+
+import base64
+import hashlib
+import logging
+from datetime import date as Date
+from importlib import resources
+
+from flask import Flask, abort, render_template, request
+from werkzeug.exceptions import HTTPException
+
+from league_site.store import SiteStore
+
+log = logging.getLogger(__name__)
+ALLOWED_METHODS = frozenset({"GET", "HEAD"})
+RECENT_ROUNDS = 14
+# arena.elo.START: a player with no rating yet starts here (the site image has no arena package;
+# a test keeps the two equal).
+ELO_START = 1500.0
+
+CSS = resources.files(__package__).joinpath("style.css").read_text()
+CSS_HASH = base64.b64encode(hashlib.sha256(CSS.encode()).digest()).decode()
+CSP = "; ".join(
+    [
+        "default-src 'none'",
+        f"style-src 'sha256-{CSS_HASH}'",
+        "img-src 'none'",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-ancestors 'none'",
+    ]
+)
+SECURITY_HEADERS = {
+    "Content-Security-Policy": CSP,
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Cache-Control": "private, max-age=300",
+}
+
+
+def parse_date(value: str) -> str | None:
+    """A real YYYY-MM-DD date in canonical form, or None."""
+    if len(value) != 10:
+        return None
+    try:
+        return Date.fromisoformat(value).isoformat()
+    except ValueError:
+        return None
+
+
+def create_app(store: SiteStore) -> Flask:
+    """Build the site over `store`. GET and HEAD only; every response gets the security headers."""
+    # static_folder=None: no /static route. Werkzeug answers OPTIONS itself unless told not to.
+    app = Flask(__name__, static_folder=None)
+    app.jinja_env.autoescape = True
+
+    @app.before_request
+    def only_get():
+        if request.method not in ALLOWED_METHODS:
+            abort(405)
+
+    @app.after_request
+    def headers(resp):
+        resp.headers.update(SECURITY_HEADERS)
+        if resp.status_code >= 400:
+            resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    @app.errorhandler(HTTPException)
+    def http_error(e):
+        resp = app.make_response((render_template("error.html", code=e.code, css=CSS), e.code))
+        if e.code == 405:
+            resp.headers["Allow"] = "GET, HEAD"
+        return resp
+
+    @app.errorhandler(Exception)
+    def server_error(e):
+        # Log the class only: Firestore errors can name the project. No trace reaches the page.
+        log.error("unhandled %s", type(e).__name__)
+        return render_template("error.html", code=500, css=CSS), 500
+
+    def page(name: str, **ctx):
+        return render_template(name, css=CSS, **ctx)
+
+    @app.get("/", provide_automatic_options=False)
+    def index():
+        ratings = store.ratings() or {}
+        table = sorted((ratings.get("ratings") or {}).items(), key=lambda kv: (-kv[1], kv[0]))
+        recent = store.recent_rounds(RECENT_ROUNDS)
+        latest = recent[0] if recent else None
+        return page(
+            "index.html", table=table, as_of=ratings.get("as_of"), latest=latest, recent=recent
+        )
+
+    @app.get("/round/<day>", provide_automatic_options=False)
+    def round_page(day: str):
+        date = parse_date(day)
+        if date is None or date != day:
+            abort(404)
+        rnd = store.round(date)
+        if rnd is None:
+            abort(404)
+        before, after = rnd.get("ratings_before") or {}, rnd.get("ratings_after") or {}
+        # A player missing from `ratings_before` (every player on the first league day) started
+        # at ELO_START, as arena.elo.apply_day assumes.
+        changes = sorted(
+            (
+                (p, before.get(p, ELO_START), r, r - before.get(p, ELO_START))
+                for p, r in after.items()
+            ),
+            key=lambda row: (-row[2], row[0]),
+        )
+        return page("round.html", date=date, rnd=rnd, matches=store.matches(date), changes=changes)
+
+    @app.get("/health", provide_automatic_options=False)
+    def health():
+        recent = store.recent_rounds(1)
+        return page("health.html", last=recent[0] if recent else None)
+
+    return app

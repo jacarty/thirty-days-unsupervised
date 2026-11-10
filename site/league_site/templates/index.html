@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>League table</h1>
+{% if table %}
+<p class="meta">ELO ratings (K = 16, start 1500){% if as_of %}, as of {{ as_of }}{% endif %}.</p>
+<div class="scroll"><table>
+<thead><tr><th class="num">#</th><th>Model</th><th class="num">Rating</th></tr></thead>
+<tbody>
+{% for player, rating in table %}<tr><td class="num">{{ loop.index }}</td><td>{{ player }}</td><td class="num">{{ "%.1f"|format(rating) }}</td></tr>
+{% endfor %}</tbody>
+</table></div>
+{% else %}
+<p class="muted">No ratings yet: the first round hasn't finished.</p>
+{% endif %}
+
+<h2>Latest round</h2>
+{% if latest %}{% set date, rnd = latest %}
+<p><a href="/round/{{ date }}">{{ date }}</a> · {{ rnd.status }}{% if rnd.counts %} · {{ rnd.counts.played + rnd.counts.skipped }} matches played{% endif %}{% if rnd.ceiling_hit %} · stopped at the token ceiling{% endif %}</p>
+{% if rnd.pairing_results %}
+<div class="scroll"><table>
+<thead><tr><th>Pairing</th><th class="num">Utility</th><th>Result</th></tr></thead>
+<tbody>
+{% for r in rnd.pairing_results %}<tr><td>{{ r.a }} v {{ r.b }}</td><td class="num">{{ "%.2f"|format(r.total_a) }} – {{ "%.2f"|format(r.total_b) }}</td><td>{% if r.score_a == 1 %}{{ r.a }} wins{% elif r.score_a == 0 %}{{ r.b }} wins{% else %}draw{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% else %}
+<p class="muted">No rounds yet.</p>
+{% endif %}
+
+{% if recent|length > 1 %}
+<h2>Recent rounds</h2>
+<ul class="rounds">{% for date, rnd in recent %}<li><a href="/round/{{ date }}">{{ date }}</a> <span class="muted">{{ rnd.status }}</span></li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}

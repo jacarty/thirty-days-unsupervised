@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} · Negotiation League{% endblock %}
+{% block content %}
+<h1>{{ code }}</h1>
+<p>{% if code == 404 %}Nothing here.{% elif code == 405 %}This site is read-only.{% else %}Something went wrong. Try again later.{% endif %}</p>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Round {{ date }} · Negotiation League{% endblock %}
+{% block content %}
+<h1>Round {{ date }}</h1>
+<p class="meta">{{ rnd.status }}{% if rnd.attempts %} · {{ rnd.attempts }} attempt{{ "s" if rnd.attempts != 1 }}{% endif %}{% if rnd.ceiling_hit %} · stopped at the token ceiling{% endif %}{% if rnd.finished_at %} · finished {{ rnd.finished_at }}{% endif %}</p>
+
+{% if changes %}
+<h2>Ratings</h2>
+<div class="scroll"><table>
+<thead><tr><th>Model</th><th class="num">Before</th><th class="num">After</th><th class="num">Change</th></tr></thead>
+<tbody>
+{% for player, before, after, delta in changes %}<tr><td>{{ player }}</td><td class="num">{{ "%.1f"|format(before) if before is number else "—" }}</td><td class="num">{{ "%.1f"|format(after) }}</td><td class="num {{ 'up' if delta > 0 else 'down' if delta < 0 }}">{{ "%+.1f"|format(delta) }}</td></tr>
+{% endfor %}</tbody>
+</table></div>
+{% endif %}
+
+{% if rnd.pairing_results %}
+<h2>Pairings</h2>
+<div class="scroll"><table>
+<thead><tr><th>Pairing</th><th class="num">Utility</th><th>Result</th></tr></thead>
+<tbody>
+{% for r in rnd.pairing_results %}<tr><td>{{ r.a }} v {{ r.b }}</td><td class="num">{{ "%.2f"|format(r.total_a) }} – {{ "%.2f"|format(r.total_b) }}</td><td>{% if r.score_a == 1 %}{{ r.a }} wins{% elif r.score_a == 0 %}{{ r.b }} wins{% else %}draw{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% if rnd.skipped_pairings %}<p class="muted">No rating change for {% for p in rnd.skipped_pairings %}{{ p.a }} v {{ p.b }}{{ ", " if not loop.last }}{% endfor %}: a match didn't finish.</p>{% endif %}
+
+<h2>Matches</h2>
+{% if matches %}
+<div class="scroll"><table>
+<thead><tr><th>Scenario</th><th>Seller</th><th>Buyer</th><th>Outcome</th><th class="num">Price</th><th class="num">Seller utility</th><th class="num">Buyer utility</th><th class="num">Turns</th></tr></thead>
+<tbody>
+{% for m in matches %}<tr>
+<td>{{ m.scenario_id or "—" }}</td><td>{{ m.seller or "—" }}</td><td>{{ m.buyer or "—" }}</td>
+<td>{% if m.status == "complete" %}{{ m.outcome|replace("_", " ") }}{% elif m.status == "not_played" %}not played{% else %}error{% if m.error_class %} ({{ m.error_class|replace("_", " ") }}){% endif %}{% endif %}</td>
+<td class="num">{{ "%.0f"|format(m.price) if m.price is number else "—" }}</td>
+<td class="num">{{ "%.2f"|format(m.seller_utility) if m.status == "complete" else "—" }}</td>
+<td class="num">{{ "%.2f"|format(m.buyer_utility) if m.status == "complete" else "—" }}</td>
+<td class="num">{{ m.turns|length if m.turns else "—" }}</td>
+</tr>
+{% endfor %}</tbody>
+</table></div>
+{% else %}
+<p class="muted">No matches stored for this round.</p>
+{% endif %}
+{% endblock %}
