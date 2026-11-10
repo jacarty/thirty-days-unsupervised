@@ -206,3 +206,25 @@ def test_apply_ratings_never_overwrites_a_newer_day():
     calls = []
     assert store.apply_ratings(DATE, lambda cur: (calls.append(1) or {"a": 1.0}, {})) is False
     assert calls == [] and db.docs["ratings/current"]["ratings"] == {"a": 1600.0}
+
+
+def test_start_round_runs_in_one_transaction():
+    store, db = _store()
+    store.start_round(DATE, "seed", {}, 1000)
+    store.start_round(DATE, "seed", {}, 1000)
+    assert db.commits == 2 and db.docs[f"rounds/{DATE}"]["attempts"] == 2
+
+
+def test_aggregates_round_trip_and_replace():
+    store, db = _store()
+    assert store.get_aggregates(DATE) is None
+    store.put_aggregates(DATE, {"a": 1, "b": 2})
+    store.put_aggregates(DATE, {"a": 3})
+    assert store.get_aggregates(DATE) == {"a": 3}
+
+
+def test_get_usage_returns_the_document():
+    store, _ = _store()
+    assert store.get_usage(DATE) is None
+    store.add_usage(DATE, "a", 1, 2)
+    assert store.get_usage(DATE)["players"]["a"]["calls"] == 1

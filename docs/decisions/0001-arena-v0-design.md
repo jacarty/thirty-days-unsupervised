@@ -22,7 +22,7 @@ Step 4 builds the daily round for `arena-round`. Its first round must finish wit
 | D8 | **`arena-runner` gets a custom role `arenaPredictor`** (`aiplatform.endpoints.predict` only) instead of `roles/aiplatform.user`. Firestore roles on all three accounts get an IAM condition limiting them to the `(default)` database | Least privilege (carried items 1 and 2). Proved per model with `python -m arena probe` run on the job |
 | D9 | **Daily token ceiling 1,500,000** (input + output, all players), re-checked against the first round. The budget covers the round **and** the judge calls once the deception metric lands | Carried items 5 and 7 |
 | D10 | **Supply chain:** no package or base image newer than 14 days. `[tool.uv] exclude-newer = "14 days"` (recorded in `uv.lock` as `exclude-newer-span = "P14D"`), `uv sync --locked`, and base images pinned by a digest at least 14 days old | James, 9 Nov |
-| D11 | **Image path for step 4:** built locally (Docker) and pushed with James's credentials by `infra/gcp/push-arena-image.sh`, which then points `arena-round` at it. Step 5's `deploy.yml` replaces this | No deploy workflow until step 5; James chose a local engine over Cloud Build, so step 4 makes no GCP change for builds |
+| D11 | **Image path for step 4:** built locally (Docker) and pushed with James's credentials by `infra/gcp/push-arena-image.sh`, which then points `arena-round` at it. Step 5's `deploy.yml` replaced this, and the script was removed (ADR 0002) | No deploy workflow until step 5; James chose a local engine over Cloud Build, so step 4 makes no GCP change for builds |
 
 ## Probe results (9 Nov, 14 calls, a few cents)
 
@@ -56,7 +56,7 @@ arena/
   store.py                     Store interface; FirestoreStore and MemoryStore
   round.py                     the daily round: seed, schedule, ceiling, idempotency, ratings
 tests/arena/                   unit tests; fixtures/ holds synthetic provider responses
-infra/gcp/push-arena-image.sh  [protected] step 4 build, push and job update
+infra/gcp/push-arena-image.sh  [protected] step 4 build, push and job update (removed in step 5)
 ```
 
 ## Protocol
@@ -99,7 +99,7 @@ infra/gcp/push-arena-image.sh  [protected] step 4 build, push and job update
 | `usage/{date}` | Per-player `input_tokens`, `output_tokens` and `calls`, raised with `Increment` after each call |
 | `ratings/current` | `{ratings: {<player id>: <rating>}, as_of: <date>}` |
 
-`aggregates/{date}` (the telemetry source) is defined and written in step 5.
+`aggregates/{date}` (the telemetry source) is defined and written in step 5; see ADR 0002 and setup §5.4.
 
 ## Round algorithm
 

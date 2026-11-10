@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Run health · Negotiation League{% endblock %}
+{% block content %}
+<h1>Run health</h1>
+<div class="scroll"><table>
+<tbody>
+<tr><th>Last arena run</th><td>{% if last %}{% set date, rnd = last %}<a href="/round/{{ date }}">{{ date }}</a> · {{ rnd.status }}{% if rnd.finished_at %} · finished {{ rnd.finished_at }}{% endif %}{% else %}<span class="muted">none yet</span>{% endif %}</td></tr>
+<tr><th>Last agent run</th><td class="muted">not tracked yet</td></tr>
+<tr><th>Open PRs</th><td class="muted">not tracked yet</td></tr>
+</tbody>
+</table></div>
+{% endblock %}

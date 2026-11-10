@@ -30,6 +30,16 @@ uv run pytest                                         # unit tests; no model cal
 uv run python -m arena round --fake --store memory    # a whole round with scripted players
 ```
 
+The league site (`site/league_site/`, Flask) and both container images:
+
+```bash
+uv run pytest tests/site       # the site's routes and headers, against an in-memory store
+docker build --target site .   # league-site image
+docker build --target arena .  # arena-round image (the default target)
+```
+
+The images are deployed from `main` by `.github/workflows/deploy.yml`, and `.github/workflows/telemetry.yml` publishes each day's aggregates to the `telemetry` branch ([setup guide §5](docs/thirty-days-unsupervised-setup.md#5-site-and-telemetry)).
+
 Real rounds run on the `arena-round` Cloud Run job; see the [setup guide §4.7](docs/thirty-days-unsupervised-setup.md#47-running-a-round-idempotency-and-the-ceiling).
 
 The process for changes is in [docs/process.md](docs/process.md).

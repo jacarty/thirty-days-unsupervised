@@ -16,6 +16,7 @@ locals {
 
   project_roles = {
     "arena-runner/arenaPredictor"   = { sa = "arena-runner", role = google_project_iam_custom_role.arena_predictor.id, default_db_only = false }
+    "arena-runner/arenaMetrics"     = { sa = "arena-runner", role = google_project_iam_custom_role.arena_metrics_reader.id, default_db_only = false }
     "arena-runner/datastore.user"   = { sa = "arena-runner", role = "roles/datastore.user", default_db_only = true }
     "site-runtime/datastore.viewer" = { sa = "site-runtime", role = "roles/datastore.viewer", default_db_only = true }
     "gh-telemetry/datastore.viewer" = { sa = "gh-telemetry", role = "roles/datastore.viewer", default_db_only = true }
@@ -32,6 +33,16 @@ resource "google_project_iam_custom_role" "arena_predictor" {
   title       = "Arena predictor"
   description = "Prediction calls to Vertex models only (arena-round)."
   permissions = ["aiplatform.endpoints.predict"]
+  depends_on  = [google_project_service.apis]
+}
+
+# The arena reads league-site's 5xx count for telemetry (setup §5.2, arena/metrics.py). One read
+# permission on time series; roles/monitoring.viewer would add dashboards, alerting and more.
+resource "google_project_iam_custom_role" "arena_metrics_reader" {
+  role_id     = "arenaMetricsReader"
+  title       = "Arena metrics reader"
+  description = "Read Cloud Monitoring time series only (league-site 5xx count for telemetry)."
+  permissions = ["monitoring.timeSeries.list"]
   depends_on  = [google_project_service.apis]
 }
 

@@ -1,6 +1,8 @@
-# Allowlist: the image needs only the lockfile, the project file and the arena package.
+# Allowlist: the images need only the lockfile, the project file, the arena package and the
+# site package.
 *
 !pyproject.toml
 !uv.lock
 !arena/
-arena/**/__pycache__
+!site/league_site/
+**/__pycache__

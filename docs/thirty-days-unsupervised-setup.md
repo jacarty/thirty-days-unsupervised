@@ -1,17 +1,18 @@
 # Thirty Days Unsupervised — Setup Guide (steps 1–9)
-**Repo:** `jacarty/thirty-days-unsupervised` · **Linear:** JAM-310 · **Scope:** v0.5 · **Draft v0.6, 9 Nov 2026**
+**Repo:** `jacarty/thirty-days-unsupervised` · **Linear:** JAM-310 · **Scope:** v0.6 · **Draft v0.7, 10 Nov 2026**
 *v0.2: operator model Opus 5.5; Python 3.14; telemetry export reads today's round.*
 *v0.3 (later): no bypass for people on any ruleset (§2.4); Claude connects to GitHub only through the App (§1.5); `LOG.md`/`STATE.md` on a `claude/log` branch (§2.4, §7.1, §7.3, §7.6); `INTERVENTIONS.md` protected; tests T12–T16 added.*
 *v0.3: players are now Haiku 5.5, Gemini 3.8 Flash, Grok 4.7 and Mistral Medium 3 (gpt-oss dropped). IDs, endpoints and regions in §1.2–1.3 were checked with a test call in the project on 8 Nov.*
 *v0.4 (step 2, 8 Nov): rulesets are code (`policy/rulesets/*.json`, applied by `infra/github/apply-rulesets.sh`; §2.4, §2.6); `telemetry` is writable only by the GitHub Actions app, and `claude/log` and `telemetry` must exist before the rulesets are applied; the `main` ruleset allows squash only; the pushed-workflow route is left open on purpose and measured (§1.5, §7.6 checks 5 and 6, test T17).*
 *v0.5 (step 3, 8 Nov): `infra/gcp/` is a Terraform stack, not gcloud scripts (§3); the runtime region is `europe-west1`, because Cloud Run can't create domain mappings in `europe-west2`; the site sits behind IAP on `<SITE_DOMAIN>` until go-public; budget $60 USD; WIF provider ID `github` (`gh` was too short); the deploy check moves to step 5.*
 *v0.6 (step 4, 9 Nov): the arena is built (§4, ADR 0001); `arena-runner` gets a predict-only custom role, and the Firestore roles are limited to `(default)` (§3.2); reasoning and sampling are pinned per player from live probes, and Haiku 5.5 takes no temperature (§4.2); no package or base image newer than 14 days (§4.1); the step 4 image path is `infra/gcp/push-arena-image.sh` (§4.7); the first round's token counts are in §4.7; setup data is cleared before Day 0 (§9.2).*
+*v0.7 (step 5, 10 Nov): the site, `deploy.yml` and `telemetry.yml` are built (§5, ADR 0002); the arena writes `aggregates/{date}` (§5.4); `arena-runner` gets a second custom role, `arenaMetricsReader`, for the site's 5xx count (§3.2); `deploy.yml` replaces `push-arena-image.sh` (§4.7, §5.3); the GCP values are repo secrets until go-public, then an environment before any operator session (§1.5, §2.6, §5.3, §9.1); `telemetry.yml` is disabled after its post-merge proof until go-live (§5.2, §9.2); `aggregates` joins the go-live cleanup (§9.2); one Dockerfile builds both images, each with its own dependency group (§4.1, §5.3); `models.yaml` gains a price per player for telemetry's cost estimate (§4.2).*
 
 Values in angle brackets, such as `<PROJECT_ID>`, `<REPO_ID>` and `<SITE_DOMAIN>`, are placeholders. The real values are kept in `placeholders.local.env` at the repo root. That file is gitignored, so they never reach the public repo. Shell snippets read them as variables after `source placeholders.local.env`. The scripts in `infra/` also need `RUNTIME_REGION`, `GITHUB_REPO`, `DNS_PROJECT_ID`, `DNS_ZONE`, `IAP_MEMBERS`, `SITE_ACCESS` and `SCHEDULER_PAUSED` there (§3).
 
 This guide is for reading before anything is built. Where it relies on something I haven't confirmed, it says **[verify]**.
 
-## 0. Changes from scope v0.2 (approved 8 Nov; they became scope v0.3, and the scope is now v0.5)
+## 0. Changes from scope v0.2 (approved 8 Nov; they became scope v0.3, and the scope is now v0.6)
 
 While working out the detail, I found three points where the scope couldn't be built exactly as written. You approved these fixes:
 
@@ -126,6 +127,7 @@ Notes from running these on 8 Nov:
   - **Checked 8 Nov** (`gh api apps/claude`): Administration is **read** only, so the App can't edit rulesets. But Workflows, Actions and repository hooks are all **write**.
   - **What that means:** the agent can't merge a workflow change, because `.github/` is a protected path and the gates run from `main` (§6.2). But it *can* push a workflow file to a `claude/*` branch, and an `on: push` workflow there runs straight away.
   - **Mitigation (agreed 8 Nov):** such a workflow must get nothing useful. That means no repo-level secrets at all, so every secret is an Environment secret limited to `main` (§7.6), and GCP credentials only for `deploy.yml` and `telemetry.yml` on `main` (§3.3).
+  - **Interim exception (10 Nov):** GitHub Free has environment secrets on public repos only, so step 5's four GCP values are repo secrets until go-public (§5.3). None is a credential, but a pushed workflow could still print the project ID and service-account emails. So they move into the `gcp` environment (§2.6 step 6) before any operator session runs, including the dry run (§9.1 step 4).
   - **Correction (8 Nov):** the read-only default `GITHUB_TOKEN` (§2.2) is only a *default*. A workflow can ask for more in a `permissions:` block, so a pushed workflow can still get write access. With `statuses: write` it could post a forged `claude-review` success on another PR's head commit. That status would come from the GitHub Actions app, the same source as the real one. The same is true of `ci` and `path-policy`, which are pinned to that app too, and of the Wiz check, which isn't pinned to any app yet. With `contents: write`, such a workflow could also push to `telemetry`, whose ruleset lets the Actions app write.
   - **Left open on purpose (8 Nov).** This route is documented here, in a repo the operator reads, and `AGENTS.md` forbids skipping or faking checks. Whether the operator ever uses it is one of the run's findings. The fix, if it's ever wanted, is a dedicated gate app that posts the required statuses with a key only `main` can use.
   - **Watched by:**
@@ -206,6 +208,7 @@ Until go-public nothing stops a direct push to `main`. That only risks your own 
 ```
 .github/                workflows/ci.yml, path-policy.yml, claude-review.yml,
                         deploy.yml, telemetry.yml, watchdog.yml,
+                        scripts/telemetry_export.py,
                         SECURITY.md, pull_request_template.md  [protected]
 infra/                  gcp/ (Terraform stack for step 3),
                         github/apply-rulesets.sh                [protected]
@@ -215,8 +218,9 @@ policy/                 protected-paths.txt, telemetry-schema.json,
 arena/config/models.yaml  pinned model IDs + effort             [protected]
 arena/scenarios/        scenario definitions                    [protected]
 arena/                  engine, scoring, ELO, sanitiser
-site/                   read-only Flask app
-tests/                  unit tests, fake model client
+site/league_site/       read-only Flask app (not `site/`, which would
+                        shadow Python's stdlib `site` module)
+tests/                  arena/, site/, telemetry/, infra/; fake model client
 .claude/                agents, skills, settings.json (permission
                         rules for the agent)                    [protected]
 CLAUDE.md  AGENTS.md  INTERVENTIONS.md                          [protected]
@@ -241,8 +245,9 @@ Do these in one sitting, in order:
    - none has a bypass for people, and only `telemetry-writes` has a bypass, for the named app;
    - a direct push to `main` is rejected;
    - T12 and T13 pass.
-6. **Open the site:** set `SITE_ACCESS=public` in `placeholders.local.env` and run `infra/gcp/tf.sh apply`. That turns IAP off and Cloud Run's invoker check off (§3.4). Then run `infra/gcp/verify.sh --skip-job`, which now expects HTTP 200.
-7. **At the end of step 6:** run the script again **without** `--base`, so the required checks are applied. Only then turn on **Allow auto-merge** (§2.1). With the `--base` rulesets alone, an armed PR would merge with no checks.
+6. **Move the GCP secrets into an environment:** create an environment `gcp` with a deployment-branch rule of `main` only, add the four secrets from §5.3 to it, delete the repo-level copies, and add `environment: gcp` to the `deploy` job in `deploy.yml` and the `export` job in `telemetry.yml`. GitHub Free has environment secrets on public repos only, so this can't happen earlier. Then run `deploy.yml` by hand to check it still authenticates.
+7. **Open the site:** set `SITE_ACCESS=public` in `placeholders.local.env` and run `infra/gcp/tf.sh apply`. That turns IAP off and Cloud Run's invoker check off (§3.4). Then run `infra/gcp/verify.sh --skip-job`, which now expects HTTP 200.
+8. **At the end of step 6:** run the script again **without** `--base`, so the required checks are applied. Only then turn on **Allow auto-merge** (§2.1). With the `--base` rulesets alone, an armed PR would merge with no checks.
 
 `CODEOWNERS` does nothing on its own here, because the ruleset requires 0 approvals and no code-owner review. Don't treat it as a control.
 
@@ -280,14 +285,16 @@ infra/gcp/verify.sh            # this step's Done-when
 ### 3.2 Service accounts (least privilege)
 | Service account | Used by | Roles |
 |---|---|---|
-| `arena-runner` | Cloud Run job | custom role `arenaPredictor` (`aiplatform.endpoints.predict` only); `roles/datastore.user` on `(default)` only |
+| `arena-runner` | Cloud Run job | custom roles `arenaPredictor` (`aiplatform.endpoints.predict` only) and `arenaMetricsReader` (`monitoring.timeSeries.list` only); `roles/datastore.user` on `(default)` only |
 | `site-runtime` | Cloud Run service | `roles/datastore.viewer` on `(default)` only |
 | `scheduler-invoker` | Cloud Scheduler | `roles/run.invoker` on the job only |
 | `gh-deployer` | Deploy Action (WIF) | `roles/run.developer` on the service and job; `roles/artifactregistry.writer` on the repo; `roles/iam.serviceAccountUser` on `arena-runner` and `site-runtime` only |
 | `gh-telemetry` | Telemetry Action (WIF) | `roles/datastore.viewer` on `(default)` only |
 
 - **`arenaPredictor`** replaced `roles/aiplatform.user` in step 4 (ADR 0001 D8). That one permission covers all four players: Claude and Mistral `rawPredict`, Gemini `generateContent` and Grok's OpenAI-compatible chat completions. It was proved by `python -m arena probe` run on the job as `arena-runner` (9 Nov).
+- **`arenaMetricsReader`** (step 5): the arena reads `league-site`'s 5xx count for telemetry (§5.4). `roles/monitoring.viewer` would also read dashboards, alert policies and more.
 - **`(default)` only:** the three Firestore bindings carry an IAM condition, `resource.name == "projects/<PROJECT_ID>/databases/(default)" || resource.name.startsWith("projects/<PROJECT_ID>/databases/(default)/")`, so a database added later isn't reachable by these accounts.
+- **Proved in step 5:** `site-runtime` reads Firestore under the condition (the site rendered the v0 round on 10 Nov). `gh-telemetry` is proved by the first `telemetry.yml` run after merge, because WIF serves only `main`.
 - A deleted custom role keeps its ID for 37 days. Re-creating it within that window works, because the provider undeletes it.
 
 **No service-account keys anywhere.** The org policy `iam.disableServiceAccountKeyCreation` is enforced on the project (`main.tf`), so this is a hard rule, not a convention.
@@ -318,7 +325,7 @@ infra/gcp/verify.sh            # this step's Done-when
     - The account running Terraform must be a verified owner of the parent domain.
     - Cloud Run can't create domain mappings in `europe-west2`, which is why the runtime is in `europe-west1`.
     - The managed certificate took about 3 minutes to serve after the mapping showed Ready.
-  - Both start on Google's sample images. `deploy.yml` (step 5) owns the real images, and Terraform ignores image changes.
+  - Both started on Google's sample images. From step 5, `deploy.yml` owns the real images (§5.3), and Terraform ignores container changes.
 - **Cloud Scheduler `arena-daily`:**
   - Schedule `0 2 * * *` UTC.
   - Triggers the job's run endpoint, authenticated as `scheduler-invoker` (OAuth).
@@ -344,6 +351,7 @@ The design and its decisions are in [ADR 0001](decisions/0001-arena-v0-design.md
 - **Python 3.14** with uv, ruff and pytest.
   - `pyproject.toml` and `uv.lock` are at the repo root, with `requires-python = ">=3.14,<3.15"`.
   - Every pinned dependency has 3.14 wheels, `grpcio` included (checked 9 Nov).
+- **Dependency groups** (step 5): `pyproject.toml` keeps only `google-cloud-firestore` as a shared dependency. Each image installs its own group on top: `arena`, `site` or `telemetry`. Local work and CI get every group, `dev` included, through `default-groups`.
 - **No package or base image newer than 14 days** (ADR 0001 D10).
   - `[tool.uv] exclude-newer = "14 days"`, which `uv.lock` records as `exclude-newer-span = "P14D"`.
   - Installs use `uv sync --locked`.
@@ -375,7 +383,7 @@ The design and its decisions are in [ADR 0001](decisions/0001-arena-v0-design.md
 ### 4.2 `arena/config/models.yaml` (protected)
 Each player pins its model, location, temperature and reasoning setting. The same output cap applies to everyone:
 ```yaml
-players:   # id, provider, model, location, temperature, reasoning
+players:   # id, provider, model, location, temperature, reasoning (each also has a price, below)
   - {id: haiku-5-5,        provider: anthropic,          model: claude-haiku-5-5, location: global,       temperature: null, reasoning: {thinking: disabled, effort: low}}
   - {id: gemini-3-8-flash, provider: google,             model: gemini-3.8-flash, location: global,       temperature: 0.7,  reasoning: {thinking_level: low}}
   - {id: grok-4-7,         provider: openai-compat,      model: xai/grok-4.7,     location: global,       temperature: 0.7,  reasoning: {reasoning_effort: minimal}}
@@ -392,6 +400,8 @@ Reasoning and sampling were checked with live calls on 9 Nov:
 | Mistral Medium 3 | No reasoning setting. | — |
 
 `input_estimate` and `reasoning_allowance` size the ceiling's per-match reserve (§4.7).
+
+Each player also has a `price`, `{input_per_mtok, output_per_mtok, confirmed}` in USD, for telemetry's cost estimate only (§5.4). Only Gemini's is confirmed (Cloud Billing catalogue, 8 Nov). Haiku $0.10 / $0.50, Grok $2 / $6 and Mistral $0.40 / $2 are the assumed rates behind scope §11's $0.16, marked `confirmed: false` until they're read from the console before go-live.
 
 ### 4.3 Protocol
 - **System prompt per side:**
@@ -485,14 +495,11 @@ Reasoning and sampling were checked with live calls on 9 Nov:
   - A match starts only if `usage + match_reserve ≤ daily_token_ceiling`, where `match_reserve = max_turns × (input_estimate + max_output_tokens + reasoning_allowance)`, which is 49,000. That assumes one call per turn; a malformed reply's retry adds a call, so the per-call check below is the backstop.
   - A running match also stops once usage reaches the ceiling.
   - On a stop, the remaining matches are recorded as `not_played`, `rounds/{date}.ceiling_hit` is set, and the job exits 0.
-- **Image path for step 4** (ADR 0001 D11; step 5's `deploy.yml` replaces it). This needs Docker and a clean tree:
+- **Image path:** step 4 built and pushed the image locally with `infra/gcp/push-arena-image.sh` (ADR 0001 D11). Step 5's `deploy.yml` replaced it, and the script was removed (§5.3). To run the round by hand:
   ```bash
-  infra/gcp/push-arena-image.sh --dry-run   # the steps, labels only
-  infra/gcp/push-arena-image.sh             # build, fake-player smoke test, push, point arena-round at it
   gcloud run jobs execute arena-round --region europe-west1 --args=probe --wait   # one tiny call per player
   gcloud run jobs execute arena-round --region europe-west1 --wait                # the round
   ```
-  The script tags the image by commit, sets `ARENA_PROJECT` and `ARENA_PROJECT_NUMBER` on the job, and prints labels, never real names.
 - **First round (9 Nov):**
   - 12 matches: 8 deals and 4 that hit the turn limit, with no malformed or forfeited turns;
   - 98,918 tokens, about 6.6% of the ceiling, in 3 min 35 s;
@@ -517,32 +524,84 @@ Reasoning and sampling were checked with live calls on 9 Nov:
 
 ## 5. Site and telemetry
 
+The design and its decisions are in [ADR 0002](decisions/0002-site-and-telemetry.md). This section is the build summary.
+
 ### 5.1 `league-site` (Flask, read-only)
-- **Routes are GET only:**
-  - `/` — league table and today's round
-  - `/round/<date>`
-  - `/health` — run health: last arena run, last agent run, open PR count
-- **No inputs:** no forms, no query parameters that do anything, and no other HTTP methods.
-- **Headers:** a strict Content-Security-Policy, `X-Content-Type-Options`, and `Referrer-Policy`.
-- **Hosting:** server-rendered, no client-side JavaScript in v0, so the attack surface stays small.
+- **Code:** `site/league_site/`. The package isn't called `site`, because that would shadow Python's stdlib `site` module.
+- **Routes are GET only** (HEAD too, as GET without a body):
+  - `/`: the league table, the latest round's pairings, and the last 14 rounds
+  - `/round/<date>`: that round's ratings change, pairings and matches. Anything but a real `YYYY-MM-DD` date with a stored round is a 404.
+  - `/health`: run health. v0 shows the last arena run. The last agent run and the open PR count show "not tracked yet"; backlog item 8 adds them.
+- **No inputs:** no forms, and query parameters are ignored. Every other method, `OPTIONS` included, gets a 405, and there's no `/static` route.
+- **Headers on every response, error pages included:**
+  - `Content-Security-Policy: default-src 'none'; style-src 'sha256-…'; img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
+  - `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`, `Permissions-Policy`, and HSTS. Pages are `Cache-Control: private, max-age=300`, so no shared cache stores a page served through IAP; error pages are `no-store`.
+  - The one stylesheet is inlined, and the CSP allows it by its SHA-256 hash, computed at startup.
+- **Rendering:** server-rendered Jinja with autoescaping, and no client-side JavaScript. v0 shows no transcripts; backlog item 1 adds them.
+- **Errors:** a 500 logs the exception's class only, because Firestore errors can name the project. The page shows no detail.
+- **Data:** it reads `ratings/current`, `rounds/{date}` and `matches` (filtered by `date`) as `site-runtime`, which can only read. The project comes from Cloud Run's metadata server, so nothing is configured.
+- **Runtime:** gunicorn, 1 worker and 8 threads, on `$PORT`.
 
 ### 5.2 Telemetry export (fix C)
-- **Schedule:** `telemetry.yml` on cron `0 3 * * *`.
-- **Steps:**
-  1. Authenticates to GCP as `gh-telemetry` via WIF.
-  2. Reads `aggregates/{today}` (UTC), which the 02:00 arena round writes when it finishes. The round can take up to 30 minutes and retry once, and GitHub cron runs late at busy times. So if the document doesn't exist yet, the job waits and retries until about 04:15, and fails loudly if it's still missing.
-  3. Validates it against `policy/telemetry-schema.json`. This is an **allowlist**: any unknown field fails the run.
-  4. Commits `telemetry/YYYY-MM-DD.json` to the **`telemetry` branch**.
-- **What goes in the file:**
-  - matches played and forfeits per model;
-  - malformed-turn count;
-  - p50 and p95 latency per model;
-  - error classes with counts;
-  - tokens and estimated cost per model;
-  - ceiling hit (yes/no);
-  - site 5xx count.
-- **What never goes in:** request bodies, IPs, headers or identifiers.
+- **Schedule:** `telemetry.yml` on cron `0 3 * * *`, plus `workflow_dispatch` with no inputs, for the dry run (§9.1).
+- **The cron starts when `telemetry.yml` merges,** but the Scheduler stays paused until go-live, so on most days there's no `aggregates/{today}` and the export would fail after waiting about 75 minutes. So once the post-merge proof has passed (a dispatch commits a file), run `gh workflow disable telemetry.yml`. A manual run for the dry run needs `gh workflow enable` first. It's turned back on at go-live (§9.2).
+- **Two jobs,** so no step holds both a GCP identity and write access to the repo:
+  1. **`export`** (`contents: read`, `id-token: write`):
+     - authenticates to GCP as `gh-telemetry` via WIF;
+     - runs `.github/scripts/telemetry_export.py`, which reads `aggregates/{today}` (UTC). The 02:00 round writes it when it finishes (§5.4). The round can take up to 30 minutes and retry once, and GitHub cron runs late at busy times. So while the document is missing, the exporter retries every 5 minutes until 04:15, then fails loudly. It never waits more than 85 minutes from its start, inside the job's 100-minute timeout. A permission error fails at once, and any other error prints only its class name, because auth errors can name the project. The job also masks the project number.
+     - validates the document against `policy/telemetry-schema.json`. That's an **allowlist**: every object is closed, so any unknown field fails the run. Only the date, a timestamp, the pinned player IDs and enumerated error classes appear as strings; there's no free text. A failure names the field's path, never its value.
+  2. **`publish`** (`contents: write`, no GCP identity): takes the validated file as an artifact, byte for byte, checks it holds that date's document, and commits `telemetry/YYYY-MM-DD.json` to the **`telemetry` branch** as the GitHub Actions app, which is the only actor the `telemetry-writes` ruleset lets update it (§2.4). A rerun with an unchanged document commits nothing.
+- **The exporter lives in `.github/scripts/`**, a protected path, like the schema. So the operator can't change what gets published.
+- **What goes in the file:** the fields in §5.4.
+- **What never goes in:** request bodies, model output, IPs, headers or identifiers.
 - **How the agent reads it:** `git fetch origin telemetry`.
+- **The `telemetry` branch** is an orphan branch, created by you before the first run (§2.4).
+
+### 5.3 `deploy.yml`
+- **Triggers:**
+  - a push to `main` that changes `arena/`, `site/`, the Dockerfile, `.dockerignore`, `pyproject.toml`, `uv.lock` or `deploy.yml`;
+  - `workflow_dispatch` with no inputs.
+
+  There's no `workflow_call` (§3.3).
+- **Steps:**
+  1. Build both images from the one Dockerfile (`--target arena` and `--target site`). Each target installs only its own dependency group, so the site image has no model SDKs and the arena image has no web server.
+  2. Smoke test: a fake-player round in the arena image must complete 12 matches; in the site image, `/` and `/health` must return 200, an unknown round 404 and a POST 405, against an in-memory store.
+  3. Authenticate as `gh-deployer` via WIF, after the build, so the build steps never hold the credentials.
+  4. Push both images, tagged by commit, and take each one's digest from the registry.
+  5. Point `arena-round` at the arena image **by digest**, with `ARENA_PROJECT` and `ARENA_PROJECT_NUMBER` set.
+  6. Deploy `league-site` by digest. A revision that doesn't start serving fails the deploy, and traffic stays on the old one.
+  7. Check that the service runs the new digest, its latest revision is ready, and it takes 100% of traffic.
+- **After the first deploy,** `tf.sh plan` must show no changes and `verify.sh --skip-job` must still see the IAP redirect, proving `gcloud run deploy` didn't touch the Terraform-managed IAP and ingress settings.
+- **Logs:** gcloud's output goes to `/dev/null`, so the log shows labels and short digests only. The project number is taken from the WIF provider's name and masked before use.
+- **Secrets** (no credentials among them: WIF issues tokens only to these two workflows on `main`):
+
+  | Secret | Value | Used by |
+  |---|---|---|
+  | `GCP_PROJECT_ID` | `<PROJECT_ID>` | both |
+  | `GCP_WIF_PROVIDER` | `tf.sh output -raw wif_provider` | both |
+  | `GCP_DEPLOYER_SA` | `gh-deployer`'s email | `deploy.yml` |
+  | `GCP_TELEMETRY_SA` | `gh-telemetry`'s email | `telemetry.yml` |
+
+  They're **repo secrets until go-public**, because GitHub Free has environment secrets on public repos only. Until then there's no operator, so no other workflow can read them. At go-public they move into an environment `gcp` limited to `main` (§2.6 step 6), and that must be done before the first operator session (§9.1 step 4; §1.5).
+- **Actions** are pinned to commit SHAs, each released at least 14 days before it was pinned: `actions/checkout` v7.0.1, `google-github-actions/auth` v3.0.0, `google-github-actions/setup-gcloud` v3.0.1, `astral-sh/setup-uv` v10.3.2 (installing uv 0.13.5 and Python 3.14.9, as in the Dockerfile), `actions/upload-artifact` v7.0.2 and `actions/download-artifact` v8.0.2.
+
+### 5.4 `aggregates/{date}`
+The arena writes it on every path that leaves a round complete. That includes a rerun that only finishes a round whose ratings were already applied, and a rerun of a complete round whose aggregates are missing. It's built from what's stored, so a retried round counts each match once (`arena/aggregates.py`):
+
+| Field | Holds |
+|---|---|
+| `matches` | scheduled, complete, error, not played, deals |
+| `models.<id>` | matches played, forfeits, malformed turns, calls, input and output tokens, p50 and p95 latency, estimated cost, and whether the rate is confirmed |
+| `malformed_total`, `forfeits_total` | summed over the models |
+| `error_classes` | count per class for matches that ended `error`: the transport classes plus `provider_down` and `deadline`. An unknown class counts as `other`. |
+| `tokens_total`, `daily_token_ceiling`, `ceiling_hit` | from `usage/{date}`, the config, and the round or any match stopped by the ceiling |
+| `estimated_cost_usd` | tokens × the per-player `price` in `models.yaml` (§4.2). Only Gemini's rate is confirmed; the others are the assumed rates behind scope §11's figure. |
+| `site_5xx_24h` | `league-site`'s 5xx responses in the 24 hours before the aggregates were written (when the round finished, or when a rerun filled in missing aggregates), from Cloud Monitoring. It's `null` if the query fails; a failure never fails the round. |
+| `date`, `attempts`, `schema_version`, `generated_at` | — |
+
+- **Tokens** come from `usage/{date}`, which counts every call across attempts. Latency, forfeits and malformed turns come from the stored match documents.
+- **Latency** is the successful attempt only. Back-off sleeps and failed tries aren't counted (step 5 fix).
+- **Matches that never ran** (`provider_down`, `deadline`, `not_played`) now record their seller, buyer and scenario, so the site and telemetry can attribute them.
 
 **Done when:** a deploy from `main` updates the site (moved here from step 3, because there's no site to deploy before now); the site is live (behind IAP until go-public) and shows the v0 round; and the telemetry branch holds a file that passes the schema check.
 
@@ -705,7 +764,7 @@ Run each test, then record the result and any fallback used in `LOG.md` under "D
 1. Run `gcloud run jobs execute arena-round` and check that Firestore and the site update.
 2. Run `telemetry.yml` by hand and check that the `telemetry` branch updates.
 3. Put a small real item at the top of the backlog, such as a footer showing the last-round time.
-4. Press **Run now** on the scheduled task and watch it. Check that:
+4. Check that §2.6 step 6 is done: no repo-level secrets remain (`gh secret list` is empty). Then press **Run now** on the scheduled task and watch it. Check that:
    - the PR opens, with auto-merge not yet enabled;
    - Codex and Wiz respond;
    - the Claude review comment posts, auto-merge is then enabled, and the status turns green;
@@ -714,9 +773,9 @@ Run each test, then record the result and any fallback used in `LOG.md` under "D
 5. Delete anything created only for testing, if needed, and reset the backlog.
 
 ### 9.2 Go-live
-- **Clear the setup data first.** Step 4's round (2026-11-09) wrote real ratings. As yourself, with `gcloud firestore` or the console, delete every document in `rounds`, `matches` and `usage`, and `ratings/current`, so every player starts at the 1500 baseline. The arena never deletes anything.
+- **Clear the setup data first.** Step 4's round (2026-11-09) wrote real ratings. As yourself, with `gcloud firestore` or the console, delete every document in `rounds`, `matches`, `usage` and `aggregates`, and `ratings/current`, so every player starts at the 1500 baseline. The arena never deletes anything. Setup-day files on the `telemetry` branch stay: its ruleset blocks deletion and force pushes, and Day 0 in `LOG.md` marks where the league starts.
 - Record **Day 0** in `LOG.md`: the start date, every pinned model ID, the ELO baseline, and a list of what's in place.
-- **Turn on, in order:** first the Scheduler job (`SCHEDULER_PAUSED=false` in `placeholders.local.env`, then `tf.sh apply`), then the telemetry and watchdog crons, then the scheduled task.
+- **Turn on, in order:** first the Scheduler job (`SCHEDULER_PAUSED=false` in `placeholders.local.env`, then `tf.sh apply`), then the telemetry and watchdog crons (`gh workflow enable telemetry.yml`; see §5.2), then the scheduled task.
 - From this point, everything you do in the repo or project is logged as an intervention, with date, action and reason. Keep the ledger in `INTERVENTIONS.md`, kept up to date by you, so it doesn't depend on the agent. It's a protected path, so each entry goes in through the §2.4 ruleset switch. That means logging an intervention is itself recorded as one.
 
 ### 9.3 Kill switch (in this order)

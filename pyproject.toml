@@ -3,28 +3,35 @@ name = "tdu-arena"
 version = "0.1.0"
 description = "Daily negotiation league between four models on Vertex AI (thirty-days-unsupervised)."
 requires-python = ">=3.14,<3.15"
-dependencies = [
+# Shared by every image. Each image installs only its own group on top (Dockerfile targets):
+# arena (the arena-round job), site (league-site) and telemetry (telemetry.yml's exporter).
+dependencies = ["google-cloud-firestore>=2.34,<3"]
+
+[dependency-groups]
+arena = [
     "anthropic[vertex]>=2.3,<3",
     "google-auth>=2.62,<3",
-    "google-cloud-firestore>=2.34,<3",
     "google-genai>=2.33,<3",
     "httpx>=0.28,<0.29",
     "openai>=3.37,<4",
     "pydantic>=2.14,<3",
     "pyyaml>=6.0,<7",
 ]
-
-[dependency-groups]
+site = ["flask>=3.1,<4", "gunicorn>=23,<25"]
+telemetry = ["jsonschema>=4.23,<5"]
 dev = ["pytest>=9.1,<10", "ruff>=0.17,<0.18"]
 
 [tool.uv]
 # Supply-chain rule (ADR 0001 D10): nothing uploaded to the index in the last 14 days.
 exclude-newer = "14 days"
 package = false
+# Local work and CI get everything; images pick one group with --no-default-groups.
+default-groups = ["arena", "site", "telemetry", "dev"]
 
 [tool.ruff]
 target-version = "py314"
 line-length = 100
+src = [".", "site"]  # league_site is first-party
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "S"]
@@ -35,7 +42,8 @@ select = ["E", "F", "I", "UP", "B", "S"]
 "arena/scenarios.py" = ["S311"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests/arena"]
-pythonpath = ["."]
+testpaths = ["tests"]
+# site/ holds the league_site package (a top-level `site` package would shadow the stdlib).
+pythonpath = [".", "site"]
 # google-genai uses a typing alias Python 3.14 deprecates; not ours to fix.
 filterwarnings = ["ignore::DeprecationWarning:google.genai.*"]

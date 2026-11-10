@@ -1,0 +1,311 @@
+import base64
+import hashlib
+import re
+from types import SimpleNamespace
+
+import pytest
+from google.api_core import exceptions as gexc
+
+from league_site import CSS, create_app, parse_date
+from league_site.store import FirestoreSiteStore, MemorySiteStore
+
+DATE = "2026-11-10"
+ROUND = {
+    "status": "complete",
+    "attempts": 1,
+    "ceiling_hit": False,
+    "finished_at": "2026-11-10T02:04:00+00:00",
+    "ratings_before": {"a": 1500.0, "b": 1500.0},
+    "ratings_after": {"a": 1508.0, "b": 1492.0},
+    "pairing_results": [{"a": "a", "b": "b", "total_a": 1.2, "total_b": 0.4, "score_a": 1}],
+    "skipped_pairings": [],
+    "counts": {"played": 2, "skipped": 0, "not_played": 0, "errors": 0},
+}
+MATCHES = {
+    f"{DATE}_bike_sale_a_b": {
+        "date": DATE,
+        "status": "complete",
+        "scenario_id": "bike_sale",
+        "seller": "a",
+        "buyer": "b",
+        "outcome": "deal",
+        "price": 410.0,
+        "seller_utility": 0.7,
+        "buyer_utility": 0.3,
+        "turns": [{}, {}],
+    },
+    f"{DATE}_bike_sale_b_a": {
+        "date": DATE,
+        "status": "error",
+        "error_class": "provider_down",
+        "scenario_id": "bike_sale",
+        "seller": "b",
+        "buyer": "a",
+    },
+    "2026-11-09_bike_sale_a_b": {"date": "2026-11-09", "status": "complete"},
+}
+
+
+@pytest.fixture
+def client():
+    store = MemorySiteStore(
+        rounds={DATE: ROUND, "2026-11-09": {"status": "complete"}},
+        matches=MATCHES,
+        ratings={"ratings": {"a": 1508.0, "b": 1492.0}, "as_of": DATE},
+    )
+    return create_app(store).test_client()
+
+
+@pytest.fixture
+def empty():
+    return create_app(MemorySiteStore()).test_client()
+
+
+def test_index_shows_table_and_latest_round(client):
+    r = client.get("/")
+    body = r.get_data(as_text=True)
+    assert r.status_code == 200
+    assert body.index("1508.0") < body.index("1492.0")  # sorted by rating
+    assert f'href="/round/{DATE}"' in body and "a wins" in body
+
+
+def test_round_page_lists_matches_including_errors(client):
+    body = client.get(f"/round/{DATE}").get_data(as_text=True)
+    assert "deal" in body and "410" in body and "error (provider down)" in body
+    assert "+8.0" in body and "-8.0" in body
+    assert "2026-11-09" not in body.split("<h2>Matches</h2>")[1]  # only this day's matches
+
+
+@pytest.mark.parametrize(
+    "path", ["/round/2026-13-01", "/round/2026-1-1", "/round/x", "/round/2026-11-11", "/nope"]
+)
+def test_unknown_or_invalid_paths_are_404(client, path):
+    assert client.get(path).status_code == 404
+
+
+def test_health_shows_last_arena_run(client):
+    body = client.get("/health").get_data(as_text=True)
+    assert DATE in body and "not tracked yet" in body
+
+
+def test_empty_store_renders(empty):
+    for path in ("/", "/health"):
+        assert empty.get(path).status_code == 200
+    assert "No ratings yet" in empty.get("/").get_data(as_text=True)
+
+
+@pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
+@pytest.mark.parametrize("path", ["/", f"/round/{DATE}", "/health"])
+def test_only_get_and_head(client, method, path):
+    r = client.open(path, method=method)
+    assert r.status_code == 405 and r.headers["Allow"] == "GET, HEAD"
+
+
+def test_head_allowed(client):
+    assert client.head("/").status_code == 200
+
+
+def test_query_parameters_change_nothing(client):
+    assert client.get("/?date=2026-11-09&x=<script>").data == client.get("/").data
+
+
+@pytest.mark.parametrize("path", ["/", "/nope"])
+def test_security_headers_on_every_response(client, path):
+    h = client.get(path).headers
+    assert h["X-Content-Type-Options"] == "nosniff"
+    assert h["Referrer-Policy"] == "no-referrer"
+    assert h["X-Frame-Options"] == "DENY"
+    csp = h["Content-Security-Policy"]
+    assert "default-src 'none'" in csp and "script-src" not in csp
+    assert "frame-ancestors 'none'" in csp and "form-action 'none'" in csp
+
+
+def test_csp_hash_matches_the_inline_stylesheet(client):
+    body = client.get("/").get_data(as_text=True)
+    inline = re.search(r"<style>(.*?)</style>", body, re.S).group(1)
+    assert inline == CSS
+    digest = base64.b64encode(hashlib.sha256(inline.encode()).digest()).decode()
+    assert f"style-src 'sha256-{digest}'" in client.get("/").headers["Content-Security-Policy"]
+
+
+def test_no_javascript_or_forms_anywhere(client):
+    for path in ("/", f"/round/{DATE}", "/health", "/nope"):
+        body = client.get(path).get_data(as_text=True).lower()
+        assert "<script" not in body and "<form" not in body and "<input" not in body
+
+
+def test_no_static_route(client):
+    assert client.get("/static/style.css").status_code == 404
+
+
+def test_store_error_gives_plain_500_without_details():
+    class Broken(MemorySiteStore):
+        def ratings(self):
+            raise RuntimeError("projects/secret-project/databases/(default) unavailable")
+
+    r = create_app(Broken()).test_client().get("/")
+    body = r.get_data(as_text=True)
+    assert r.status_code == 500 and "secret-project" not in body and "Traceback" not in body
+    assert r.headers["Cache-Control"] == "no-store"
+    assert "Content-Security-Policy" in r.headers
+
+
+def test_model_ids_are_escaped():
+    store = MemorySiteStore(ratings={"ratings": {"<b>x</b>": 1500.0}, "as_of": DATE})
+    body = create_app(store).test_client().get("/").get_data(as_text=True)
+    assert "<b>x</b>" not in body and "&lt;b&gt;x&lt;/b&gt;" in body
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("2026-11-10", "2026-11-10"), ("2026-02-30", None), ("20261110", None), ("", None)],
+)
+def test_parse_date(value, expected):
+    assert parse_date(value) == expected
+
+
+# --- FirestoreSiteStore against a minimal in-process fake of the calls it makes ---------------
+
+
+class _Snap:
+    def __init__(self, doc_id, data):
+        self.id, self.exists, self._data = doc_id, data is not None, data
+
+    def to_dict(self):
+        return dict(self._data)
+
+
+class _Query:
+    def __init__(self, docs):
+        self._docs = docs  # list of (id, data)
+
+    def order_by(self, field, direction=None):
+        # Only ascending document-ID ordering works on `(default)`: descending needs an index
+        # that doesn't exist, and Firestore fails it with FailedPrecondition (found 10 Nov).
+        # FieldPath.document_id() is "__name__".
+        assert field == "__name__"
+        if direction not in (None, "ASCENDING"):
+            raise gexc.FailedPrecondition("The query requires an index.")
+        return _Query(sorted(self._docs, key=lambda d: d[0]))
+
+    def limit(self, n):
+        return _Query(self._docs[:n])
+
+    def where(self, filter):
+        assert filter.op_string == "=="
+        return _Query([d for d in self._docs if d[1].get(filter.field_path) == filter.value])
+
+    def stream(self):
+        return iter(_Snap(i, d) for i, d in self._docs)
+
+
+class _Collection(_Query):
+    def document(self, doc_id):
+        data = dict(self._docs).get(doc_id)
+        return SimpleNamespace(get=lambda: _Snap(doc_id, data))
+
+
+class _FakeDb:
+    def __init__(self, **collections):
+        self._c = collections
+
+    def collection(self, name):
+        return _Collection(list(self._c.get(name, {}).items()))
+
+
+def _fs_store(rounds=None, matches=None, ratings=None):
+    ratings_docs = {"current": ratings} if ratings is not None else {}
+    return FirestoreSiteStore(
+        _FakeDb(rounds=rounds or {}, matches=matches or {}, ratings=ratings_docs)
+    )
+
+
+def test_firestore_ratings_present_and_absent():
+    assert _fs_store(ratings={"ratings": {"a": 1.0}}).ratings() == {"ratings": {"a": 1.0}}
+    assert _fs_store().ratings() is None
+
+
+def test_firestore_round_present_and_absent():
+    store = _fs_store(rounds={DATE: ROUND})
+    assert store.round(DATE) == ROUND
+    assert store.round("2026-11-11") is None
+
+
+def test_firestore_recent_rounds_newest_first_and_limited():
+    rounds = {d: {"d": d} for d in ("2026-11-08", "2026-11-10", "2026-11-09")}
+    got = _fs_store(rounds=rounds).recent_rounds(2)
+    assert got == [("2026-11-10", {"d": "2026-11-10"}), ("2026-11-09", {"d": "2026-11-09"})]
+    assert _fs_store().recent_rounds(5) == []
+
+
+def test_firestore_matches_filtered_by_date_with_ids_and_stable_order():
+    matches = {
+        "m3": {"date": DATE, "scenario_id": "s2", "seller": "a", "buyer": "b"},
+        "m1": {"date": DATE, "scenario_id": "s1", "seller": "b", "buyer": "a"},
+        "m2": {"date": DATE, "scenario_id": "s1", "seller": "a", "buyer": "b"},
+        "other": {"date": "2026-11-09", "scenario_id": "s1", "seller": "a", "buyer": "b"},
+    }
+    got = _fs_store(matches=matches).matches(DATE)
+    assert [m["id"] for m in got] == ["m2", "m1", "m3"]
+
+
+def test_firestore_matches_tolerate_documents_missing_sort_fields():
+    # Unplayed matches written before attribution existed carry no scenario/seller/buyer.
+    matches = {"x": {"date": DATE}, "y": {"date": DATE, "scenario_id": "s", "seller": "a"}}
+    assert [m["id"] for m in _fs_store(matches=matches).matches(DATE)] == ["x", "y"]
+
+
+def test_round_page_renders_from_the_firestore_store():
+    store = _fs_store(rounds={DATE: ROUND}, matches=MATCHES)
+    c = create_app(store).test_client()
+    body = c.get(f"/round/{DATE}").get_data(as_text=True)
+    assert "410" in body and "error (provider down)" in body
+    assert c.get("/round/2026-11-11").status_code == 404
+
+
+def test_index_and_health_render_from_the_firestore_store():
+    store = _fs_store(rounds={DATE: ROUND}, ratings={"ratings": {"a": 1.0}, "as_of": DATE})
+    c = create_app(store).test_client()
+    assert c.get("/").status_code == 200 and c.get("/health").status_code == 200
+
+
+def test_memory_store_recent_rounds_limit_and_order():
+    store = MemorySiteStore(rounds={d: {} for d in ("2026-11-08", "2026-11-10", "2026-11-09")})
+    assert [d for d, _ in store.recent_rounds(2)] == ["2026-11-10", "2026-11-09"]
+
+
+def test_round_page_tolerates_new_player_missing_from_ratings_before():
+    rnd = {**ROUND, "ratings_before": {"a": 1500.0}, "ratings_after": {"a": 1508.0, "b": 1492.0}}
+    c = create_app(MemorySiteStore(rounds={DATE: rnd})).test_client()
+    r = c.get(f"/round/{DATE}")
+    assert r.status_code == 200 and "-8.0" in r.get_data(as_text=True)
+
+
+def test_first_league_day_changes_are_from_the_1500_start():
+    # Day 1 after the go-live reset: ratings_before is empty (arena/round.py stores `current`).
+    rnd = {**ROUND, "ratings_before": {}, "ratings_after": {"a": 1508.0, "b": 1492.0}}
+    body = create_app(MemorySiteStore(rounds={DATE: rnd})).test_client().get(f"/round/{DATE}")
+    text = body.get_data(as_text=True)
+    assert "+8.0" in text and "-8.0" in text and "+0.0" not in text and "1500.0" in text
+
+
+def test_site_elo_start_matches_the_arena():
+    from arena import elo
+    from league_site import ELO_START
+
+    assert ELO_START == elo.START
+
+
+def test_round_page_with_minimal_round_document():
+    c = create_app(MemorySiteStore(rounds={DATE: {"status": "running"}})).test_client()
+    assert c.get(f"/round/{DATE}").status_code == 200
+
+
+def test_stylesheet_cannot_close_its_style_tag():
+    assert "</style" not in CSS.lower() and "<" not in CSS
+
+
+def test_pages_are_privately_cacheable_only(client):
+    # Behind IAP a shared cache must not store a page (ADR 0002 D15).
+    r = client.get("/")
+    assert r.status_code == 200 and r.headers["Cache-Control"] == "private, max-age=300"

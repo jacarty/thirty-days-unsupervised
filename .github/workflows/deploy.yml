@@ -1,0 +1,126 @@
+# Deploy league-site and arena-round from main (setup §5.3). Keyless: WIF gives this workflow, and
+# only this file on main, the gh-deployer identity (setup §3.3; infra/gcp/wif.tf).
+#
+# Rules (setup §3.3):
+#   - No `workflow_call`: WIF matches workflow_ref, which names the top-level workflow, so a
+#     caller can't borrow this identity, and a called copy would fail the binding anyway.
+#   - `workflow_dispatch` takes no inputs, so a dispatch (the Claude App has Actions write) can
+#     only redeploy main as it is.
+#   - Images are deployed by digest, never by tag.
+#   - No `set -x`. GCP values come from secrets (masked in logs); derived values are masked too,
+#     and gcloud's output goes to /dev/null, so the log shows labels only (scope §6).
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "arena/**"
+      - "site/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  REGION: europe-west1
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # The GCP secrets are repo secrets while the repo is private: GitHub Free has environment
+    # secrets on public repos only. At go-public they move to an environment `gcp` limited to
+    # main, and this job gains `environment: gcp` (setup §2.6, §5.3).
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build images
+        run: |
+          docker build --quiet --target arena -t arena:"$GITHUB_SHA" . > /dev/null
+          docker build --quiet --target site -t site:"$GITHUB_SHA" . > /dev/null
+          echo "built arena and site at ${GITHUB_SHA::12}"
+
+      - name: Smoke test (fake players, memory store; no model calls)
+        run: |
+          out="$(docker run --rm arena:"$GITHUB_SHA" round --fake --store memory | tail -1)"
+          echo "$out"
+          [[ "$out" == "round status=complete played=12 "* ]] || { echo "FAIL  fake round" >&2; exit 1; }
+          # The site's routes in the built image, against an in-memory store.
+          docker run --rm --entrypoint python site:"$GITHUB_SHA" -c '
+          import gunicorn  # noqa: F401
+          from league_site import create_app
+          from league_site.store import FirestoreSiteStore, MemorySiteStore  # noqa: F401
+          c = create_app(MemorySiteStore()).test_client()
+          codes = {p: c.get(p).status_code for p in ("/", "/health", "/round/2026-01-01")}
+          assert codes == {"/": 200, "/health": 200, "/round/2026-01-01": 404}, codes
+          assert c.post("/").status_code == 405
+          print("PASS  site routes in the image")'
+
+      - id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOYER_SA }}
+          create_credentials_file: true
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Push images and deploy by digest
+        env:
+          PROJECT: ${{ secrets.GCP_PROJECT_ID }}
+          PROVIDER: ${{ secrets.GCP_WIF_PROVIDER }}
+        run: |
+          # The provider's full name is projects/<number>/locations/global/..., so the project
+          # number comes from it rather than another secret. Mask it before anything can print it.
+          number="$(cut -d/ -f2 <<<"$PROVIDER")"
+          echo "::add-mask::$number"
+          [[ "$number" =~ ^[0-9]+$ ]] || { echo "GCP_WIF_PROVIDER isn't a full provider name" >&2; exit 1; }
+          registry="$REGION-docker.pkg.dev"
+          gcloud auth configure-docker "$registry" --quiet > /dev/null 2>&1
+
+          push() {  # push <local name>; prints the pushed image's repo@digest
+            local remote="$registry/$PROJECT/tdu/$1"
+            docker tag "$1:$GITHUB_SHA" "$remote:$GITHUB_SHA"
+            docker push --quiet "$remote:$GITHUB_SHA" > /dev/null
+            docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$remote:$GITHUB_SHA" \
+              | awk -v r="$remote@sha256:" 'index($0, r) == 1 && !done { print; done = 1 }'
+          }
+          arena="$(push arena)"
+          site="$(push site)"
+          [[ "$arena" == *@sha256:* && "$site" == *@sha256:* ]] || { echo "no digest after push" >&2; exit 1; }
+          echo "pushed arena@${arena##*@sha256:} and site@${site##*@sha256:}" | sed -E 's/(@[0-9a-f]{12})[0-9a-f]+/\1/g'
+
+          G=(gcloud --project="$PROJECT" --quiet)
+          "${G[@]}" run jobs update arena-round --region="$REGION" --image="$arena" \
+            --update-env-vars="ARENA_PROJECT=$PROJECT,ARENA_PROJECT_NUMBER=$number" > /dev/null 2>&1 \
+            || { echo "FAIL  arena-round update (details: the job's revision history in the console)" >&2; exit 1; }
+          echo "PASS  arena-round now runs the new arena image"
+          # A revision that doesn't start serving fails here, and traffic stays on the old one.
+          "${G[@]}" run deploy league-site --region="$REGION" --image="$site" > /dev/null 2>&1 \
+            || { echo "FAIL  league-site deploy (details: the service's revisions in the console)" >&2; exit 1; }
+          fmt='value(spec.template.spec.containers[0].image,status.latestReadyRevisionName,status.latestCreatedRevisionName,status.traffic[0].latestRevision,status.traffic[0].percent)'
+          out="$("${G[@]}" run services describe league-site --region="$REGION" --format="$fmt" 2>/dev/null)" \
+            || { echo "FAIL  couldn't describe league-site" >&2; exit 1; }
+          IFS=$'\t' read -r image ready created latest percent <<<"$out"
+          [ "$image" = "$site" ] && [ -n "$ready" ] && [ "$ready" = "$created" ] \
+            && [ "$latest" = True ] && [ "$percent" = 100 ] \
+            || { echo "FAIL  league-site isn't serving the new digest on its latest revision" >&2; exit 1; }
+          echo "PASS  league-site serves the new site image"

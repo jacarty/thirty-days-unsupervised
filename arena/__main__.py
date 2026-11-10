@@ -51,6 +51,18 @@ def _real_clients(cfg, project):
     return {p.id: make_client(p, cfg, project, creds) for p in cfg.players}
 
 
+def _none() -> None:
+    return None  # memory and fake rounds have no site to ask about
+
+
+def _site_5xx(project):
+    from arena.clients.auth import default_credentials
+    from arena.metrics import site_5xx_last_24h
+
+    creds = default_credentials(project)
+    return lambda: site_5xx_last_24h(project, creds)
+
+
 def cmd_round(args) -> int:
     cfg = load_config()
     project = None
@@ -81,6 +93,7 @@ def cmd_round(args) -> int:
         Sanitiser(project_terms=terms),
         final_attempt=attempt >= JOB_MAX_RETRIES,
         deadline=time.monotonic() + JOB_TIMEOUT_S - DEADLINE_MARGIN_S,
+        site_5xx=_site_5xx(project) if args.store == "firestore" and not args.fake else _none,
     )
     print(
         "round "
