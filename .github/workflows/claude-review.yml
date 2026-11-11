@@ -1,0 +1,58 @@
+# The `claude-review` check (setup §6.3; scope §4 "Same-run review rule").
+#
+# Re-evaluates a PR whenever something it depends on changes, and sets the `claude-review`
+# commit status on the head commit (.github/scripts/claude_review.py has the rule):
+#   pull_request_target  a new head commit (starts at pending)
+#   issue_comment        Claude's review comment, or Codex's summary comment, created, edited
+#                        or deleted
+#   check_run            a Wiz check run completed
+# All three run this file from `main`, so a PR can't change the rule that judges it.
+# `pull_request_review` is left out on purpose: it would run the PR's own copy of this file.
+# Codex's review also edits its summary comment, which triggers issue_comment.
+# Never checks out PR code; standard library only, nothing installed.
+name: claude-review
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]  # edited: e.g. retargeted to main
+    branches: [main]
+  issue_comment:
+    types: [created, edited, deleted]
+  check_run:
+    types: [completed]
+
+permissions: {}
+
+# One group for every run, so two evaluations never overlap and an older one can never post
+# after a newer one. GitHub keeps one queued run per group, replacing any older queued run;
+# nothing is lost, because every run re-evaluates every open PR into main from the API.
+concurrency:
+  group: claude-review
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    # Comments on issues (not PRs) and this repo's own Actions check runs have nothing to judge.
+    if: >-
+      (github.event_name != 'issue_comment' || github.event.issue.pull_request) &&
+      (github.event_name != 'check_run' || github.event.check_run.app.slug != 'github-actions')
+    runs-on: ubuntu-24.04
+    # 👍 waits are capped at 2 minutes per run in total (claude_review.py), well inside this.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      checks: read
+      statuses: write
+    steps:
+      # The default branch, never the PR head.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Evaluate and set the claude-review status
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/claude_review.py

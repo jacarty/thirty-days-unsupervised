@@ -1,0 +1,15 @@
+{
+  "reviewers": ["jacarty"],
+  "codex_login": "chatgpt-codex-connector[bot]",
+  "codex_blocking_levels": ["P0", "P1"],
+  "wiz_app_id": 3367666,
+  "wiz_checks": [
+    "Wiz Data Scanner",
+    "Wiz IaC Scanner",
+    "Wiz SAST Scanner",
+    "Wiz Secret Scanner",
+    "Wiz Software Management Scanner",
+    "Wiz Vulnerability Scanner"
+  ],
+  "min_justification_chars": 20
+}
