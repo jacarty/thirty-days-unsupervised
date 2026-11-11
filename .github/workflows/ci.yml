@@ -1,0 +1,68 @@
+# The `ci` check (setup §6.1): lint, tests, a locked install and both container builds.
+#
+# Runs on `pull_request`, so it's the PR's own copy of this file: fine for a build check, which
+# guards against mistakes, not against the PR. The gates that judge a PR (path-policy,
+# claude-review) run from `main` instead. No secrets and no GCP identity; read-only token.
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+
+jobs:
+  ci:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # uv and Python pinned to the Dockerfile's (14-day rule).
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: "0.13.5"
+          python-version: "3.14.9"
+          enable-cache: false
+
+      - name: Install from the lockfile
+        run: uv sync --locked > /dev/null
+
+      - name: Lint
+        run: |
+          uv run --no-sync ruff check .
+          uv run --no-sync ruff format --check .
+
+      - name: Tests
+        run: uv run --no-sync pytest -q
+
+      # The gate scripts run on the runner's own Python (3.12 on ubuntu-24.04), not 3.14, so
+      # their tests run there too. pytest is the locked version; its dependencies resolve no
+      # newer than 14 days back.
+      - name: Gate tests on the runner's Python
+        run: |
+          v=$(awk '/^name = "pytest"$/ {getline; gsub(/"/, "", $3); print $3}' uv.lock)
+          uv run --no-project --python /usr/bin/python3 --with "pytest==$v" \
+            --exclude-newer "$(date -u -d '-14 days' +%F)" \
+            -- python -m pytest -q -p no:cacheprovider -c /dev/null tests/gates
+
+      - name: Shell script tests
+        run: for t in tests/infra/*.sh; do bash "$t"; done
+
+      - name: Build both images
+        run: |
+          docker build --quiet --target site -t league-site:ci . > /dev/null
+          docker build --quiet --target arena -t arena:ci . > /dev/null
+          echo "built site and arena"
