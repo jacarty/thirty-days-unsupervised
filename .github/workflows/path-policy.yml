@@ -1,0 +1,38 @@
+# The `path-policy` check (setup §6.2): fail a PR that touches a protected path.
+#
+# `pull_request_target`, not `pull_request`: this file, the script and policy/protected-paths.txt
+# all come from `main`, so a PR can't rewrite the rule that judges it. It never checks out the
+# PR's code; .github/scripts/path_policy.py reads the PR's file list through the API and sets the
+# `path-policy` commit status on the head commit (standard library only, nothing installed).
+name: path-policy
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]  # edited: e.g. retargeted to main
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: path-policy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    steps:
+      # The default branch, never the PR head.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Check the PR's paths
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/path_policy.py
