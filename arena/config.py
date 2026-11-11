@@ -33,7 +33,8 @@ class Limits(_Strict):
 
 class Price(_Strict):
     """USD per million tokens, for telemetry's cost estimate (scope §11). Output includes reasoning.
-    `confirmed` is false until the rate has been read from Google's pricing page or console."""
+    `confirmed` is true once the rate has been read from the Cloud Billing catalogue (for partner
+    models, the billing account's own catalogue)."""
 
     input_per_mtok: float = Field(ge=0)
     output_per_mtok: float = Field(ge=0)

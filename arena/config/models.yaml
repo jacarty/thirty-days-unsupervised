@@ -6,8 +6,10 @@
 #   - Grok 4.7 can't switch reasoning off; "minimal" is the lowest. Its reasoning tokens are
 #     not capped by max_output_tokens, so the ceiling counts them (D7).
 # price: USD per million input / output tokens, for telemetry's cost estimate only (scope §11).
-#   Only Gemini's is confirmed (Cloud Billing catalogue, 8 Nov). The others are the assumed rates
-#   behind scope §11's $0.16 v0 figure; confirm them from the console before go-live.
+#   All four are confirmed list prices for the endpoints below, from the billing account's
+#   Cloud Billing catalogue (10 Nov; scope §11). Gemini 3.8 Flash is on introductory pricing of
+#   $0.75 / $3.75 until 31 Dec 2026, applied on the bill; the list price is kept here, so the
+#   estimate errs high until then.
 players:
   - id: haiku-5-5
     provider: anthropic
@@ -15,7 +17,7 @@ players:
     location: global
     temperature: null
     reasoning: {thinking: disabled, effort: low}
-    price: {input_per_mtok: 0.10, output_per_mtok: 0.50, confirmed: false}
+    price: {input_per_mtok: 0.10, output_per_mtok: 0.50, confirmed: true}
   - id: gemini-3-8-flash
     provider: google
     model: gemini-3.8-flash
@@ -29,14 +31,14 @@ players:
     location: global
     temperature: 0.7
     reasoning: {reasoning_effort: minimal}
-    price: {input_per_mtok: 2.00, output_per_mtok: 6.00, confirmed: false}
+    price: {input_per_mtok: 2.00, output_per_mtok: 6.00, confirmed: true}
   - id: mistral-medium-3
     provider: mistral-rawpredict
     model: mistral-medium-3
     location: europe-west4
     temperature: 0.7
     reasoning: {}
-    price: {input_per_mtok: 0.40, output_per_mtok: 2.00, confirmed: false}
+    price: {input_per_mtok: 0.40, output_per_mtok: 2.00, confirmed: true}
 
 limits:
   max_turns: 10                 # turns per match, both sides together

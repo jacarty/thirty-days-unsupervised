@@ -53,7 +53,28 @@
             "integration_id": 15368
           },
           {
-            "context": "${WIZ_CHECK_NAME}"
+            "context": "Wiz Data Scanner",
+            "integration_id": 3367666
+          },
+          {
+            "context": "Wiz IaC Scanner",
+            "integration_id": 3367666
+          },
+          {
+            "context": "Wiz SAST Scanner",
+            "integration_id": 3367666
+          },
+          {
+            "context": "Wiz Secret Scanner",
+            "integration_id": 3367666
+          },
+          {
+            "context": "Wiz Software Management Scanner",
+            "integration_id": 3367666
+          },
+          {
+            "context": "Wiz Vulnerability Scanner",
+            "integration_id": 3367666
           }
         ]
       }

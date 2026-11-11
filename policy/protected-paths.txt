@@ -1,0 +1,22 @@
+# Protected paths (scope §5, setup §6.2). A PR touching any of them fails `path-policy`, and
+# James merges it through the ruleset switch (setup §2.4), logged as an intervention.
+#
+# One entry per line, relative to the repo root. An entry ending in "/" is a directory prefix;
+# anything else is an exact path. A "**/" entry matches at the root or under any directory:
+# agent tools also read instruction files and config from subdirectories. Matching ignores
+# case, so `.GitHub/` or `claude.md` can't slip past. Renames are checked on both paths.
+.github/
+infra/
+policy/
+arena/config/models.yaml
+arena/scenarios/
+INTERVENTIONS.md
+# Agent instructions and config, at any depth (Claude Code, Codex and others).
+**/CLAUDE.md
+**/CLAUDE.local.md
+**/AGENTS.md
+**/AGENTS.override.md
+**/.claude/
+**/.codex/
+**/.agents/
+**/.mcp.json

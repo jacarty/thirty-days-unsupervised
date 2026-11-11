@@ -8,7 +8,7 @@
 # rulesets include `creation`, so nobody can create them once the rulesets are on.
 #
 #   infra/github/apply-rulesets.sh            full rulesets (after step 6: ci, path-policy,
-#                                             claude-review and the Wiz check all exist)
+#                                             claude-review and the six Wiz checks all exist)
 #   infra/github/apply-rulesets.sh --base     drop required status checks (before step 6).
 #                                             Refused if live `main` already has them, unless
 #                                             --force is also given.
@@ -16,7 +16,7 @@
 #                                             (the ruleset list, plus live `main` with --base), so
 #                                             it needs the repo to support rulesets.
 #
-# Needs placeholders.local.env (GITHUB_REPO, and WIZ_CHECK_NAME unless --base).
+# Needs placeholders.local.env (GITHUB_REPO). The six Wiz checks are named in main.json itself.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 if [ ! -f placeholders.local.env ]; then
@@ -35,10 +35,6 @@ for a in "$@"; do
   esac
 done
 : "${GITHUB_REPO:?GITHUB_REPO is not set in placeholders.local.env}"
-if [ "$BASE" = 0 ] && [ -z "${WIZ_CHECK_NAME:-}" ]; then
-  echo "WIZ_CHECK_NAME is empty in placeholders.local.env; use --base or fill it in (test T6)" >&2
-  exit 1
-fi
 
 # Repo-level rulesets only (not inherited org rulesets), as "name<TAB>id".
 existing=$(gh api --paginate "repos/$GITHUB_REPO/rulesets?includes_parents=false" \

@@ -35,7 +35,7 @@ new_env() {
   cp "$SCRIPT_SRC" "$T/infra/github/apply-rulesets.sh"
   cp "$RULESETS_SRC"/*.json "$T/policy/rulesets/"
   ENVF="$T/placeholders.local.env"
-  printf '%s\n' "GITHUB_REPO=octo/test-repo" "WIZ_CHECK_NAME=wiz-check" > "$ENVF"
+  printf '%s\n' "GITHUB_REPO=octo/test-repo" > "$ENVF"
   : > "$T/fake/list.out"          # canned output of the list call ("name<TAB>id" lines)
   echo false > "$T/fake/main_has_rsc"
   : > "$T/fake/calls.log"
@@ -57,10 +57,10 @@ FAKE
 }
 
 # run_script <args...>: runs the sandboxed copy; sets RC, OUT, ERR. Inherited
-# GITHUB_REPO / WIZ_CHECK_NAME are removed so only the test env file counts.
+# GITHUB_REPO is removed so only the test env file counts.
 run_script() {
   OUT="$T/stdout"; ERR="$T/stderr"
-  env -u GITHUB_REPO -u WIZ_CHECK_NAME PATH="$T/bin:$PATH" FAKE_DIR="$T/fake" \
+  env -u GITHUB_REPO PATH="$T/bin:$PATH" FAKE_DIR="$T/fake" \
     bash "$T/infra/github/apply-rulesets.sh" "$@" >"$OUT" 2>"$ERR" </dev/null
   RC=$?
 }
@@ -93,47 +93,29 @@ check "no PUT/POST sent" bash -c "! grep -Eq -- '-X (PUT|POST)' '$T/fake/calls.l
 check "no stdin bodies sent" bash -c "! ls '$T'/fake/stdin.* 2>/dev/null"
 end
 
-# --- 2. WIZ_CHECK_NAME unset -------------------------------------------------
-begin "2. full --dry-run with WIZ_CHECK_NAME unset fails with 'WIZ_CHECK_NAME is empty'"
+# --- 2. required checks in main.json ------------------------------------------
+begin "2. full --dry-run: main requires ci, path-policy, claude-review and six Wiz checks, all pinned"
 new_env
-printf '%s\n' "GITHUB_REPO=octo/test-repo" > "$ENVF"
-run_script --dry-run
-check "non-zero exit" test "$RC" -ne 0
-check "message" grep -q "WIZ_CHECK_NAME is empty" "$ERR"
-check "gh never called" test ! -s "$T/fake/calls.log"
-end
-
-begin "2b. full --dry-run with WIZ_CHECK_NAME set but empty also fails"
-new_env
-printf '%s\n' "GITHUB_REPO=octo/test-repo" "WIZ_CHECK_NAME=" > "$ENVF"
-run_script --dry-run
-check "non-zero exit" test "$RC" -ne 0
-check "message" grep -q "WIZ_CHECK_NAME is empty" "$ERR"
-end
-
-# --- 3. special characters in WIZ_CHECK_NAME ---------------------------------
-begin "3. WIZ_CHECK_NAME with \" and \\ yields valid JSON whose context equals the value exactly"
-new_env
-VAL='we"ird\name\"x'
-{ echo "GITHUB_REPO=octo/test-repo"; printf "WIZ_CHECK_NAME='%s'\n" "$VAL"; } > "$ENVF"
 run_script --dry-run
 check "exit 0" test "$RC" = 0
 body_of main "$OUT" > "$T/main.json"
 check "main body is valid JSON" json_py "$T/main.json" "True"
-EXPECT="$VAL" check "last context equals value exactly" \
-  env EXPECT="$VAL" python3 -I - "$T/main.json" <<'PY'
-import json, os, sys
-d = json.load(open(sys.argv[1]))
-rsc = [r for r in d["rules"] if r["type"] == "required_status_checks"][0]
-ctxs = [c["context"] for c in rsc["parameters"]["required_status_checks"]]
-sys.exit(0 if os.environ["EXPECT"] in ctxs and not any("${" in c for c in ctxs) else 1)
+check "ci, path-policy, claude-review pinned to the Actions app" json_py "$T/main.json" \
+  "{c['context']: c.get('integration_id') for r in d['rules'] if r['type']=='required_status_checks' for c in r['parameters']['required_status_checks']}.items() >= {('ci',15368),('path-policy',15368),('claude-review',15368)}"
+check "six Wiz checks, one app, matching policy/claude-review.json" python3 -I - "$T/main.json" "$REPO_ROOT/policy/claude-review.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); cfg = json.load(open(sys.argv[2]))
+cs = [c for r in d["rules"] if r["type"] == "required_status_checks" for c in r["parameters"]["required_status_checks"]]
+wiz = [c for c in cs if c["context"].startswith("Wiz ")]
+ok = sorted(c["context"] for c in wiz) == sorted(cfg["wiz_checks"]) and all(c["integration_id"] == cfg["wiz_app_id"] for c in wiz)
+sys.exit(0 if ok and all("integration_id" in c for c in cs) else 1)
 PY
 end
 
 # --- 4. GITHUB_REPO missing --------------------------------------------------
 begin "4. GITHUB_REPO missing gives a clear error and non-zero exit"
 new_env
-printf '%s\n' "WIZ_CHECK_NAME=wiz-check" > "$ENVF"
+: > "$ENVF"
 run_script --dry-run
 check "non-zero exit" test "$RC" -ne 0
 check "message names GITHUB_REPO" grep -q "GITHUB_REPO is not set" "$ERR"
@@ -248,7 +230,7 @@ new_env
 run_script --dry-run
 check "exit 0" test "$RC" = 0
 check "no placeholders left" bash -c "! grep -q '\${' '$OUT'"
-check "wiz check name present" grep -q '"context": "wiz-check"' "$OUT"
+check "Wiz IaC check present" grep -q '"context": "Wiz IaC Scanner"' "$OUT"
 end
 
 echo
