@@ -44,7 +44,7 @@ Once step 1.5 and step 6 are done, every PR, setup PRs included, gets the remote
 
 - **CI** (`ci`): lint, tests and a container build. No real model calls.
 - **Path policy** (`path-policy`): fails if a protected path changes. Setup PRs touch protected paths constantly. No ruleset has a bypass for people, so James merges them by turning off auto-merge on every other open PR, then setting the `main` ruleset to Disabled, merging, and setting it back to Active (setup guide §2.4). Before go-live that's normal; after go-live it's an intervention.
-- **Codex GitHub review** and **Wiz Code scan:** address every Codex P0/P1 before merging: fix it, or justify it in the `claude-review` table. A Wiz finding above the threshold fails Wiz's own check and must be fixed; Wiz posts no finding IDs, so it can't be justified (ADR 0003 D6).
+- **Codex GitHub review** and **Wiz Code scan:** address every Codex P0/P1 before merging: fix it, or justify it in the `claude-review` table. A Wiz finding above the threshold fails Wiz's own check and must be fixed; it can't be justified. A warn-only Wiz finding (check `neutral`) is advisory (ADR 0003 D6).
 - **`claude-review`:** the operator's loop posts the comment this status needs. The reviewer allowlist (`policy/claude-review.json`) starts with James's login, so James could post one on a human PR; after go-live that's an intervention. Otherwise a human PR stays pending and merges with the same ruleset switch. Until go-public nothing enforces these checks, so check them before merging (setup §6.5).
 
 The local agent gates below run **before** the PR opens, so the remote reviewers see a finished diff.

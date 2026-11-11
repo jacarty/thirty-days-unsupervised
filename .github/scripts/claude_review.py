@@ -8,8 +8,8 @@ Sets the `claude-review` commit status on a PR's head commit. It's `success` onl
      on the head commit count instead. If the line says Codex found nothing, its 👍 on the PR
      is also required;
   2. all of Wiz's check runs for the head commit, from Wiz's own app, have completed `success`,
-     `neutral` or `skipped`. Wiz posts no finding IDs on GitHub, so a finding above its blocking
-     threshold can't be justified in the table: it has to be fixed;
+     `neutral` or `skipped`. A finding under a blocking Wiz policy fails its check, so it has to
+     be fixed, not justified; warn-only findings (check `neutral`) are advisory;
   3. a comment from a reviewer in policy/claude-review.json carries
      `<!-- claude-review sha=<head sha> -->` and was last edited after both 1 and 2;
   4. that comment's findings table covers every blocking Codex inline finding on the PR (P0 or
