@@ -60,11 +60,15 @@ class GitHub:
         try:
             with _OPENER.open(req, timeout=30) as resp:
                 raw = resp.read()
-                return (json.loads(raw) if raw else None), resp.headers
+                headers = resp.headers
         except urllib.error.HTTPError as e:
             raise GitHubError(e.code, shown) from None
         except (urllib.error.URLError, TimeoutError) as e:
             raise GitHubError(0, f"{shown} ({type(e).__name__})") from None
+        try:
+            return (json.loads(raw) if raw else None), headers
+        except ValueError:  # malformed JSON from the API: fail like any other bad response
+            raise GitHubError(0, f"{shown} (invalid JSON)") from None
 
     def get(self, path: str):
         return self._request("GET", path)[0]
@@ -99,7 +103,13 @@ def from_env() -> tuple[GitHub, dict]:
     """The client for this run, and the event payload that triggered it."""
     gh = GitHub(os.environ["GITHUB_TOKEN"], os.environ["GITHUB_REPOSITORY"])
     with open(os.environ["GITHUB_EVENT_PATH"]) as f:
-        return gh, json.load(f)
+        try:
+            event = json.load(f)
+        except ValueError:
+            raise GitHubError(0, "the event payload isn't valid JSON") from None
+    if not isinstance(event, dict):
+        raise GitHubError(0, "the event payload isn't a JSON object")
+    return gh, event
 
 
 def set_status(gh: GitHub, sha: str, context: str, state: str, description: str) -> None:

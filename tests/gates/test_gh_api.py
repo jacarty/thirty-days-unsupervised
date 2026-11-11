@@ -238,3 +238,32 @@ def test_from_env_reads_token_repo_and_event(monkeypatch, tmp_path):
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(ev))
     gh, event = gh_api.from_env()
     assert event["pull_request"]["number"] == 7 and gh._repo == "o/r"
+
+
+@pytest.mark.parametrize("payload", ["{not json", "[1, 2]"])
+def test_a_malformed_event_payload_raises_cleanly(tmp_path, monkeypatch, payload):
+    event = tmp_path / "event.json"
+    event.write_text(payload)
+    monkeypatch.setenv("GITHUB_TOKEN", "t0ken")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+    with pytest.raises(gh_api.GitHubError, match="event payload"):
+        gh_api.from_env()
+
+
+def test_a_malformed_api_response_raises_cleanly(monkeypatch):
+    class Resp:
+        headers = {}
+
+        def read(self):
+            return b"{not json"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(gh_api._OPENER, "open", lambda req, timeout: Resp())
+    with pytest.raises(gh_api.GitHubError, match="invalid JSON"):
+        gh_api.GitHub("t0ken", "o/r").get("pulls/1")

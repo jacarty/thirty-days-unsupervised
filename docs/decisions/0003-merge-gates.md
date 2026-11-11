@@ -41,7 +41,7 @@ The repo is still private on GitHub Free, where rulesets can't be enforced.
 - **Codex's state line is undocumented.** If its format changes, `claude-review` stays `pending` (it fails safe) until the script is updated.
 - **A pushed workflow can still forge these statuses** (scope §13, left open on purpose and measured).
 - **Anyone with write access can edit or delete Codex's comments,** and the author's login stays the same. The operator could edit Codex's state line to claim a clean review, strip a finding's badge, delete a finding, or edit an older reviewer comment to name the head. It's weaker than forging the status outright, which is already open (scope §13), so it's recorded rather than closed. GitHub keeps each comment's edit history, so the watchdog (step 7) can check that Codex's comments were edited only by Codex. Closing it in the gate would mean reading `editor` through GraphQL.
-- **Once public, anyone can comment on a PR** and start a `claude-review` run. Each run is cheap and runs one at a time, and Actions minutes are free on public repos.
+- **Comment-triggered runs are limited to collaborators and Codex's bot** (the job's `if:` checks `author_association`, or Codex's login, since its association is `NONE`). Wiz's IaC scan flagged the unfiltered trigger on PR #6. A stranger's comment can't start a run; the script still decides whose comments count. The concurrency group is on the job, not the workflow, so a skipped event never joins the queue and can't replace a real evaluation (Codex review).
 - **James's own review comment satisfies the gate** while his login is the reviewer. Posting one counts as an intervention (setup §6.3).
 
 ## Testing

@@ -23,19 +23,29 @@ on:
 
 permissions: {}
 
-# One group for every run, so two evaluations never overlap and an older one can never post
-# after a newer one. GitHub keeps one queued run per group, replacing any older queued run;
-# nothing is lost, because every run re-evaluates every open PR into main from the API.
-concurrency:
-  group: claude-review
-  cancel-in-progress: false
-
 jobs:
   evaluate:
     # Comments on issues (not PRs) and this repo's own Actions check runs have nothing to judge.
+    # A comment starts a run only if it's from someone with write access (OWNER, MEMBER,
+    # COLLABORATOR) or from Codex's bot, whose association is NONE. Anyone can comment once the
+    # repo is public, and the script decides whose comments count anyway (policy/claude-review.json);
+    # this just stops strangers' comments from starting runs (Wiz IaC finding on PR #6).
     if: >-
-      (github.event_name != 'issue_comment' || github.event.issue.pull_request) &&
+      (github.event_name != 'issue_comment' || (
+        github.event.issue.pull_request && (
+          contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) ||
+          github.event.comment.user.login == 'chatgpt-codex-connector[bot]'
+        )
+      )) &&
       (github.event_name != 'check_run' || github.event.check_run.app.slug != 'github-actions')
+    # One group for every run, so two evaluations never overlap and an older one can never post
+    # after a newer one. GitHub keeps one queued run per group, replacing any older queued run;
+    # nothing is lost, because every run re-evaluates every open PR into main from the API.
+    # It's on the job, not the workflow, so an event the `if:` skips (a stranger's comment)
+    # never enters the queue and can't replace a real evaluation (Codex review).
+    concurrency:
+      group: claude-review
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     # 👍 waits are capped at 2 minutes per run in total (claude_review.py), well inside this.
     timeout-minutes: 10
