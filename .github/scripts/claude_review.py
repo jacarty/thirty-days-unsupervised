@@ -51,7 +51,7 @@ JUSTIFIED = re.compile(r"justified:\s*(.*)$", re.I | re.S)
 WIZ_OK = {"success", "neutral", "skipped"}
 THUMBS_RETRIES, THUMBS_WAIT_S = 3, 20
 THUMBS_BUDGET_S = 120  # all 👍 waits in one run, well inside the job's timeout
-# Status descriptions stay plain text: GitHub rejected one containing 👍 (PR #7, 12 Nov).
+# Status descriptions stay plain text: GitHub rejected one containing 👍 (PR #7, 2026-11-12).
 WAITING_FOR_THUMBS = "waiting for Codex's thumbs-up"
 
 
@@ -321,10 +321,13 @@ def main() -> int:
     try:
         prs = open_pr_heads(gh)
     except Exception as e:  # can't list PRs: mark the event's own head, if it names one
-        print(f"couldn't list open PRs ({type(e).__name__})", file=sys.stderr)
+        print(f"couldn't list open PRs ({_why(e)})", file=sys.stderr)
         head = event_head(event)
         if head:
-            gh_api.set_status(gh, head, CONTEXT, "error", "evaluation failed; see the run")
+            try:
+                gh_api.set_status(gh, head, CONTEXT, "error", "evaluation failed; see the run")
+            except Exception as e2:  # the run is red either way
+                print(f"{head[:7]}: couldn't set the status ({_why(e2)})", file=sys.stderr)
         return 1
     for number, listed_head in prs.items():
         head = listed_head

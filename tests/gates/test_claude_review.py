@@ -7,6 +7,7 @@ Fixtures follow the shapes seen on PRs #4 and #5: Codex's summary comment with i
 import json
 
 import claude_review as cr
+import gh_api
 import pytest
 
 CFG = cr.load_config()
@@ -624,7 +625,7 @@ def test_main_one_failing_pr_doesnt_stop_the_others(monkeypatch):
 
     def get(path):
         if path == "pulls/3":
-            raise __import__("gh_api").GitHubError(500, path)
+            raise gh_api.GitHubError(500, path)
         pr = base_get(path)
         return dict(pr, head={"sha": OLD}) if path == "pulls/4" else pr
 
@@ -643,7 +644,7 @@ def test_main_survives_the_error_status_post_failing(monkeypatch, capsys):
     gh = FakeGH([3], fail_on="/reviews")
 
     def post(path, body):
-        raise __import__("gh_api").GitHubError(500, path)
+        raise gh_api.GitHubError(500, path)
 
     gh.post = post
     assert _run_main(monkeypatch, gh) == 1
@@ -707,7 +708,7 @@ def test_a_pr_whose_lookup_fails_still_blocks_its_shared_head(monkeypatch):
 
     def get(path):
         if path == "pulls/3":
-            raise __import__("gh_api").GitHubError(500, path)
+            raise gh_api.GitHubError(500, path)
         return base_get(path)
 
     gh.get = get
@@ -779,8 +780,107 @@ def test_a_failed_status_post_logs_the_status_code(monkeypatch, capsys):
     gh = FakeGH([3])
 
     def post(path, body):
-        raise __import__("gh_api").GitHubError(422, path)
+        raise gh_api.GitHubError(422, path)
 
     gh.post = post
     assert _run_main(monkeypatch, gh) == 1
     assert "GitHub API 422 on statuses/" in capsys.readouterr().err
+
+
+def test_waiting_description_is_plain_text_and_starts_with_the_retry_key():
+    # evaluate_pr retries on startswith(WAITING_FOR_THUMBS), so the real description must match.
+    clean = codex_state(findings=False)
+    state, desc = run([clean, review()])
+    assert state == "pending"
+    assert desc.startswith(cr.WAITING_FOR_THUMBS) and desc.isascii()
+    assert desc.endswith(HEAD[:7])
+
+
+def test_clean_success_description_is_exactly_plain_text():
+    clean = codex_state(findings=False)
+    state, desc = run([clean, review()], reactions=[THUMBS])
+    assert state == "success"
+    assert desc == f"reviewed {HEAD[:7]}: Codex clean (thumbs-up), Wiz passed"
+
+
+def test_other_pending_reasons_dont_trigger_the_thumbs_retry(monkeypatch):
+    # The success text and other pending texts mention "thumbs-up"/Codex but aren't the wait key.
+    sleeps = []
+    gh = FakeGH([3])
+    monkeypatch.setattr(cr.time, "sleep", sleeps.append)
+    monkeypatch.setattr(cr, "evaluate", lambda *a, **k: ("pending", "Codex's thumbs-up arrived"))
+    assert cr.evaluate_pr(gh, 3, CFG)[1] == "pending" and sleeps == []
+
+
+def test_thumbs_retry_doesnt_fire_on_a_stale_emoji_description(monkeypatch):
+    sleeps = []
+    gh = FakeGH([3])
+    monkeypatch.setattr(cr.time, "sleep", sleeps.append)
+    monkeypatch.setattr(cr, "evaluate", lambda *a, **k: ("pending", "waiting for Codex's 👍"))
+    cr.evaluate_pr(gh, 3, CFG)
+    assert sleeps == []
+
+
+def test_thumbs_retry_fires_only_while_pending(monkeypatch):
+    sleeps = []
+    gh = FakeGH([3])
+    monkeypatch.setattr(cr.time, "sleep", sleeps.append)
+    monkeypatch.setattr(cr, "evaluate", lambda *a, **k: ("failure", cr.WAITING_FOR_THUMBS))
+    assert cr.evaluate_pr(gh, 3, CFG)[1] == "failure" and sleeps == []
+
+
+def test_why_gives_a_github_errors_message_and_only_the_type_otherwise():
+    import gh_api
+
+    err = gh_api.GitHubError(422, "statuses/abc")
+    assert cr._why(err) == str(err) and "422" in cr._why(err) and "statuses/abc" in cr._why(err)
+    # Anything else may carry secrets in its text, so only the class name is logged.
+    assert cr._why(ValueError("token ghp_secret")) == "ValueError"
+
+
+def test_a_failed_evaluation_logs_githubs_status_and_path(monkeypatch, capsys):
+    gh = FakeGH([3], fail_on="/reviews")
+    assert _run_main(monkeypatch, gh) == 1
+    err = capsys.readouterr().err
+    assert "evaluation failed" in err and "502" in err and "/reviews" in err
+
+
+def test_a_non_github_failure_logs_only_the_exception_type(monkeypatch, capsys):
+    gh = FakeGH([3])
+
+    def post(path, body):
+        raise RuntimeError("secret-token-value")
+
+    gh.post = post
+    assert _run_main(monkeypatch, gh) == 1
+    err = capsys.readouterr().err
+    assert "RuntimeError" in err and "secret-token-value" not in err
+
+
+def test_a_failed_listing_logs_its_cause_and_survives_a_failed_fallback_post(monkeypatch, capsys):
+    class GH(FakeGH):
+        def paginate(self, path, key=None, max_pages=50):
+            if path.startswith("pulls?state=open"):
+                raise gh_api.GitHubError(503, "pulls")
+            return super().paginate(path, key, max_pages)
+
+        def post(self, path, body):
+            raise gh_api.GitHubError(422, path)
+
+    gh = GH([3])
+    monkeypatch.setattr(gh_api, "from_env", lambda: (gh, {"check_run": {"head_sha": HEAD}}))
+    assert cr.main() == 1
+    err = capsys.readouterr().err
+    assert "GitHub API 503 on pulls" in err and "GitHub API 422 on statuses/" in err
+
+
+def test_other_errors_log_only_their_class(monkeypatch, capsys):
+    gh = FakeGH([3])
+
+    def get(path):
+        raise KeyError("secret-ish body text")
+
+    gh.get = get
+    assert _run_main(monkeypatch, gh) == 1
+    err = capsys.readouterr().err
+    assert "KeyError" in err and "secret-ish" not in err
