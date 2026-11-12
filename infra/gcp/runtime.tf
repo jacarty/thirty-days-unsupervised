@@ -139,7 +139,7 @@ resource "google_service_account_iam_member" "deployer_acts_as" {
 resource "google_cloud_scheduler_job" "arena_daily" {
   name      = "arena-daily"
   region    = var.region
-  schedule  = "0 2 * * *"
+  schedule  = "0 20 * * *"
   time_zone = "Etc/UTC"
   paused    = var.scheduler_paused
 

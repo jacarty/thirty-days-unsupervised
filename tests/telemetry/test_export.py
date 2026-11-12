@@ -64,8 +64,8 @@ class _Clock:
         self.t += timedelta(seconds=s)
 
 
-START = datetime(2026, 11, 10, 3, 0, tzinfo=UTC)
-DEADLINE = datetime(2026, 11, 10, 4, 15, tzinfo=UTC)
+START = datetime(2026, 11, 10, 21, 0, tzinfo=UTC)
+DEADLINE = datetime(2026, 11, 10, 22, 15, tzinfo=UTC)
 
 
 def test_waits_until_the_document_appears():
@@ -78,7 +78,7 @@ def test_waits_until_the_document_appears():
 
 def test_fails_loudly_at_the_deadline():
     clock = _Clock(START)
-    with pytest.raises(export.ExportError, match="still missing at 04:15"):
+    with pytest.raises(export.ExportError, match="still missing at 22:15"):
         export.wait_for(lambda d: None, TODAY, DEADLINE, clock.now, clock.sleep)
     assert clock.t == DEADLINE  # the last sleep is trimmed to the deadline
 
@@ -149,7 +149,7 @@ def test_render_is_stable():
     assert export.render(doc) == export.render(json.loads(export.render(doc)))
 
 
-def _capture_deadline(monkeypatch, start=datetime(2026, 11, 10, 3, 0, tzinfo=UTC)):
+def _capture_deadline(monkeypatch, start=datetime(2026, 11, 10, 21, 0, tzinfo=UTC)):
     seen = {}
     monkeypatch.setattr(export, "_now", lambda: start)
 
@@ -162,17 +162,17 @@ def _capture_deadline(monkeypatch, start=datetime(2026, 11, 10, 3, 0, tzinfo=UTC
     return seen
 
 
-def test_wait_until_defaults_to_0415_utc(tmp_path, monkeypatch):
+def test_wait_until_defaults_to_2215_utc(tmp_path, monkeypatch):
     seen = _capture_deadline(monkeypatch)
     assert export.main(["--out-dir", str(tmp_path / "o"), "--project", "demo"]) == 1
     d = seen["deadline"]
-    assert (d.hour, d.minute, d.second, d.microsecond) == (4, 15, 0, 0) and d.tzinfo is UTC
+    assert (d.hour, d.minute, d.second, d.microsecond) == (22, 15, 0, 0) and d.tzinfo is UTC
 
 
 def test_wait_until_is_parsed_as_hh_mm(tmp_path, monkeypatch):
-    seen = _capture_deadline(monkeypatch, datetime(2026, 11, 10, 4, 30, tzinfo=UTC))
-    export.main(["--out-dir", str(tmp_path / "o"), "--project", "demo", "--wait-until", "05:30"])
-    assert (seen["deadline"].hour, seen["deadline"].minute) == (5, 30)
+    seen = _capture_deadline(monkeypatch, datetime(2026, 11, 10, 21, 30, tzinfo=UTC))
+    export.main(["--out-dir", str(tmp_path / "o"), "--project", "demo", "--wait-until", "22:45"])
+    assert (seen["deadline"].hour, seen["deadline"].minute) == (22, 45)
 
 
 def test_wait_is_capped_inside_the_job_budget(tmp_path, monkeypatch):
@@ -180,6 +180,30 @@ def test_wait_is_capped_inside_the_job_budget(tmp_path, monkeypatch):
     seen = _capture_deadline(monkeypatch, start)
     export.main(["--out-dir", str(tmp_path / "o"), "--project", "demo"])
     assert seen["deadline"] == start + export.MAX_WAIT
+
+
+def test_default_deadline_is_not_capped_for_an_on_time_start(tmp_path, monkeypatch):
+    # 21:00 + MAX_WAIT is after 22:15, so the wall-clock deadline is the one that binds
+    seen = _capture_deadline(monkeypatch)
+    export.main(["--out-dir", str(tmp_path / "o"), "--project", "demo"])
+    assert (
+        seen["deadline"] == DEADLINE
+        and seen["deadline"] < datetime(2026, 11, 10, 21, 0, tzinfo=UTC) + export.MAX_WAIT
+    )
+
+
+_real_wait_for = export.wait_for  # _capture_deadline replaces export.wait_for
+
+
+def test_start_after_deadline_before_midnight_tries_once(tmp_path, monkeypatch):
+    start = datetime(2026, 11, 10, 23, 30, tzinfo=UTC)  # late cron: 22:15 is already past
+    seen = _capture_deadline(monkeypatch, start)
+    export.main(["--out-dir", str(tmp_path / "o"), "--project", "demo"])
+    assert seen["deadline"] == DEADLINE  # same-day 22:15, not rolled to tomorrow, not the cap
+    clock = _Clock(start)
+    with pytest.raises(export.ExportError, match="still missing at 22:15"):
+        _real_wait_for(lambda d: None, TODAY, seen["deadline"], clock.now, clock.sleep)
+    assert clock.slept == []
 
 
 @pytest.mark.parametrize("bad", ["25:00", "4pm", "0415", "", "12:60"])

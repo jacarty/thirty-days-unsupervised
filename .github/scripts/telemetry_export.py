@@ -3,9 +3,9 @@
   python .github/scripts/telemetry_export.py --project ID --out-dir DIR [--wait-until HH:MM]
 
 Reads aggregates/{today, UTC} from Firestore `(default)` as gh-telemetry (ADC from WIF). The
-arena writes it when the 02:00 round finishes, which can take until about 03:00 with the job's
+arena writes it when the 20:00 round finishes, which can take until about 21:00 with the job's
 retry, and GitHub's cron can run late. So while the document is missing, this waits and retries
-until --wait-until (UTC, default 04:15; never more than MAX_WAIT after it starts, so a manual
+until --wait-until (UTC, default 22:15; never more than MAX_WAIT after it starts, so a manual
 run can't outlive the job), then fails loudly.
 
 The document is then validated against policy/telemetry-schema.json, an allowlist: any field the
@@ -118,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
     """Export today's document. Returns 0 on success, 1 on any failure (nothing is written)."""
     parser = argparse.ArgumentParser(prog="telemetry_export.py")
     parser.add_argument("--out-dir", type=Path, required=True)
-    parser.add_argument("--wait-until", type=_hhmm, default=(4, 15))
+    parser.add_argument("--wait-until", type=_hhmm, default=(22, 15))
     parser.add_argument("--project", required=True, help="the league's GCP project ID")
     args = parser.parse_args(argv)
 
