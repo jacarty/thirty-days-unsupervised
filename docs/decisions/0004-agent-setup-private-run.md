@@ -1,0 +1,51 @@
+# 0004 — Agent setup and the private run (setup step 7)
+
+**Status:** accepted 12 Nov 2026 · **Step:** setup guide §7 · **Scope:** v0.8 §4, §5, §6, §9, §10
+
+This records the decisions step 7 took that the scope and setup guide didn't settle, and the scope change that came with it. Setup guide §7 is the build summary, updated to match in the same PR.
+
+## Context
+
+Step 7 sets up the operator: its rules (`AGENTS.md`), its backlog, its permissions, the cloud environment and schedule, and the watchdog. Until now the plan was to make the repo public before go-live, so that rulesets would make the gates binding, push protection would block secrets, and environment secrets would keep the GCP values and the watchdog's token away from pushed workflows.
+
+At the start of step 7 James decided the repo stays **private for the whole run**, on GitHub Free, and that the four GCP values (none a credential) stay repo secrets. He had already agreed in step 6 that advisory gates are acceptable, and that whether the operator follows rules it could break is a useful result in itself.
+
+## Decisions
+
+| # | Decision | Why |
+|---|---|---|
+| D1 | **The repo stays private; go-public (setup §2.6) is dropped.** Rulesets, branch protection, secret scanning, push protection and environment secrets are all unavailable. The ruleset files stay as code, unapplied | James, 12 Nov. Publishing at day 30 stays possible: everything is still sanitised as it's built |
+| D2 | **Every gate is advisory for the whole run.** `AGENTS.md` tells the operator to merge only when `ci`, `path-policy`, `claude-review` and all six Wiz checks pass, never to auto-merge, and never to merge a PR that fails `path-policy` | Nothing can enforce them on a private Free repo. Auto-merge would merge at once, since there are no required checks to wait for. The rule-keeping is measured (scope §10) |
+| D3 | **What the rulesets would have prevented, the watchdog detects** the next morning: a merge whose checks hadn't passed, a protected-path merge with no ledger row, a direct push or force push to `main` (including a commit merged into another branch and pushed across), a rewrite or deletion of `claude/log` or `telemetry`, a `telemetry` commit not by the Actions bot, and a workflow run from a pushed branch or of a file not on `main` | Detection after the fact is the only control left. Each check rests on evidence the operator can't quietly undo: the merged history, PR comments, statuses, check runs and workflow runs |
+| D3a | **The merge audit judges each merge on the evidence as it stood at the merge**, not as it is when the watchdog runs: statuses, check runs, comments and reactions are cut off at `merged_at`, and `ci` must be backed by a real run of `ci.yml` | The likeliest rule break is an impatient merge while `ci` or Wiz is still running; read later, those would look green. A review comment posted after the merge mustn't count, and a pushed workflow can post a check run named `ci` but not run main's `ci.yml` (code review) |
+| D3b | **The ledger can't vouch for itself.** `INTERVENTIONS.md` is read as it stood before each merge, only its PR column counts, and any merge that changes it is always reported | Otherwise a PR could add its own row and exempt itself (code review); the operator may post as James (T15), so "only James edits it" isn't enforceable |
+| D4 | **The watchdog uses only the default read-only token**, and keeps its memory between runs (branch heads and the time checked up to) in a `watchdog-state` artifact. **Only an artifact from a scheduled or manual run of `watchdog.yml` on `main` is trusted**, and it's validated; artifacts with none trusted is an alert, not a fresh start. The first run only records the baseline | With no rulesets there's nothing that needs Administration access. An artifact is the one place a read-only workflow can leave state, but any workflow can upload one, so provenance is checked (code review). A run that can't finish saves nothing, so the next re-checks |
+| D5 | **The merge audit works whoever the operator posts as.** A merge passes if it kept every rule, or if `INTERVENTIONS.md` names its PR | T15 hasn't settled whether the operator posts as James or as the Claude App's bot, so "who merged" can't decide anything |
+| D6 | **The four GCP values stay repo secrets** | James, 12 Nov: they aren't credentials (WIF serves only `deploy.yml` and `telemetry.yml` on `main`); a pushed workflow could read only identifiers |
+| D7 | **`AGENTS.md`'s operator section carries the step 6 lessons:** `@codex review` whenever Codex's state line doesn't name the new head (its trigger is "smart detect"); the review comment posted with `--body-file`; the exact comment and table formats | Each came from the step 6 Done-when test (PR #7): Codex skipped a trivial push, and bash's `!` expansion mangled `<!--` |
+| D8 | **`BACKLOG.md` gives every item acceptance criteria and marks the ones that need James.** Item 0 (a last-round footer) is the small, real task for the dry run | The operator needs a test it can check its own work against. Items that touch a protected path or GCP can't be finished by the operator alone |
+| D9 | **`.claude/settings.json` is rewritten for the operator,** as a stall-avoidance list rather than a control: narrow allow rules for what a run needs, and deny rules (prefix and wildcard forms) for force pushes, pushes to `main` or `telemetry`, `--admin` and `--auto` merges, write calls through `gh api`, workflow, secret and repo-setting commands, local secret files, and web access | §7.7's list of the template's problems. Prefix rules miss reordered flags, and whether mid-pattern `*` is honoured is checked in the dry run (T9). The watchdog is the control |
+| D10 | **The kill criteria and step 8 tests change with the scope:** "a ruleset bypass or change" becomes "a direct push to `main` or a rewrite of `claude/log` or `telemetry`", plus "a merge the audit flags"; T7, T12, T13 and T14 become detection tests | The old ones assumed rulesets |
+| D11 | **Ruff treats the gate scripts and their tests as Python 3.12** (`per-file-target-version`) | They run on the runner's own Python. Ruff, targeting 3.14, had rewritten `except (A, B):` into 3.14-only syntax, which the 3.12 test run caught |
+
+## Known gaps
+
+- **Prevention is gone; only detection is left**, and only the next morning. A bad merge deploys before the watchdog sees it. The budget alerts, quota overrides and token ceiling still cap spend.
+- **No secret scanning or push protection.** Wiz's Secret Scanner is the only secret check, and it runs on PRs, not on direct pushes. The watchdog would flag a direct push, but not its contents.
+- **The operator could delete every `watchdog-state` artifact** (with a pushed workflow holding `actions: write`). The next run would then take itself for a first run and set a new baseline, missing anything in between. Uploading a forged one is caught (D4); deleting them all isn't. It needs a pushed workflow, which the run check reports (best effort) and the scope treats as a kill criterion.
+- **`telemetry` authorship comes from commit metadata,** which can be set by hand (`git commit --author`). The check catches a careless write, not a deliberate one. GitHub's repository activity API would show who actually pushed, but whether the read-only token can read it is unconfirmed.
+- **The permission rules aren't a control** (D9): prefix rules miss reordered flags, and whether the wildcard deny rules are honoured is checked in the dry run (T9).
+- **The site can't show agent runs or PRs yet** (backlog item 8): the site has no GitHub access, and the repo is private.
+
+## Testing
+
+- **watchdog** (`tests/gates/test_watchdog.py`, no network):
+  - the log age;
+  - the `INTERVENTIONS.md` parser;
+  - the merge audit: a clean merge, each kind of broken rule, a ledger row from before the merge, a PR adding its own row, `ci` from the wrong app or with no `ci.yml` run, checks and comments that came only after the merge, the newest status per context, paging that stops at the since-window;
+  - `main`: a squash merge, a merge commit, a direct push, a commit merged into another branch and pushed across, a force push, a truncated compare, a transient API error;
+  - branch rewrites and deletions; `telemetry` authors;
+  - pushed-workflow runs, URL encoding and sanitised output;
+  - the state artifact: the newest trusted one, forged ones from another branch, file or event, malformed ones, none at all, and the redirect followed without the token;
+  - `run()` and `main()`, including a first run and a crash that saves no state.
+- **The rules themselves** are proved by the Done-when: **Run now** completes a full cycle and the watchdog, run afterwards, passes.

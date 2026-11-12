@@ -41,9 +41,8 @@ jobs:
   deploy:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    # The GCP secrets are repo secrets while the repo is private: GitHub Free has environment
-    # secrets on public repos only. At go-public they move to an environment `gcp` limited to
-    # main, and this job gains `environment: gcp` (setup §2.6, §5.3).
+    # GCP values are repo secrets for the whole run: the repo stays private, and GitHub Free has
+    # environment secrets on public repos only. None is a credential (setup §1.5, §5.3).
     permissions:
       contents: read
       id-token: write
