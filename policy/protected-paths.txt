@@ -21,3 +21,4 @@ INTERVENTIONS.md
 **/.agents/
 **/.mcp.json
 # gate test (step 6 Done-when); this PR is closed without merging
+# second push: claude-review should reset to pending
