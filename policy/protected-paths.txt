@@ -20,3 +20,4 @@ INTERVENTIONS.md
 **/.codex/
 **/.agents/
 **/.mcp.json
+# gate test (step 6 Done-when); this PR is closed without merging
