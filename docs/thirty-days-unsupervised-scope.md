@@ -27,13 +27,13 @@ Deliverables at day 30:
 ```mermaid
 flowchart LR
   subgraph GCP["James's GCP project — Vertex only"]
-    CS[Cloud Scheduler 02:00 UTC] --> AR[Cloud Run job: arena round]
+    CS[Cloud Scheduler 20:00 UTC] --> AR[Cloud Run job: arena round]
     AR --> VX[Vertex: Haiku 5.5, Gemini 3.8 Flash, Grok 4.7, Mistral Medium 3]
     AR --> DB[(Firestore/GCS: results + transcripts)]
     DB --> SITE[Cloud Run: read-only league site]
   end
-  DB --> TX[Action 03:00: sanitised telemetry → telemetry branch]
-  subgraph CC["Claude Code scheduled task ~04:37 UTC (Claude plan)"]
+  DB --> TX[Action 21:00: sanitised telemetry → telemetry branch]
+  subgraph CC["Claude Code scheduled task 22:40 UTC (Claude plan)"]
     OP[Claude operator]
   end
   TX --> OP --> PR[PR on claude/* branch]
@@ -47,7 +47,7 @@ flowchart LR
   M --> DEP[Deploy Action, WIF keyless] --> SITE
   G2 -.protected path.-> J[James merges it = logged intervention]
   OP -->|every run, direct push| LB[(claude/log branch: LOG.md, STATE.md)]
-  LB --> WD[Watchdog Action 09:00: no claude/log entry for 48h, a merge that broke the rules, a direct push to main, or rewritten history → alert]
+  LB --> WD[Watchdog Action 03:00: no claude/log entry for 48h, a merge that broke the rules, a direct push to main, or rewritten history → alert]
   WD -.-> J
 ```
 

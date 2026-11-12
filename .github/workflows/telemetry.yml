@@ -1,7 +1,7 @@
 # Publish the day's telemetry to the `telemetry` branch (setup §5.2; fix C).
 #
 #   export  as gh-telemetry via WIF (only this file on main can get it; infra/gcp/wif.tf): read
-#           aggregates/{today}, waiting until 04:15 UTC if the round hasn't written it yet, and
+#           aggregates/{today}, waiting until 22:15 UTC if the round hasn't written it yet, and
 #           validate it against policy/telemetry-schema.json (an allowlist). No write access.
 #           The validated file passes to publish as an artifact, byte for byte.
 #   publish no GCP identity: commit telemetry/YYYY-MM-DD.json to `telemetry` as the GitHub Actions
@@ -14,7 +14,7 @@ name: telemetry
 
 on:
   schedule:
-    - cron: "0 3 * * *"
+    - cron: "0 21 * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -26,7 +26,7 @@ concurrency:
 jobs:
   export:
     runs-on: ubuntu-24.04
-    # The exporter waits until 04:15 at most; GitHub can start a 03:00 cron late.
+    # The exporter waits until 22:15 at most; GitHub can start a 21:00 cron late.
     timeout-minutes: 100
     # GCP values: repo secrets for the whole run (the repo stays private; see deploy.yml).
     permissions:

@@ -4,7 +4,7 @@
 
 The repo is private on GitHub Free, so no ruleset stops a direct push to main, a rewrite of
 `claude/log` or `telemetry`, or a merge with a failing check (scope v0.8). This finds them the
-next morning instead, from evidence that survives: the merged history, PR comments, statuses,
+same night instead, from evidence that survives: the merged history, PR comments, statuses,
 check runs and workflow runs. It fails the workflow (which emails James) if any check finds
 something.
 
