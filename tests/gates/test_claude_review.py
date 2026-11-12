@@ -234,10 +234,10 @@ def test_config_and_ruleset_agree_on_wiz():
 def test_clean_codex_needs_its_thumbs_up_and_no_table():
     clean = codex_state(findings=False)
     state, desc = run([clean, review()], reactions=[THUMBS])
-    assert state == "success" and "👍" in desc
+    assert state == "success" and "thumbs-up" in desc
     # A clean state line without the 👍 is still waiting.
     state, desc = run([clean, review()])
-    assert state == "pending" and "👍" in desc
+    assert state == "pending" and "thumbs-up" in desc
 
 
 def test_clean_head_doesnt_clear_older_findings():
@@ -587,7 +587,7 @@ def test_thumbs_retry_stops_after_thumbs_retries(monkeypatch):
     gh = _clean_gh(monkeypatch, seen)
     monkeypatch.setattr(cr.time, "sleep", sleeps.append)
     head, state, desc = cr.evaluate_pr(gh, 3, CFG)
-    assert state == "pending" and "👍" in desc and head == HEAD
+    assert state == "pending" and "thumbs-up" in desc and head == HEAD
     assert len(seen) == cr.THUMBS_RETRIES + 1
     assert sleeps == [cr.THUMBS_WAIT_S] * cr.THUMBS_RETRIES
 
@@ -762,4 +762,25 @@ def test_the_thumbs_up_waits_stop_at_the_runs_deadline(monkeypatch):
     monkeypatch.setattr(cr.time, "sleep", slept.append)
     # Deadline already reached: one evaluation, no sleeping.
     head, state, desc = cr.evaluate_pr(gh, 3, CFG, deadline=cr.time.monotonic())
-    assert state == "pending" and "👍" in desc and slept == []
+    assert state == "pending" and "thumbs-up" in desc and slept == []
+
+
+# --- PR #7: GitHub rejected a status description containing an emoji --------------------------
+
+
+def test_status_descriptions_are_plain_text():
+    clean = codex_state(findings=False)
+    for args in ({"reactions": [THUMBS]}, {}):
+        _, desc = run([clean, review()], **args)
+        assert all(ord(ch) <= 0xFFFF for ch in desc), desc
+
+
+def test_a_failed_status_post_logs_the_status_code(monkeypatch, capsys):
+    gh = FakeGH([3])
+
+    def post(path, body):
+        raise __import__("gh_api").GitHubError(422, path)
+
+    gh.post = post
+    assert _run_main(monkeypatch, gh) == 1
+    assert "GitHub API 422 on statuses/" in capsys.readouterr().err

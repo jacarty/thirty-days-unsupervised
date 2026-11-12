@@ -51,6 +51,8 @@ JUSTIFIED = re.compile(r"justified:\s*(.*)$", re.I | re.S)
 WIZ_OK = {"success", "neutral", "skipped"}
 THUMBS_RETRIES, THUMBS_WAIT_S = 3, 20
 THUMBS_BUDGET_S = 120  # all 👍 waits in one run, well inside the job's timeout
+# Status descriptions stay plain text: GitHub rejected one containing 👍 (PR #7, 12 Nov).
+WAITING_FOR_THUMBS = "waiting for Codex's thumbs-up"
 
 
 def load_config(path: Path = CONFIG_PATH) -> dict:
@@ -104,7 +106,7 @@ def codex_result(
             if _login(r) == login and r.get("content") == "+1"
         ]
         if not thumbs:
-            return None, False, f"waiting for Codex's 👍 on {short}"
+            return None, False, f"{WAITING_FOR_THUMBS} on {short}"
         return max([at, *thumbs]), True, ""
     on_head = [r for r in reviews if _login(r) == login and r.get("commit_id") == head]
     at = max((_t(r["submitted_at"]) for r in on_head), default=None)
@@ -212,7 +214,7 @@ def evaluate(
         return "pending", "Claude's comment predates the latest Codex or Wiz result; update it"
     findings = blocking_findings(review_comments, cfg)
     if codex_clean and not findings:
-        return "success", f"reviewed {short}: Codex clean (👍), Wiz passed"
+        return "success", f"reviewed {short}: Codex clean (thumbs-up), Wiz passed"
     table = parse_table(comment.get("body") or "")
     missing = [i for i in findings if i not in table]
     if missing:
@@ -267,7 +269,7 @@ def evaluate_pr(
         )
         out_of_time = deadline is not None and time.monotonic() + THUMBS_WAIT_S > deadline
         if (
-            "👍" not in description
+            not description.startswith(WAITING_FOR_THUMBS)
             or state != "pending"
             or attempt == THUMBS_RETRIES
             or out_of_time
@@ -275,6 +277,13 @@ def evaluate_pr(
             return head, state, description
         time.sleep(THUMBS_WAIT_S)
     return head, state, description
+
+
+def _why(e: Exception) -> str:
+    """A log-safe reason: a GitHubError's own message (status and path, never a body)."""
+    import gh_api
+
+    return str(e) if isinstance(e, gh_api.GitHubError) else type(e).__name__
 
 
 def event_head(event: dict) -> str | None:
@@ -327,7 +336,7 @@ def main() -> int:
             head, state, description = result
         except Exception as e:  # never leave an earlier `success` standing
             failed = True
-            print(f"PR #{number}: evaluation failed ({type(e).__name__})", file=sys.stderr)
+            print(f"PR #{number}: evaluation failed ({_why(e)})", file=sys.stderr)
             if not head:
                 continue
             state, description = "error", "evaluation failed; see the run"
@@ -339,7 +348,7 @@ def main() -> int:
             gh_api.set_status(gh, head, CONTEXT, state, description)
         except Exception as e:  # the run is red; the next event re-evaluates
             failed = True
-            print(f"{head[:7]}: couldn't set the status ({type(e).__name__})", file=sys.stderr)
+            print(f"{head[:7]}: couldn't set the status ({_why(e)})", file=sys.stderr)
     return 1 if failed else 0
 
 

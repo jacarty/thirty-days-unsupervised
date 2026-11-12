@@ -33,6 +33,11 @@ The repo is still private on GitHub Free, where rulesets can't be enforced.
 | D14 | **The files that define what `ci` runs (`pyproject.toml`, `uv.lock`, `Dockerfile`, `tests/`) stay unprotected** | Changing them is ordinary work, and `ci` catches mistakes rather than judging the PR. The gates that judge a PR, and their settings, are on protected paths |
 | D15 | **CI runs the gate tests on the runner's own Python as well,** with the locked pytest | The gate scripts run on that interpreter (3.12 on ubuntu-24.04), not the project's 3.14 |
 
+## Found in the Done-when test (PR #7, 12 Nov)
+
+- **GitHub rejected a status description containing 👍**, so the first clean-Codex `success` was never posted and the earlier `pending` stood (failing safe, as D13 intends). Descriptions are now plain text ("thumbs-up"), `set_status` drops any character outside the Basic Multilingual Plane, and a failed post logs GitHub's status code and path.
+- **An interactive shell mangled the first review comment:** `!` inside double quotes triggers bash history expansion, so `<!--` became other text and the gate correctly didn't recognise it. Post review comments with single quotes (or `--body-file`).
+
 ## Known gaps
 
 - **Unverified until go-public:** that a status set with `GITHUB_TOKEN` counts as coming from the GitHub Actions app (integration 15368), which the ruleset pins `path-policy` and `claude-review` to. If it doesn't, the check can never pass, and the ruleset entry needs changing.

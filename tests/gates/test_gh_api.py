@@ -267,3 +267,14 @@ def test_a_malformed_api_response_raises_cleanly(monkeypatch):
     monkeypatch.setattr(gh_api._OPENER, "open", lambda req, timeout: Resp())
     with pytest.raises(gh_api.GitHubError, match="invalid JSON"):
         gh_api.GitHub("t0ken", "o/r").get("pulls/1")
+
+
+def test_set_status_drops_emoji_github_rejects():
+    sent = []
+
+    class GH:
+        def post(self, path, body):
+            sent.append(body)
+
+    gh_api.set_status(GH(), "a" * 40, "ctx", "success", "Codex clean (👍), Wiz passed")
+    assert sent[0]["description"] == "Codex clean (), Wiz passed"

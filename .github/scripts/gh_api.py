@@ -113,10 +113,15 @@ def from_env() -> tuple[GitHub, dict]:
 
 
 def set_status(gh: GitHub, sha: str, context: str, state: str, description: str) -> None:
-    """Set a commit status. GitHub caps the description at 140 characters."""
+    """Set a commit status. GitHub caps the description at 140 characters.
+
+    Characters outside the Basic Multilingual Plane (emoji such as 👍) are dropped: GitHub
+    rejected a description containing one (PR #7, 12 Nov), which left the old status standing.
+    """
     run = os.environ.get("GITHUB_RUN_ID")
     server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
-    body = {"state": state, "context": context, "description": description[:140]}
+    plain = "".join(ch for ch in description if ord(ch) <= 0xFFFF)
+    body = {"state": state, "context": context, "description": plain[:140]}
     if run:
         body["target_url"] = f"{server}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{run}"
     gh.post(f"statuses/{sha}", body)
