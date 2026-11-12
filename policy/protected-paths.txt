@@ -1,5 +1,6 @@
 # Protected paths (scope §5, setup §6.2). A PR touching any of them fails `path-policy`, and
-# James merges it through the ruleset switch (setup §2.4), logged as an intervention.
+# James merges it himself (the repo is private, so no ruleset applies: setup §2.4), and logs
+# it in INTERVENTIONS.md; the watchdog checks protected-path merges against that ledger.
 #
 # One entry per line, relative to the repo root. An entry ending in "/" is a directory prefix;
 # anything else is an exact path. A "**/" entry matches at the root or under any directory:
