@@ -32,6 +32,9 @@ default-groups = ["arena", "site", "telemetry", "dev"]
 target-version = "py314"
 line-length = 100
 src = [".", "site"]  # league_site is first-party
+# The gate scripts run on the runner's own Python (3.12 on ubuntu-24.04), so ruff must not
+# rewrite them, or their tests, into 3.14-only syntax (e.g. unparenthesised `except A, B:`).
+per-file-target-version = { ".github/scripts/*.py" = "py312", "tests/gates/*.py" = "py312" }
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "S"]
