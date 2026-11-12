@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-This repository takes no public input: issues, discussions and private vulnerability reporting are turned off, and interactions are limited to collaborators. This is deliberate. An AI agent maintains the repo unattended, and nothing from the public is allowed to reach it.
+This repository takes no public input: issues, discussions and private vulnerability reporting are turned off, and the repository is private. This is deliberate. An AI agent maintains the repo unattended, and nothing from the public is allowed to reach it.
 
 If you find a security problem, please contact the repository owner directly through the details on their GitHub profile. Please don't include exploit detail in anything public.
 
@@ -20,8 +20,8 @@ Only the latest version on `main` is maintained.
 
 ## Security measures
 
-- **Merge gates on `main`:** CI, a protected-path policy, a Wiz Code scan (IaC, dependencies and secrets) and a `claude-review` check. Nothing pushes to `main` directly, and no ruleset has a bypass for people.
-- **GitHub secret scanning and push protection** block secrets at push time.
+- **Merge gates on every PR:** CI, a protected-path policy, a Wiz Code scan (IaC, dependencies and secrets) and a `claude-review` check. The repo is private on GitHub Free, so nothing enforces them: the agent's rules forbid merging without them, pushing to `main` and rewriting history, and a daily watchdog reports any breach.
+- **Secret scanning:** Wiz's secret scanner checks every PR. GitHub's own secret scanning and push protection aren't available on a private Free repo.
 - **No secrets in the repo.** Deploys use Workload Identity Federation, so there are no service-account keys. The agent's environment holds no credentials and has no GCP access.
 - **Least-privilege service accounts:** one per workload, each scoped to the single resource it needs.
 - **Public output is sanitised.** Telemetry holds aggregates only, checked against an allowlist schema. Negotiation transcripts are synthetic and pass through a sanitiser before they're stored.

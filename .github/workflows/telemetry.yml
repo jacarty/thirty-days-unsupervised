@@ -5,7 +5,8 @@
 #           validate it against policy/telemetry-schema.json (an allowlist). No write access.
 #           The validated file passes to publish as an artifact, byte for byte.
 #   publish no GCP identity: commit telemetry/YYYY-MM-DD.json to `telemetry` as the GitHub Actions
-#           app, the only actor the telemetry-writes ruleset lets update the branch (setup §2.4).
+#           app. The repo is private, so no ruleset limits who writes there; the watchdog checks
+#           that every telemetry commit is the Actions bot's (setup §2.4, §7.6).
 #
 # Rules (setup §3.3): no `workflow_call`, and `workflow_dispatch` takes no inputs, so a manual
 # run (setup §9.1) can only export today's document. No `set -x`; logs print labels and counts.
@@ -27,7 +28,7 @@ jobs:
     runs-on: ubuntu-24.04
     # The exporter waits until 04:15 at most; GitHub can start a 03:00 cron late.
     timeout-minutes: 100
-    # GCP secrets: repo secrets until go-public, then the `gcp` environment (see deploy.yml).
+    # GCP values: repo secrets for the whole run (the repo stays private; see deploy.yml).
     permissions:
       contents: read
       id-token: write
