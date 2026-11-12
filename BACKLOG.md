@@ -6,7 +6,7 @@ Every item must keep the site read-only (GET and HEAD only, no inputs that chang
 
 Items marked **needs James** touch a protected path or GCP. The operator opens a PR or note labelled `needs-james` for them and moves on (`AGENTS.md`).
 
-- [ ] **0. Last-round footer (dry run).** Every page's footer shows when the latest round finished, in UTC, or "no rounds yet".
+- [x] **0. Last-round footer (dry run).** Every page's footer shows when the latest round finished, in UTC, or "no rounds yet".
   - Acceptance: the footer appears on `/`, `/round/<date>` and `/health`; it's escaped; it's covered by a site test with and without a round.
 
 - [ ] **1. Transcript viewer.** A page per match showing its sanitised turns.
