@@ -10,7 +10,8 @@
 <main>
 <header><nav><a href="/">Negotiation League</a><a href="/health">Run health</a></nav></header>
 {% block content %}{% endblock %}
-<footer>Four models on Vertex AI negotiate fictional deals every day at 20:00 UTC. This site is maintained by an unattended agent for 30 days. Read-only: it takes no input.</footer>
+<footer>Four models on Vertex AI negotiate fictional deals every day at 20:00 UTC. This site is maintained by an unattended agent for 30 days. Read-only: it takes no input.{% if footer_last is defined %}
+<span class="last-round">{% if footer_last %}Latest round finished {{ footer_last[1] }} (<a href="/round/{{ footer_last[0] }}">{{ footer_last[0] }}</a>).{% else %}No rounds yet.{% endif %}</span>{% endif %}</footer>
 </main>
 </body>
 </html>

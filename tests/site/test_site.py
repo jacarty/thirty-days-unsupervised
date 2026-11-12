@@ -309,3 +309,62 @@ def test_pages_are_privately_cacheable_only(client):
     # Behind IAP a shared cache must not store a page (ADR 0002 D15).
     r = client.get("/")
     assert r.status_code == 200 and r.headers["Cache-Control"] == "private, max-age=300"
+
+
+# --- Last-round footer (BACKLOG item 0) ------------------------------------------------------
+
+
+def _footer(body: str) -> str:
+    return body.split("<footer>")[1].split("</footer>")[0]
+
+
+@pytest.mark.parametrize("path", ["/", f"/round/{DATE}", "/health"])
+def test_footer_shows_when_the_latest_round_finished(client, path):
+    footer = _footer(client.get(path).get_data(as_text=True))
+    assert "Latest round finished 2026-11-10 02:04 UTC" in footer
+    assert f'href="/round/{DATE}"' in footer
+
+
+@pytest.mark.parametrize("path", ["/", "/health"])
+def test_footer_says_no_rounds_yet_without_a_round(empty, path):
+    assert "No rounds yet." in _footer(empty.get(path).get_data(as_text=True))
+
+
+def test_footer_on_round_page_without_any_finished_round():
+    c = create_app(MemorySiteStore(rounds={DATE: {"status": "running"}})).test_client()
+    assert "No rounds yet." in _footer(c.get(f"/round/{DATE}").get_data(as_text=True))
+
+
+def test_footer_skips_a_running_round_for_the_newest_finished_one():
+    rounds = {"2026-11-11": {"status": "running"}, DATE: ROUND}
+    body = create_app(MemorySiteStore(rounds=rounds)).test_client().get("/").get_data(as_text=True)
+    assert "Latest round finished 2026-11-10 02:04 UTC" in _footer(body)
+
+
+def test_footer_converts_offsets_to_utc():
+    rnd = {"finished_at": "2026-11-10T03:04:00+01:00"}
+    body = create_app(MemorySiteStore(rounds={DATE: rnd})).test_client().get("/").get_data(True)
+    assert "2026-11-10 02:04 UTC" in _footer(body)
+
+
+def test_footer_is_escaped():
+    rounds = {"<i>x</i>": {"finished_at": "2026-11-10T02:04:00+00:00"}}
+    body = create_app(MemorySiteStore(rounds=rounds)).test_client().get("/").get_data(True)
+    footer = _footer(body)
+    assert "<i>" not in footer and "&lt;i&gt;x&lt;/i&gt;" in footer
+
+
+def test_footer_ignores_unparseable_finished_at():
+    rnd = {"finished_at": "<script>soon</script>"}
+    body = create_app(MemorySiteStore(rounds={DATE: rnd})).test_client().get("/").get_data(True)
+    assert "No rounds yet." in _footer(body) and "<script" not in body
+
+
+def test_error_pages_do_not_read_the_store_for_the_footer():
+    class Broken(MemorySiteStore):
+        def recent_rounds(self, limit):
+            raise RuntimeError("unavailable")
+
+    c = create_app(Broken()).test_client()
+    assert c.get("/nope").status_code == 404
+    assert c.get("/").status_code == 500

@@ -11,6 +11,7 @@ Run under gunicorn (see the Dockerfile's `site` target): `gunicorn league_site.w
 import base64
 import hashlib
 import logging
+from datetime import UTC, datetime
 from datetime import date as Date
 from importlib import resources
 
@@ -61,6 +62,31 @@ def parse_date(value: str) -> str | None:
         return None
 
 
+def finished_utc(value) -> str | None:
+    """A round's `finished_at` as "YYYY-MM-DD HH:MM UTC", or None if it isn't a valid timestamp.
+
+    A timestamp without an offset is taken as UTC, as arena.store.now_iso writes UTC.
+    """
+    if not isinstance(value, str):
+        return None
+    try:
+        when = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return when.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
+
+
+def last_finished(rounds: list[tuple[str, dict]]) -> tuple[str, str] | None:
+    """(date, finished time) of the newest round in `rounds` (newest first) that has finished."""
+    for date, rnd in rounds:
+        when = finished_utc((rnd or {}).get("finished_at"))
+        if when is not None:
+            return date, when
+    return None
+
+
 def create_app(store: SiteStore) -> Flask:
     """Build the site over `store`. GET and HEAD only; every response gets the security headers."""
     # static_folder=None: no /static route. Werkzeug answers OPTIONS itself unless told not to.
@@ -93,7 +119,9 @@ def create_app(store: SiteStore) -> Flask:
         return render_template("error.html", code=500, css=CSS), 500
 
     def page(name: str, **ctx):
-        return render_template(name, css=CSS, **ctx)
+        # Error pages don't use this, so a failing store can't also break the error page.
+        footer_last = last_finished(store.recent_rounds(RECENT_ROUNDS))
+        return render_template(name, css=CSS, footer_last=footer_last, **ctx)
 
     @app.get("/", provide_automatic_options=False)
     def index():
