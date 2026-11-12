@@ -626,6 +626,7 @@ Four required checks guard `main`: `ci`, `path-policy`, `claude-review` and Wiz'
 - **It never checks out the PR's code.** It checks out the default branch, reads the PR's changed files through the API (`GET /repos/{o}/{r}/pulls/{n}/files`), and compares them with `policy/protected-paths.txt` from `main`.
 - **Matching:** an entry ending in `/` is a directory prefix, anything else an exact path. A `**/` entry matches at the root or under any directory. That covers agent instruction files and config, which Claude Code and Codex also read from subdirectories: `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md`, `.claude/`, `.codex/`, `.agents/` and `.mcp.json`. Matching ignores case. A rename is checked on its old path as well as its new one, and a deleted file counts.
 - **Result:** it sets the commit status `path-policy` on the head commit: `success`, or `failure` naming the paths. It fails closed if the file list can't be read in full (GitHub lists at most 3,000 files). The status is the result: the job itself stays green unless it crashes.
+- **Logs and descriptions are plain text.** PR file names are PR-controlled, so the status description and the log lines pass through `gh_api.safe_text()`, which turns unprintable and non-BMP characters into `?`. A name can't inject a workflow command into the log.
 - A failed check means you merge with the ruleset switch in §2.4, logged as an intervention.
 
 ### 6.3 `claude-review.yml`: the same-run review rule
@@ -650,6 +651,7 @@ Four required checks guard `main`: `ci`, `path-policy`, `claude-review` and Wiz'
      - The reason must be at least 20 characters.
      - Replies to Codex's comments aren't findings.
 - **Otherwise:** the status is `pending` (still waiting on 1–3) or `failure` (Wiz failed, or a finding is missing or invalid), with the reason in the status description. If the evaluation itself fails (an API error, say), the status is `error`, so an earlier `success` doesn't survive a run that couldn't decide. If even the open-PR listing fails, the run marks the head commit its event names (a push or a check run) as `error`; a comment event names none, so its run just goes red.
+- **Descriptions are plain text** (no emoji; `safe_text()` turns anything unprintable or outside the BMP into `?`), because GitHub rejected one containing 👍 (ADR 0003). A failed status post logs GitHub's status code and path. The same goes for a failed open-PR listing, and its fallback post can't crash the run.
 - **PRs sharing a head commit get one status:** the worst of their results. Statuses are keyed by commit, not PR, so a reviewed PR can't publish `success` for an unreviewed one on the same commit. A PR whose own lookup fails still counts, as `error`, using the head commit from the open-PR listing.
 - **Every run re-evaluates every open PR into `main`,** whichever one triggered it. All runs share one concurrency group, so two never overlap and an older one can't post after a newer one. GitHub keeps one queued run per group, and a replaced run loses nothing.
 - **New commits:** a new head commit has no comment naming it, so it starts from `pending`.

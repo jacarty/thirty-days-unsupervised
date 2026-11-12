@@ -252,3 +252,22 @@ def test_non_int_changed_files_fails_closed():
     assert (
         pp.evaluate({"changed_files": "1"}, [{"filename": "README.md"}], PATTERNS)[0] == "failure"
     )
+
+
+def test_main_replaces_non_bmp_characters_in_a_path_built_description(monkeypatch):
+    # File names come from the PR author; an emoji in one must not make GitHub reject the status.
+    gh = StatusGH([{"filename": ".github/workflows/\U0001f44d.yml"}])
+    assert _main(monkeypatch, gh) == 0
+    body = gh.posted[0][1]
+    assert body["state"] == "failure"
+    assert body["description"] == "protected: .github/workflows/?.yml"
+    assert all(ord(ch) <= 0xFFFF for ch in body["description"])
+
+
+def test_main_logs_pr_file_names_safely(monkeypatch, capsys):
+    # A newline in a PR's file name mustn't put PR-controlled text at the start of a log line,
+    # where the runner would read it as a workflow command.
+    gh = StatusGH([{"filename": ".github/a\n::error::forged"}])
+    assert _main(monkeypatch, gh) == 0
+    out = capsys.readouterr().out
+    assert "\n::error::" not in out and "protected: .github/a?::error::forged" in out

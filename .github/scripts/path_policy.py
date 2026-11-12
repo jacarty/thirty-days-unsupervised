@@ -8,6 +8,9 @@ through the API, checks every path (and a rename's old path) against the list, a
 `path-policy` commit status on the PR's head commit. It fails closed: if the file list can't be
 read in full, the status is `failure`. The status is the result; the job itself stays green
 unless the evaluation crashes.
+
+File names come from the PR, so logged paths and the status description go through
+`gh_api.safe_text()`; a newline in a name can't inject a workflow command.
 """
 
 import sys
@@ -86,8 +89,9 @@ def main() -> int:
         state, description = "failure", f"couldn't list the PR's files ({e.status}); failing closed"
     gh_api.set_status(gh, sha, CONTEXT, state, description)
     for path in protected_hits(files, patterns):
-        print(f"protected: {path}")
-    print(f"{state.upper()}  {description}")
+        # File names are PR-controlled: a raw newline could inject a workflow command.
+        print(f"protected: {gh_api.safe_text(path)}")
+    print(f"{state.upper()}  {gh_api.safe_text(description)}")
     return 0
 
 

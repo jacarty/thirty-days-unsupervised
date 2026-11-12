@@ -267,3 +267,50 @@ def test_a_malformed_api_response_raises_cleanly(monkeypatch):
     monkeypatch.setattr(gh_api._OPENER, "open", lambda req, timeout: Resp())
     with pytest.raises(gh_api.GitHubError, match="invalid JSON"):
         gh_api.GitHub("t0ken", "o/r").get("pulls/1")
+
+
+def test_set_status_replaces_emoji_github_rejects():
+    sent = []
+
+    class GH:
+        def post(self, path, body):
+            sent.append(body)
+
+    gh_api.set_status(GH(), "a" * 40, "ctx", "success", "Codex clean (👍), Wiz passed")
+    assert sent[0]["description"] == "Codex clean (?), Wiz passed"
+
+
+def test_set_status_replaces_every_non_bmp_character_and_keeps_bmp_text():
+    gh = PostGH()
+    # BMP symbols and accents stay; astral characters (emoji, rare CJK) become "?".
+    gh_api.set_status(
+        gh, "abc", "ctx", "success", "caf\u00e9 \u2713 \U0001f44d\U0001f600 \U00020000 ok"
+    )
+    assert gh.posted[0][1]["description"] == "caf\u00e9 \u2713 ?? ? ok"
+
+
+def test_set_status_truncates_after_replacing_characters():
+    gh = PostGH()
+    # Replacement keeps the length, so the cut still lands at 140.
+    gh_api.set_status(gh, "abc", "ctx", "success", "".join("x\U0001f44d" for _ in range(200)))
+    assert gh.posted[0][1]["description"] == "x?" * 70
+
+
+def test_set_status_with_an_empty_or_all_emoji_description():
+    gh = PostGH()
+    gh_api.set_status(gh, "abc", "ctx", "success", "\U0001f44d")
+    gh_api.set_status(gh, "abc", "ctx", "success", "")
+    assert [b["description"] for _, b in gh.posted] == ["?", ""]
+
+
+@pytest.mark.parametrize(
+    "raw, safe",
+    [
+        ("a\n::error::x", "a?::error::x"),  # a newline can't start a workflow command line
+        ("tab\there", "tab?here"),
+        ("lone \ud83d surrogate", "lone ? surrogate"),
+        ("caf\u00e9 \u2713", "caf\u00e9 \u2713"),
+    ],
+)
+def test_safe_text(raw, safe):
+    assert gh_api.safe_text(raw) == safe

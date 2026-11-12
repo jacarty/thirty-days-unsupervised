@@ -10,6 +10,9 @@ nothing installed, so no dependency can change what a gate does. They never chec
 
 It refuses redirects (so the token is never sent anywhere but api.github.com) and puts only the
 status code and path in errors, never a response body.
+
+`safe_text()` makes text fit for commit-status descriptions and log lines: anything unprintable or
+outside the BMP becomes "?". Use it on anything a PR controls, such as file names.
 """
 
 import json
@@ -112,11 +115,24 @@ def from_env() -> tuple[GitHub, dict]:
     return gh, event
 
 
+def safe_text(text: str) -> str:
+    """`text` with anything unprintable or outside the BMP replaced by "?" (for statuses, logs)."""
+    return "".join(ch if ch.isprintable() and ord(ch) <= 0xFFFF else "?" for ch in text)
+
+
 def set_status(gh: GitHub, sha: str, context: str, state: str, description: str) -> None:
-    """Set a commit status. GitHub caps the description at 140 characters."""
+    """Set a commit status. GitHub caps the description at 140 characters.
+
+    Characters that aren't printable or are outside the Basic Multilingual Plane (emoji such as
+    👍, control characters, lone surrogates) become "?". GitHub rejected a description
+    containing 👍 (PR #7, 2026-11-12), which left the old status standing; the cause is assumed
+    to be 4-byte characters, since the rejection's status code wasn't logged then. Descriptions
+    can carry PR file names (path-policy), so this also keeps PR-controlled text tame.
+    """
     run = os.environ.get("GITHUB_RUN_ID")
     server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
-    body = {"state": state, "context": context, "description": description[:140]}
+    plain = safe_text(description)
+    body = {"state": state, "context": context, "description": plain[:140]}
     if run:
         body["target_url"] = f"{server}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{run}"
     gh.post(f"statuses/{sha}", body)
