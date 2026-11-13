@@ -759,7 +759,7 @@ Run each test, then record the result and any fallback used in `LOG.md` under "D
 | # | Test | Procedure | Pass | Fallback |
 |---|---|---|---|---|
 | T1 | Commit matching | Open a test PR; push a 2nd commit; inspect the `commit_sha` in Codex's state line (or its review's `commit_id`) and the Wiz check-run `head_sha` | Both match the latest commit; `claude-review` resets to pending on the 2nd push | Match on timestamps against push time |
-| T2 | Codex re-review | After the 2nd push, wait 15 minutes | A new Codex review arrives for the new commit | Agent posts `@codex review` after each push. *12 Nov, PR #7: on "smart detect", Codex skipped a trivial push. The trigger is now "on every push", and PRs #10 and #11 were reviewed unasked; the fallback stays (`AGENTS.md`).* |
+| T2 | Codex re-review | After the 2nd push, wait 15 minutes | A new Codex review arrives for the new commit | Agent posts `@codex review` after each push. *12 Nov, PR #7: on "smart detect", Codex skipped a trivial push. PRs #10 and #11 were reviewed unasked; whatever the trigger setting, the fallback stays (`AGENTS.md`).* |
 | T3 | Codex bot identity | Read the review author login | A stable bot login | Update `codex_login` in `policy/claude-review.json` (checked 10 Nov: `chatgpt-codex-connector[bot]`) |
 | T4 | Wiz secrets masking | In a **private throwaway repo**, commit a dummy key that Wiz detects | The comment masks the value | Drop Wiz comments; keep its check run only |
 | T5 | Wiz tenant exposure | Inspect Wiz comment links and text | No tenant ID or internal URLs beyond a generic app link | As T4 |

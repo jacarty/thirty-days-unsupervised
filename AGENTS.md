@@ -53,7 +53,7 @@ The gates on every PR are **advisory**. The repo is private, so nothing stops yo
    - Push and open the PR with `gh pr create`. The PR body says what changed, how it was tested, and `Part of JAM-310`.
 5. **Wait for the reviews.**
    - Codex reviews in the GitHub integration; Wiz posts six check runs. Wait for both on the **head commit**. `gh pr checks` shows Wiz; Codex's summary comment carries a `codex-review-state:v1` line whose `commit_sha` names the commit it reviewed.
-   - **Codex should review every push, but doesn't always.** After every push, if Codex's state line doesn't name the new head within about 10 minutes, comment `@codex review`.
+   - **Codex doesn't always review a new push.** After every push, if Codex's state line doesn't name the new head within about 10 minutes, comment `@codex review`.
    - **Never write `@codex` anywhere else**: not in a PR body, a commit message or another comment. Codex takes any other mention as a task request, not a review, and no review follows.
    - To wait, use `gh pr checks <n> --watch` for Wiz, and `sleep 60` between reads of Codex's comment (`gh pr view <n> --json comments`).
 6. **Deal with every finding.**
