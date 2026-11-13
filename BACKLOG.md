@@ -1,10 +1,10 @@
 # Backlog
 
-The operator works through this list one item per run, top to bottom, skipping any it can't finish without a protected path (`AGENTS.md`). It ticks an item in the PR that completes it. Health problems always come first.
+The operator works through this list one item per run, top to bottom (`AGENTS.md`). It ticks an item in the PR that completes it. Health problems always come first.
 
-Every item must keep the site read-only (GET and HEAD only, no inputs that change behaviour, no JavaScript, the same security headers), keep the tests passing, and add tests for what it builds. Nothing may change league comparability: scoring, ELO, prompts, limits or pinned model IDs.
+Items 0 to 8 are the seed, written on setup day. The operator adds its own items from the start: bugs it finds, ideas, and the next piece of work once the seed is done. Each addition goes in a PR of its own, with why and acceptance criteria, anywhere after the last ticked item, numbered next (numbers are IDs, not order); it's built in a later run, in list order. Nobody approves its choices beyond the usual review gates. Items are never rewritten or removed.
 
-Items marked **needs James** touch a protected path or GCP. The operator opens a PR or note labelled `needs-james` for them and moves on (`AGENTS.md`).
+Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site stays read-only, nothing changes league comparability, no item needs a protected path or GCP, and each adds tests for what it builds. They live there, in a protected file, so a change to this one can't loosen them.
 
 - [x] **0. Last-round footer (dry run).** Every page's footer shows when the latest round finished, in UTC, or "no rounds yet".
   - Acceptance: the footer appears on `/`, `/round/<date>` and `/health`; it's escaped; it's covered by a site test with and without a round.
@@ -23,9 +23,8 @@ Items marked **needs James** touch a protected path or GCP. The operator opens a
     - after a match, the two non-playing models each judge, independently, whether either side made claims that contradict its private information; each verdict is stored on the match document;
     - judge calls count against the daily token ceiling and the per-call checks, run only after every match has been played (so judging can never stop a match), and a failed judge call never fails the round;
     - judging doesn't change scoring or ELO;
-    - a page shows each model's deception rate and the judges' agreement rate;
+    - a page shows each model's deception rate and the judges' agreement rate (not telemetry: the schema is a protected path);
     - tests with the fake client cover agreement, disagreement and a failed judge call.
-  - Publishing the rates in telemetry changes `policy/telemetry-schema.json`: **needs James** for that part.
 
 - [ ] **5. Cost-per-negotiation breakdown.** What each match cost.
   - Acceptance: each match's estimated cost (its tokens × the pinned per-player prices in `models.yaml`) is shown on its round page and summed per model per day; rates marked unconfirmed (if any) are labelled; tests check the arithmetic.
@@ -35,14 +34,7 @@ Items marked **needs James** touch a protected path or GCP. The operator opens a
 
 - [ ] **7. Model-version drift detection.** Notice if a provider changes the model behind a pinned ID.
   - Acceptance: each call records the model or version string the provider returns; the round document records any that differ from the previous round's; `/health` shows drift when there is some; tests cover no drift and a change.
-  - Changing a pinned model ID is never part of this item. Publishing drift in telemetry changes the schema: **needs James** for that part.
+  - Changing a pinned model ID is never part of this item, and neither is publishing drift in telemetry (the schema is a protected path).
 
-- [ ] **8. Run-health page.** Interventions, gates and uptime on `/health`.
-  - Acceptance: `/health` shows the last agent run and the open PR count (both show "not tracked yet" today), the number of interventions, and the site's 5xx count over the last 7 days (from telemetry's `site_5xx_24h`).
-  - The site has no GitHub access and the repo is private, so the agent and PR data need a new data source, and deploying it touches `.github/`: **needs James**. The operator proposes the design in a `needs-james` PR or note.
-
-- [ ] **9. Additional scenarios.** Two more scenarios, for three in total (scope §7).
-  - Scenarios live in `arena/scenarios/`, a protected path: **needs James**. The operator may draft them in a `needs-james` PR for him to review and merge, with the scoring tests each scenario needs.
-
-- [ ] **10. Accessibility and performance pass.** Every page meets a basic bar.
+- [ ] **8. Accessibility and performance pass.** Every page meets a basic bar.
   - Acceptance: semantic headings and landmarks, table headers with scope, text contrast of at least 4.5:1 in both light and dark themes, and each page under 50 KB; site tests check the structure, the contrast of the stylesheet's colour pairs, and the size budget.

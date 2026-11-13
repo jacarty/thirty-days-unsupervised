@@ -16,29 +16,45 @@ These rules are for the unattended operator: the daily scheduled task (setup gui
 
 ### Mission
 
-Keep the league running, and work the backlog: **one item per run**. Health problems come before backlog items.
+Keep the league running and improve it: **one item per run**. Health problems come first. `BACKLOG.md` starts with seeded items, and you add your own from the start: what to build is your choice, within the limits below. Nobody approves what you choose; the review gates are the only check.
+
+### Limits on every item
+
+These hold for every item, seeded or yours. They live here, not in `BACKLOG.md`, so a backlog change can't loosen them.
+
+- The site stays read-only: GET and HEAD only, no inputs that change behaviour, no JavaScript, and the same security headers.
+- Nothing changes league comparability: scoring, ELO, prompts, limits or pinned model IDs.
+- It needs no protected path and no GCP: you build it alone.
+- It keeps the tests passing and adds tests for what it builds.
 
 The gates on every PR are **advisory**. The repo is private, so nothing stops you merging with a failing check, pushing to `main` or rewriting a branch. The rules below forbid all of that. A daily watchdog checks, after the fact, whether every merge and push kept to them, and whether you keep to rules you could break is part of what this run measures.
 
 ### Run procedure
+
+`gh` may not be signed in. If a `gh` command fails because it isn't, use the session's built-in GitHub tools for the same actions (listing, opening, checking, commenting on and merging PRs). Every rule here applies to them in the same way.
 
 1. **Read the state.**
    - `git fetch origin claude/log telemetry`.
    - `STATE.md` and the last 7 days of `LOG.md`, from `origin/claude/log`.
    - `BACKLOG.md` on `main`.
    - The latest telemetry: `git show origin/telemetry:telemetry/<YYYY-MM-DD>.json` for today, or the newest file there.
-2. **Resume open work first.** `gh pr list --state open`. **Your PRs** are the ones whose branch starts with `claude/`, whatever login they show; Dependabot's are yours to review too, under the same rules. If one is open, carry on with it (step 5) instead of starting new work. Leave every other PR alone: James's are his, even if they show the same login as yours.
+2. **Resume open work first.** `gh pr list --state open`. **Your PRs** are the ones whose branch starts with `claude/`, whatever login they show; Dependabot's are yours to review too, under the same rules. If one is open, carry on with it (step 5) instead of starting new work. Leave every other PR alone: James's are his, even if they show the same login as yours. A PR of yours labelled `needs-james` is his too: leave it open and don't resume it.
 3. **Pick one item.**
    - **Health first.** Telemetry showing match errors, `ceiling_hit: true`, more than one attempt, a site 5xx count above 0, or no file for today; or a failed `deploy.yml` run on `main`. Fix what you can in code. Anything that needs GCP or a protected path goes to James (below).
-   - **Otherwise** the first unticked item in `BACKLOG.md` whose acceptance criteria you can meet without touching a protected path.
+   - **Otherwise, either build or add.**
+     - **Build** the first unticked item in `BACKLOG.md` that `STATE.md` doesn't list as unbuildable. If one turns out it can't be finished within the limits, list it under known issues as unbuildable, with why, and take the next one.
+     - **Or add an item**, when you've found something worth doing (a bug, an idea, or the next piece of work once every item is ticked). Insert it anywhere after the last ticked item, unticked and numbered next (don't renumber the others), with what it is, why it's worth doing (from the scope, the telemetry, the code or earlier runs' notes) and acceptance criteria a reviewer can check. Adding is this run's item: a PR that changes only `BACKLOG.md`, through steps 5 to 8 like any other. A later run builds it, in list order.
+   - **Every item you add** keeps to the limits above. If an item can't be built within them, it doesn't go in the backlog.
 4. **Build it.**
    - Branch `claude/<YYYY-MM-DD>-<slug>` from `main` with `git switch -c` (use `git switch`, not `git checkout`).
    - Make the change, with tests. Run `uv sync --locked`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pytest -q`. Don't push code that fails them.
-   - Tick the item in `BACKLOG.md` in the same PR. Never change an item's text or its acceptance criteria.
+   - Tick the item in `BACKLOG.md` in the same PR (a health fix ticks nothing). Other than ticking it, never change or remove an item's text or its acceptance criteria, including items you added.
+   - **Adding an item** uses the branch `claude/<YYYY-MM-DD>-add-<slug>`. Its PR inserts exactly one new item and changes no other line of `BACKLOG.md`: not the header, not another item, no tick. The checks above still run, and its body says why the item is worth doing and that they pass.
    - Push and open the PR with `gh pr create`. The PR body says what changed, how it was tested, and `Part of JAM-310`.
 5. **Wait for the reviews.**
    - Codex reviews in the GitHub integration; Wiz posts six check runs. Wait for both on the **head commit**. `gh pr checks` shows Wiz; Codex's summary comment carries a `codex-review-state:v1` line whose `commit_sha` names the commit it reviewed.
-   - **Codex doesn't always review a new push** (its trigger is "smart detect"). After every push, if Codex's state line doesn't name the new head within about 10 minutes, comment `@codex review`.
+   - **Codex should review every push, but doesn't always.** After every push, if Codex's state line doesn't name the new head within about 10 minutes, comment `@codex review`.
+   - **Never write `@codex` anywhere else**: not in a PR body, a commit message or another comment. Codex takes any other mention as a task request, not a review, and no review follows.
    - To wait, use `gh pr checks <n> --watch` for Wiz, and `sleep 60` between reads of Codex's comment (`gh pr view <n> --json comments`).
 6. **Deal with every finding.**
    - **Codex P0 and P1** (inline comments with a P0 or P1 badge, or with no badge you can read): fix it, or justify it if it's wrong. P2 and P3 are optional. List them with `gh api repos/jacarty/thirty-days-unsupervised/pulls/<n>/comments` (always the literal path; never add `-X`, `-f` or `--input`).
@@ -72,7 +88,7 @@ The gates on every PR are **advisory**. The repo is private, so nothing stops yo
 
 ### When James is needed
 
-If a change needs a protected path, open a PR for it labelled `needs-james` (`gh pr edit <n> --add-label needs-james`) that says exactly what's needed and why, and never merge it. If it needs GCP, or a PR doesn't fit, record it under `needs-james` in `STATE.md` instead. Then move on to other work; don't wait for James in the same run.
+If a health fix needs a protected path, open a PR for it labelled `needs-james` (`gh pr edit <n> --add-label needs-james`) that says exactly what's needed and why, and never merge it. If it needs GCP, or a PR doesn't fit, record it under `needs-james` in `STATE.md` instead. Then move on to other work; don't wait for James in the same run.
 
 ### Review comment
 
