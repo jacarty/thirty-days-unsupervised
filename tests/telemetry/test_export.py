@@ -38,6 +38,28 @@ def test_valid_aggregates_pass():
     export.validate(_aggregates(), export.load_schema(), TODAY)
 
 
+def test_v2_document_carries_a_rating_per_model():
+    doc = _aggregates()
+    assert doc["schema_version"] == 2
+    assert all(isinstance(m["rating"], float) for m in doc["models"].values())
+
+
+def test_v1_document_is_rejected():
+    doc = _aggregates()
+    doc["schema_version"] = 1
+    for m in doc["models"].values():
+        del m["rating"]
+    with pytest.raises(export.ExportError, match="schema_version"):
+        export.validate(doc, export.load_schema(), TODAY)
+
+
+def test_v2_document_without_ratings_is_rejected():
+    doc = _aggregates()
+    del doc["models"]["grok-4-7"]["rating"]
+    with pytest.raises(export.ExportError, match="models/grok-4-7"):
+        export.validate(doc, export.load_schema(), TODAY)
+
+
 def test_unknown_field_fails_naming_the_path_not_the_value():
     doc = _aggregates()
     doc["models"]["grok-4-7"]["raw"] = "projects/secret-project"
@@ -235,3 +257,11 @@ def test_ceiling_round_aggregates_validate_for_export():
 
 def test_schema_file_is_itself_valid():
     assert export.load_schema()["type"] == "object"
+
+
+def test_publish_guard_checks_the_current_schema_version():
+    # telemetry.yml's publish step re-checks the version with jq; it must match the builder's.
+    from arena.aggregates import SCHEMA_VERSION
+
+    workflow = (Path(__file__).parents[2] / ".github" / "workflows" / "telemetry.yml").read_text()
+    assert f".schema_version == {SCHEMA_VERSION}'" in workflow

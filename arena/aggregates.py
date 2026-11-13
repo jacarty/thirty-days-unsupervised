@@ -2,8 +2,8 @@
 
 telemetry.yml reads this document, validates it against policy/telemetry-schema.json (an
 allowlist: any field not in the schema fails the export) and publishes it on the `telemetry`
-branch. So it holds counts, percentiles, enumerated error classes and costs only: no free text,
-no model output, and no identifiers beyond the pinned player IDs.
+branch. So it holds counts, percentiles, enumerated error classes, costs and ratings only: no
+free text, no model output, and no identifiers beyond the pinned player IDs.
 """
 
 import math
@@ -11,7 +11,7 @@ from collections import Counter
 
 from arena.config import Config
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # v2: each model's rating after the round
 # Every error class a match document can carry: the clients' transport classes plus the round's
 # own guards. Anything else is published as "other", so a new class can't break the export.
 ERROR_CLASSES = (
@@ -48,8 +48,11 @@ def build_aggregates(
     `match_docs` are the stored documents of the day's `scheduled` matches (missing ones left
     out). Tokens come from `usage/{date}`, which counts every call across attempts, so they're
     what was actually spent. Latency, forfeits and malformed turns come from the match documents.
+    Ratings are the round's `ratings_after`. A player with no rating yet publishes null, as does
+    every player when the day's ratings weren't applied (an older day replayed after a newer one).
     """
     usage_players = (usage_doc or {}).get("players") or {}
+    ratings = round_doc.get("ratings_after") or {}
     statuses = Counter(d.get("status") for d in match_docs)
     errors: Counter[str] = Counter()
     for d in match_docs:
@@ -76,6 +79,7 @@ def build_aggregates(
                 round(p.price.cost_usd(tokens_in, tokens_out), 6) if p.price else None
             ),
             "rate_confirmed": p.price.confirmed if p.price else None,
+            "rating": round(float(ratings[p.id]), 2) if p.id in ratings else None,
         }
 
     costs = [m["estimated_cost_usd"] for m in models.values()]
