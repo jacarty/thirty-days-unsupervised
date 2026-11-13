@@ -103,7 +103,7 @@ jobs:
           [[ "$DATE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad date from export" >&2; exit 1; }
           src="$RUNNER_TEMP/export/$DATE.json"
           # Belt and braces: the file must be the export's document for this date.
-          jq -e --arg d "$DATE" '.date == $d and .schema_version == 1' "$src" > /dev/null \
+          jq -e --arg d "$DATE" '.date == $d and .schema_version == 2' "$src" > /dev/null \
             || { echo "FAIL  the exported file isn't telemetry for $DATE" >&2; exit 1; }
           mkdir -p telemetry
           cp "$src" "telemetry/$DATE.json"

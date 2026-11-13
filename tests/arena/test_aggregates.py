@@ -238,3 +238,103 @@ def test_ratings_committed_path_counts_match_the_stored_matches():
     assert agg["matches"]["complete"] == stored.count("complete")
     assert agg["matches"]["not_played"] == stored.count("not_played") > 0
     assert agg["ceiling_hit"] is True and agg["attempts"] == 1
+
+
+def test_ratings_are_the_rounds_ratings_after():
+    store = MemoryStore()
+    _league_round(store)
+    agg = store.get_aggregates(DATE)
+    _validate(agg)
+    after = store.get_round(DATE)["ratings_after"]
+    assert {pid: m["rating"] for pid, m in agg["models"].items()} == {
+        pid: round(r, 2) for pid, r in after.items()
+    }
+    assert store.ratings == after  # the published ratings are the league's current ones
+
+
+def test_ratings_survive_the_ratings_committed_path():
+    store = MemoryStore(fail_on_finish=1)
+    with pytest.raises(RuntimeError):
+        _league_round(store, final_attempt=True)
+    _league_round(store)  # ratings already applied: only finishes the round
+    agg = store.get_aggregates(DATE)
+    after = store.get_round(DATE)["ratings_after"]
+    assert all(agg["models"][pid]["rating"] == round(r, 2) for pid, r in after.items())
+
+
+def test_unrated_player_publishes_null_rating():
+    cfg = load_config()
+    rated = cfg.players[0].id
+    agg = build_aggregates(
+        DATE,
+        cfg,
+        {"ratings_after": {rated: 1512.3456}},
+        12,
+        [],
+        None,
+        None,
+        "2026-11-10T20:00:00+00:00",
+    )
+    _validate(agg)
+    assert agg["models"][rated]["rating"] == 1512.35
+    assert all(m["rating"] is None for pid, m in agg["models"].items() if pid != rated)
+
+
+def test_round_without_ratings_publishes_null_ratings():
+    agg = build_aggregates(DATE, load_config(), {}, 12, [], None, None, "2026-11-10T20:00:00+00:00")
+    _validate(agg)
+    assert all(m["rating"] is None for m in agg["models"].values())
+
+
+def test_schema_rejects_a_missing_or_negative_rating():
+    store = MemoryStore()
+    _league_round(store)
+    agg = store.get_aggregates(DATE)
+    pid = next(iter(agg["models"]))
+    missing = json.loads(json.dumps(agg))
+    del missing["models"][pid]["rating"]
+    negative = json.loads(json.dumps(agg))
+    negative["models"][pid]["rating"] = -1
+    for doc in (missing, negative):
+        with pytest.raises(jsonschema.ValidationError):
+            _validate(doc)
+
+
+def test_schema_version_matches_the_builder():
+    from arena.aggregates import SCHEMA_VERSION
+
+    assert SCHEMA["properties"]["schema_version"] == {"const": SCHEMA_VERSION}
+
+
+def test_rerun_of_a_complete_round_republishes_the_same_ratings():
+    store = MemoryStore()
+    _league_round(store)
+    first = store.get_aggregates(DATE)
+    del store.aggregates[DATE]  # a crash between finish_round and the aggregates write
+    _league_round(store)
+    again = store.get_aggregates(DATE)
+    _validate(again)
+    assert again["models"] == first["models"]
+    assert all(m["rating"] is not None for m in again["models"].values())
+
+
+def test_round_older_than_the_applied_ratings_publishes_null_ratings():
+    store = MemoryStore()
+    store.ratings_as_of = "2026-11-11"  # a newer day's ratings are already applied
+    store.ratings = {"haiku-5-5": 1600.0}
+    _league_round(store)
+    agg = store.get_aggregates(DATE)
+    _validate(agg)
+    assert "ratings_after" not in store.get_round(DATE)
+    assert all(m["rating"] is None for m in agg["models"].values())
+    assert store.ratings == {"haiku-5-5": 1600.0}  # the newer ratings are untouched
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"), [(1500.004, 1500.0), (1500.006, 1500.01), (1500, 1500)]
+)
+def test_rating_is_rounded_to_two_places(raw, expected):
+    cfg = load_config()
+    pid = cfg.players[0].id
+    agg = build_aggregates(DATE, cfg, {"ratings_after": {pid: raw}}, 12, [], None, None, "t")
+    assert agg["models"][pid]["rating"] == expected
