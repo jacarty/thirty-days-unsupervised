@@ -3,13 +3,17 @@
 import hashlib
 import random
 from pathlib import Path
+from typing import Annotated
 
 import yaml
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from arena.scoring import ScenarioValues
 
 DEFAULT_DIR = Path(__file__).parent / "scenarios"
+NonEmpty = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+# A role name: no full stop or newline, so the opening line stays one clean sentence.
+RoleName = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[^.\n]+$")]
 
 
 class Bands(BaseModel):
@@ -20,6 +24,17 @@ class Bands(BaseModel):
     buyer_target_offset: tuple[int, int]
 
 
+class Framing(BaseModel):
+    """How a scenario that isn't a sale reads to the models (ADR 0005 D3). Scoring is unchanged:
+    the seller's side wants the figure high, the buyer's side wants it low."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    seller: RoleName  # the role name on the seller's side, e.g. "candidate"
+    buyer: RoleName  # the role name on the buyer's side, e.g. "hiring manager"
+    subject: NonEmpty  # completes "You are negotiating ...", e.g. "the salary for a job offer"
+    figure: NonEmpty  # what offer.price means, e.g. "the annual salary (whole pounds)"
+
+
 class Scenario(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     id: str
@@ -28,6 +43,8 @@ class Scenario(BaseModel):
     seller_brief: str
     buyer_brief: str
     bands: Bands
+    framing: Framing | None = None  # None: the bike sale's wording, unchanged
+    # `item` reaches the prompt only without framing ("the sale of {item}").
 
 
 def load_scenarios(directory: Path = DEFAULT_DIR) -> list[Scenario]:

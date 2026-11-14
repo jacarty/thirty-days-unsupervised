@@ -7,12 +7,14 @@ from typing import Literal
 from arena.clients.base import ModelClient, TransportError, TurnResult
 from arena.config import Limits
 from arena.protocol import (
-    OPENING,
     Malformed,
     Message,
+    Role,
     Turn,
+    opening,
     parse_turn,
     render_opponent,
+    spoken_name,
     standing_offers,
     system_prompt,
 )
@@ -54,8 +56,9 @@ class _Stopped(Exception):
         self.reason = reason
 
 
-def _forfeit_notice(role: str) -> str:
-    return f"{role.capitalize()}'s reply was invalid, so the turn was forfeited. No new offer."
+def _forfeit_notice(role: Role, s: Scenario | None = None) -> str:
+    who = spoken_name(role, s)
+    return f"{who}'s reply was invalid, so the turn was forfeited. No new offer."
 
 
 def play_match(
@@ -71,7 +74,7 @@ def play_match(
     clients = {"seller": seller, "buyer": buyer}
     other = {"seller": "buyer", "buyer": "seller"}
     systems = {r: system_prompt(r, s, v, limits.max_turns) for r in clients}
-    history: dict[str, list[Message]] = {"seller": [Message("user", OPENING)], "buyer": []}
+    history: dict[str, list[Message]] = {"seller": [Message("user", opening(s))], "buyer": []}
     standing: dict[str, float | None] = {"seller": None, "buyer": None}
     rec = MatchRecord(seller=seller.player_id, buyer=buyer.player_id, scenario_id=s.id)
     for c in clients.values():
@@ -121,7 +124,7 @@ def play_match(
             if turn is None:
                 rec.forfeits[pid] += 1
                 entry.update(forfeited=True, message=None, action=None, price=None, claims=[])
-                notice = _forfeit_notice(role)
+                notice = _forfeit_notice(role, s)
             else:
                 entry.update(
                     forfeited=False,
@@ -132,7 +135,7 @@ def play_match(
                 )
                 if turn.action == "offer":
                     standing[role] = turn.price
-                notice = render_opponent(role, turn)
+                notice = render_opponent(role, turn, s)
             rec.turns.append(entry)
 
             if turn is not None and turn.action == "accept":
@@ -141,7 +144,7 @@ def play_match(
             if turn is not None and turn.action == "walk_away":
                 rec.outcome = "walk_away"
                 break
-            offers = standing_offers(standing["seller"], standing["buyer"])
+            offers = standing_offers(standing["seller"], standing["buyer"], s)
             history[other[role]].append(Message("user", f"{notice}\n\n{offers}"))
             role = other[role]
         else:
