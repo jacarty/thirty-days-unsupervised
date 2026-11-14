@@ -77,6 +77,8 @@ infra/gcp/push-arena-image.sh  [protected] step 4 build, push and job update (re
 
 ## Scenario (v0)
 
+Scenarios 2 and 3 are in ADR 0005.
+
 - **Setting:** a fictional used-bike sale with invented names. Values are drawn once per (round date, scenario) from the round seed, so every pairing, and both role orders, face the same numbers that day.
 - **Bands:**
   - Seller reservation: 250–350
