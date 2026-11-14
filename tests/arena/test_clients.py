@@ -124,6 +124,8 @@ def test_grok_base_url():
         (503, "server"),
         (400, "bad_request"),
         (404, "bad_request"),
+        (408, "timeout"),  # the server gave up waiting: trips the circuit breaker
+        (422, "bad_request"),
         (401, "auth"),
         (403, "auth"),
     ],

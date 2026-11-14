@@ -19,6 +19,11 @@ from arena.store import Store, now_iso
 
 log = logging.getLogger(__name__)
 
+# Transport errors that mean a provider is down, so its other matches this attempt are skipped
+# (the circuit breaker). A bad_request is about one request (a content filter, say): that match
+# fails, and the player's other matches still run (backlog item 10).
+OUTAGE_CLASSES = frozenset({"server", "timeout", "rate_limited", "auth"})
+
 
 @dataclass(frozen=True)
 class RoundSummary:
@@ -64,8 +69,9 @@ def run_round(
     is the final attempt, in which case pairings with an unfinished match get no ELO that day.
 
     Two guards keep an outage from eating the job's timeout, so an attempt always reaches the
-    ratings step: once a player's call fails with a transport error, its remaining matches this
-    attempt are marked `provider_down` without calling it; and once `clock()` passes `deadline`,
+    ratings step: once a player's call fails with an outage error (`OUTAGE_CLASSES`; a
+    `bad_request` fails only its own match), its remaining matches this attempt are marked
+    `provider_down` without calling it; and once `clock()` passes `deadline`,
     no more calls are made and the remaining matches are marked `deadline`.
 
     Every path that leaves the round complete also writes `aggregates/{date}` (telemetry's
@@ -164,7 +170,7 @@ def run_round(
             not_played += 1
         elif rec.status == "error":
             errors += 1
-            if rec.error_player:
+            if rec.error_player and rec.error_class in OUTAGE_CLASSES:
                 down.add(rec.error_player)
             log.warning("match %s failed: %s (%s)", mid, rec.error_class, rec.error_player)
         else:

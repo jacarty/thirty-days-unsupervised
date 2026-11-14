@@ -48,6 +48,16 @@ jobs:
       - name: Tests
         run: uv run --no-sync pytest -q
 
+      # The comparability pins once more, with no repo config and no plugins, so nothing outside
+      # tests/arena/golden/ (a pytest.ini, an entry-point plugin) can skip them. The repo root
+      # joins the path only through pytest's own option, after pytest has loaded itself, so a
+      # root file can't shadow one of its modules (not PYTHONPATH). pytest exits non-zero if it
+      # collects nothing (ADR 0006 D7).
+      - name: Comparability pins, isolated
+        run: |
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --no-sync pytest -q -p no:cacheprovider \
+            -c /dev/null --rootdir . -o "pythonpath=$PWD" tests/arena/golden
+
       # The gate scripts run on the runner's own Python (3.12 on ubuntu-24.04), not 3.14, so
       # their tests run there too. pytest is the locked version; its dependencies resolve no
       # newer than 14 days back.

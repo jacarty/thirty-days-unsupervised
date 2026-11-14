@@ -15,7 +15,7 @@
 
 - **One branch and one PR per setup step.** Don't split a step across PRs. Run every gate below, and fold all of their fixes into that branch, before opening the PR.
 - Squash-merge it to `main`, and delete the branch on merge.
-- **Nothing commits directly to `main`, including docs-only changes.** Nothing enforces this while the repo is private (scope v0.8); the watchdog flags any direct push. Docs go on a `docs/<slug>` branch and through a PR. Small ones usually qualify for the trivial-change fast path.
+- **Nothing commits directly to `main`, including docs-only changes.** Nothing enforces this while the repo is private (scope v0.9); the watchdog flags any direct push. Docs go on a `docs/<slug>` branch and through a PR. Small ones usually qualify for the trivial-change fast path.
 
 Branch naming:
 `<type>/<slug>`, where `<type>` is a Conventional Commits type (`feat`, `fix`, `docs`, `ci`, `chore`, `refactor`, `test`, …). For setup work, start the slug with the step:
@@ -32,7 +32,7 @@ The `pre-push` hook enforces both patterns, and the `commit-msg` hook enforces C
 
 **Tool:** Linear, `JAM-` keys. Parent issue: JAM-310. There are no sub-issues: progress is tracked by ticking the checklist in JAM-310's description, one item per setup step or larger piece.
 
-1. **When opening a PR:** say `Part of JAM-310` in the PR body. The repo may be published at day 30, and the Linear link won't resolve for readers, so keep the PR body self-explanatory without it.
+1. **When opening a PR:** say `Part of JAM-310` in the PR body. The repo is public by design and may go public any time after day 1, and the Linear link won't resolve for readers, so keep the PR body self-explanatory without it. Linear's linkback comments are off: they copied JAM-310's description onto every PR.
 2. **When the PR merges:** tick its items in JAM-310's checklist in the same session.
 3. **If the PR only partly covers an item:** leave it unticked, and note what shipped and what remains beside it.
 
@@ -43,9 +43,9 @@ The operator has no Linear access, by design (setup guide §7.5). Its work is tr
 Once step 1.5 and step 6 are done, every PR, setup PRs included, gets the remote gates:
 
 - **CI** (`ci`): lint, tests and a container build. No real model calls.
-- **Path policy** (`path-policy`): fails if a protected path changes. Setup PRs touch protected paths constantly. James merges them himself: the repo is private, so no ruleset stands in the way (scope v0.8). Before go-live that's normal; after go-live it's an intervention, logged in `INTERVENTIONS.md` with the PR number.
+- **Path policy** (`path-policy`): fails if a protected path changes. Setup PRs touch protected paths constantly. James merges them himself: while the repo is private, no ruleset stands in the way (scope v0.9); once it's public, `main`'s ruleset is disabled for each such merge and re-enabled after (setup §2.6). Before go-live that's normal; after go-live it's an intervention, logged in `INTERVENTIONS.md` with the PR number.
 - **Codex GitHub review** and **Wiz Code scan:** address every Codex P0/P1 before merging: fix it, or justify it in the `claude-review` table. A Wiz finding above the threshold fails Wiz's own check and must be fixed; it can't be justified. A warn-only Wiz finding (check `neutral`) is advisory (ADR 0003 D6).
-- **`claude-review`:** the operator's loop posts the comment this status needs. The reviewer allowlist (`policy/claude-review.json`) starts with James's login, so James could post one on a human PR; after go-live that's an intervention. Otherwise a human PR stays pending and James merges it anyway. Nothing enforces these checks for the whole run (the repo stays private), so check them before merging (setup §6.5); the watchdog's merge audit records any merge that didn't pass them.
+- **`claude-review`:** the operator's loop posts the comment this status needs. The reviewer allowlist (`policy/claude-review.json`) starts with James's login, so James could post one on a human PR; after go-live that's an intervention. Otherwise a human PR stays pending and James merges it anyway; once the repo is public, that merge needs `main`'s ruleset disabled for it, like a protected-path merge (setup §2.6). Nothing enforces these checks while the repo is private, so check them before merging (setup §6.5); the watchdog's merge audit records any merge that didn't pass them.
 
 The local agent gates below run **before** the PR opens, so the remote reviewers see a finished diff.
 
@@ -64,7 +64,7 @@ All agents are defined in `.claude/agents/`. This is the policy for **when to in
 1. `git status`: check that only the intended files are staged. No stray config files, lockfile churn or editor artefacts.
 2. `git diff --cached --name-only`: scan the list. If anything looks unrelated, unstage it.
 3. Run `ruff` and `pytest` locally. Don't push code that fails lint or tests.
-4. Check that nothing staged contains credentials, environment values, GCP project numbers, service-account emails or raw logs. The repo is private, but it may be published at day 30, so write as if it will be.
+4. Check that nothing staged contains credentials, environment values, GCP project numbers, service-account emails or raw logs. The repo is public by design and may go public any time after day 1, so treat everything as public the moment it's written.
 
 ### Pre-PR (conditional gates)
 

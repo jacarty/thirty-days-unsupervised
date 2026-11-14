@@ -154,6 +154,116 @@ def test_provider_down_skips_its_remaining_matches():
     assert len(skipped) == 5
 
 
+def test_a_bad_request_fails_only_its_match():
+    # Backlog item 10: one rejected request isn't an outage, so p4's other matches still run.
+    store = MemoryStore()
+    calls = []
+
+    def picky(system, messages):
+        calls.append(1)
+        if len(calls) == 1:
+            raise TransportError("bad_request", "rejected")
+        return offer(400) if "You are the seller" in system else accept()
+
+    summary = _run(store, _clients(p4=FakeModelClient("p4", picky)))
+    assert summary.errors == 1 and summary.played == 11
+    assert summary.status == "incomplete"  # an error still means a retry, as before
+    assert not [m for m in store.matches.values() if m.get("error_class") == "provider_down"]
+    failed = [m for m in store.matches.values() if m.get("status") == "error"]
+    assert [m["error_class"] for m in failed] == ["bad_request"]
+
+
+@pytest.mark.parametrize("cls", ["server", "timeout", "rate_limited", "auth"])
+def test_each_outage_class_still_trips_the_breaker(cls):
+    store = MemoryStore()
+
+    def down(system, messages):
+        raise TransportError(cls, "boom")
+
+    summary = _run(store, _clients(p4=FakeModelClient("p4", down)))
+    assert summary.errors == 6
+    skipped = [m for m in store.matches.values() if m.get("error_class") == "provider_down"]
+    assert len(skipped) == 5
+
+
+def test_a_bad_request_on_the_final_attempt_leaves_only_that_pairing_unrated():
+    store = MemoryStore()
+    calls = []
+
+    def picky(system, messages):
+        calls.append(1)
+        if len(calls) == 1:
+            raise TransportError("bad_request", "rejected")
+        return offer(400) if "You are the seller" in system else accept()
+
+    summary = _run(store, _clients(p4=FakeModelClient("p4", picky)), final_attempt=True)
+    assert summary.status == "complete" and summary.ratings_applied
+    assert len(store.get_round(DATE)["pairing_results"]) == 5
+
+
+def test_a_bad_request_from_the_buyer_side_fails_only_its_match_and_not_the_seller():
+    store = MemoryStore()
+    calls = {"buyer": 0}
+
+    def picky_buyer(system, messages):
+        if "You are the buyer" in system:
+            calls["buyer"] += 1
+            if calls["buyer"] == 1:
+                raise TransportError("bad_request", "rejected")
+            return accept()
+        return offer(400)
+
+    summary = _run(store, _clients(p4=FakeModelClient("p4", picky_buyer)))
+    assert summary.errors == 1 and summary.played == 11
+    failed = [m for m in store.matches.values() if m.get("status") == "error"]
+    assert [m["error_class"] for m in failed] == ["bad_request"]
+    assert failed[0]["buyer"] == "p4"  # the buyer was the one rejected, the seller isn't blamed
+    assert not [m for m in store.matches.values() if m.get("error_class") == "provider_down"]
+
+
+def test_an_outage_after_a_bad_request_from_the_same_player_still_trips_the_breaker():
+    store = MemoryStore()
+    calls = []
+
+    def flaky(system, messages):
+        calls.append(1)
+        raise TransportError("bad_request" if len(calls) == 1 else "server", "boom")
+
+    summary = _run(store, _clients(p4=FakeModelClient("p4", flaky)))
+    assert len(calls) == 2  # the bad_request didn't trip it; the server error did
+    assert summary.errors == 6
+    classes = sorted(m["error_class"] for m in store.matches.values() if m.get("status") == "error")
+    assert classes == [
+        "bad_request",
+        "provider_down",
+        "provider_down",
+        "provider_down",
+        "provider_down",
+        "server",
+    ]
+
+
+def test_a_bad_request_never_marks_a_player_down_however_often_it_repeats():
+    store = MemoryStore()
+    calls = []
+
+    def always_rejected(system, messages):
+        calls.append(1)
+        raise TransportError("bad_request", "rejected")
+
+    summary = _run(store, _clients(p4=FakeModelClient("p4", always_rejected)))
+    assert len(calls) == 6  # every one of p4's matches was attempted
+    assert summary.errors == 6 and summary.played == 6
+    assert not [m for m in store.matches.values() if m.get("error_class") == "provider_down"]
+
+
+def test_outage_classes_are_exactly_the_transport_errors_that_mean_a_provider_is_down():
+    from arena.round import OUTAGE_CLASSES
+
+    assert OUTAGE_CLASSES == {"server", "timeout", "rate_limited", "auth"}
+    assert "bad_request" not in OUTAGE_CLASSES
+
+
 def test_deadline_stops_new_matches_then_final_attempt_rates_finished_pairings():
     store = MemoryStore()
     ticks = iter(range(100))

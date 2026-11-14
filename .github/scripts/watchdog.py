@@ -2,8 +2,9 @@
 
   python3 .github/scripts/watchdog.py --state-out DIR
 
-The repo is private on GitHub Free, so no ruleset stops a direct push to main, a rewrite of
-`claude/log` or `telemetry`, or a merge with a failing check (scope v0.8). This finds them the
+While the repo is private on GitHub Free, no ruleset stops a direct push to main, a rewrite of
+`claude/log` or `telemetry`, or a merge with a failing check (scope v0.8); once it's public the
+rulesets do, and this still checks (scope v0.9). This finds them the
 same night instead, from evidence that survives: the merged history, PR comments, statuses,
 check runs and workflow runs. It fails the workflow (which emails James) if any check finds
 something.
@@ -15,7 +16,16 @@ Checks, for everything since the previous run:
               checks had passed, and `claude-review`'s rule held on the comments of that time.
               Otherwise `INTERVENTIONS.md` as it was before the merge must name the PR in its
               PR column. A merge that touches `INTERVENTIONS.md` is always reported, so every
-              ledger change is seen.
+              ledger change is seen. Its content, too (on the merge commit's parent vs the
+              merge commit): every package new or changed in `uv.lock` (its version, source or
+              files) comes from PyPI and was uploaded at least 14 days before the merge, by
+              the lock's own `upload-time`, which a hand-edited lock could forge (the repo's
+              own package is exempt); `pyproject.toml`'s [tool] tables (exclude-newer, ruff,
+              pytest) are unchanged; `BACKLOG.md` changed by at most one tick, or by one new
+              unticked item inserted after the last ticked one. A ledger row covers these
+              like any other finding. Crafted or oversized content (a malformed lock value,
+              a file over 1 MB, a path that isn't a plain file) is reported, never raised:
+              a crash saves no state, so it would block every later run.
   3. main     every new commit on main came from a PR merged into main, and the previous head is
               still in main's history (no force push).
   4. branches `claude/log` and `telemetry` still exist and still contain their previous heads,
@@ -34,15 +44,18 @@ sanitised labels, never comment bodies.
 """
 
 import argparse
+import difflib
 import io
 import json
 import os
 import re
 import sys
+import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -58,6 +71,13 @@ LEDGER = "INTERVENTIONS.md"
 SHA40 = re.compile(r"[0-9a-f]{40}")  # used with fullmatch: no trailing newline
 LEDGER_PR = re.compile(r"^\s*#(\d+)\s*$")
 MAX_PR_PAGES = 30
+COOLDOWN = timedelta(days=14)  # AGENTS.md step 8; pyproject.toml's exclude-newer
+PROJECT_SOURCES = ({"editable": "."}, {"virtual": "."})  # the repo's own package in uv.lock
+REGISTRY = "https://pypi.org/simple"
+PROJECT = "tdu-arena"  # pyproject.toml's [project] name
+BACKLOG = "BACKLOG.md"
+MAX_BACKLOG_LINES = 2000  # about 30 times today's; past it, a diff could outlast the run
+BACKLOG_ITEM = re.compile(r"^- \[[ xX]\] \*\*")
 
 
 class StateError(Exception):
@@ -202,8 +222,10 @@ def audit_merge(
     ledger: set[int],
     patterns: list[str],
     cfg: dict,
+    content: Sequence[str] = (),
 ) -> list[str]:
-    """2. One merged PR, on evidence from before its merge: problems, or [] if it was fine."""
+    """2. One merged PR, on evidence from before its merge: problems, or [] if it was fine.
+    `content` holds what the content checks found in the merged files (lock, pyproject, backlog)."""
     import claude_review
     import path_policy
 
@@ -231,6 +253,7 @@ def audit_merge(
         problems.append(f"Wiz at merge: {wiz_detail}")
     if review_state != "success":
         problems.append(f"claude-review's rule gave {review_state} at merge")
+    problems += content
     return [f"merges: PR #{n}: {p}" for p in problems]
 
 
@@ -250,25 +273,222 @@ def merged_since(gh, since: datetime) -> list[dict]:
     raise RuntimeError(f"more than {MAX_PR_PAGES} pages of closed PRs since the last run")
 
 
-def ledger_before(gh, pr: dict) -> str:
-    """INTERVENTIONS.md as it stood just before the PR's merge (on its merge commit's parent)."""
-    import gh_api
-
+def merge_parent(gh, pr: dict) -> str | None:
+    """The first parent of the PR's merge commit: main just before the merge."""
     sha = pr.get("merge_commit_sha")
     if not sha:
-        return ""
+        return None
     parents = gh.get(f"commits/{sha}").get("parents") or []
-    if not parents:
-        return ""
-    try:
-        doc = gh.get(f"contents/{LEDGER}?ref={parents[0]['sha']}")
-    except gh_api.GitHubError as e:
-        if e.status == 404:
-            return ""
-        raise
+    return parents[0]["sha"] if parents else None
+
+
+class Uncheckable(Exception):
+    """A watched path that isn't a plain file the contents API returns as itself."""
+
+
+class TooLarge(Uncheckable):
+    """A file the contents API won't return inline (over 1 MB): its content can't be checked."""
+
+
+def file_at(gh, path: str, ref: str | None) -> str | None:
+    """A file's text at `ref`, or None if it doesn't exist there. Over 1 MB, the contents API
+    returns no content, so that raises TooLarge rather than reading as an empty file."""
     import base64
 
+    import gh_api
+
+    if not ref:
+        return None
+    try:
+        doc = gh.get(f"contents/{path}?ref={ref}")
+    except gh_api.GitHubError as e:
+        if e.status == 404:
+            return None
+        if e.status == 403:
+            raise TooLarge(path) from None  # 1-100 MB answers 403 "too_large", not content
+        raise
+    if not isinstance(doc, dict) or doc.get("type", "file") != "file":
+        raise Uncheckable(path)  # a directory, a symlink or a submodule: not the file itself
+    if doc.get("path", path) != path:
+        raise Uncheckable(path)  # a symlink the API followed to another file
+    if doc.get("encoding", "base64") != "base64" or (doc.get("size") and not doc.get("content")):
+        raise TooLarge(path)
     return base64.b64decode(doc.get("content") or "").decode("utf-8", "replace")
+
+
+def ledger_before(gh, pr: dict) -> str:
+    """INTERVENTIONS.md as it stood just before the PR's merge (on its merge commit's parent)."""
+    try:
+        return file_at(gh, LEDGER, merge_parent(gh, pr)) or ""
+    except Uncheckable:
+        return ""  # unreadable: no row can exempt the merge, so it's audited in full
+
+
+def _toml(text: str | None) -> dict | None:
+    """Parsed TOML; {} for a missing file; None if it doesn't parse."""
+    try:
+        data = tomllib.loads(text) if text else {}
+    except (tomllib.TOMLDecodeError, RecursionError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+class BadTime(Exception):
+    """An upload-time that isn't a timezone-aware time."""
+
+
+def _uploaded(pkg: dict) -> datetime | None:
+    """A locked package's newest upload time across its sdist and wheels; None if it has none.
+    A value that isn't an aware time raises BadTime: the lock is PR-controlled, so it's reported,
+    never allowed to crash the run (a crash saves no state, so it would block every later run)."""
+    times = []
+    wheels = pkg.get("wheels") or []
+    if not isinstance(wheels, list):
+        raise BadTime
+    for f in [pkg.get("sdist") or {}, *wheels]:
+        value = f.get("upload-time") if isinstance(f, dict) else None
+        if value is None:
+            continue
+        try:
+            when = value if isinstance(value, datetime) else _t(value)
+        except (TypeError, ValueError, AttributeError):
+            raise BadTime from None
+        if when.tzinfo is None:
+            raise BadTime
+        times.append(when)
+    return max(times, default=None)
+
+
+def _lock_key(pkg: dict) -> str:
+    """A package entry's identity for "unchanged": its name, version, source and files, so a
+    changed source or a swapped file under the same version is checked again."""
+    keep = {k: pkg.get(k) for k in ("name", "version", "source", "sdist", "wheels")}
+    return json.dumps(keep, sort_keys=True, default=str)
+
+
+def lock_problems(before: str | None, after: str | None, merged_at: datetime) -> list[str]:
+    """Every package new or changed in uv.lock is from PyPI and old enough (AGENTS.md step 8,
+    ADR 0004 D16): its newest upload-time is at least 14 days before `merged_at`. "Changed" means
+    its version, source or files differ; the repo's own package is skipped. Returns the problems,
+    or ["uv.lock didn't parse..."] if either side isn't valid TOML. The age comes from the lock's
+    own upload-time, which a hand-edited lock could forge."""
+    import gh_api
+
+    old, new = _toml(before), _toml(after)
+    if old is None or new is None:
+        return ["uv.lock didn't parse, so its packages' ages can't be checked"]
+    old_pkgs, new_pkgs = old.get("package", []), new.get("package", [])
+    if not isinstance(old_pkgs, list) or not isinstance(new_pkgs, list):
+        return ["uv.lock didn't parse, so its packages' ages can't be checked"]
+    seen = {_lock_key(p) for p in old_pkgs if isinstance(p, dict)}
+    problems = []
+    for pkg in new_pkgs:
+        if not isinstance(pkg, dict) or _lock_key(pkg) in seen:
+            continue
+        label = gh_api.safe_text(f"{pkg.get('name')} {pkg.get('version')}")
+        source = pkg.get("source") or {}
+        if source in PROJECT_SOURCES and pkg.get("name") == PROJECT:
+            continue
+        if not isinstance(source, dict) or source.get("registry") != REGISTRY:
+            problems.append(f"uv.lock: {label} isn't from PyPI, so its age can't be shown")
+            continue
+        try:
+            uploaded = _uploaded(pkg)
+        except BadTime:
+            problems.append(f"uv.lock: {label} has an unreadable upload-time")
+            continue
+        if uploaded is None:
+            problems.append(f"uv.lock: {label} has no upload-time, so its age can't be shown")
+        elif merged_at - uploaded < COOLDOWN:
+            days = (merged_at - uploaded).days
+            problems.append(f"uv.lock: {label} was {days} days old at merge (minimum 14)")
+    return problems
+
+
+def pyproject_problems(before: str | None, after: str | None) -> list[str]:
+    """pyproject.toml's [tool] tables are James's: exclude-newer, ruff and pytest settings.
+    Other tables ([project], [dependency-groups]) may change. Names a [tool] change, or a file
+    that doesn't parse; a missing file reads as empty."""
+    old, new = _toml(before), _toml(after)
+    if old is None or new is None:
+        return ["pyproject.toml didn't parse"]
+    if old.get("tool") != new.get("tool"):
+        return ["changed pyproject.toml's [tool] tables (exclude-newer, ruff or pytest settings)"]
+    return []
+
+
+def backlog_problems(before: str | None, after: str | None) -> list[str]:
+    """BACKLOG.md changed by exactly one tick, or by one new unticked item inserted after the last
+    ticked item, between items, and nothing else (AGENTS.md steps 3 and 4); or not at all."""
+    bad = [f"{BACKLOG} changed by more than one tick or one new item"]
+    if before is None or after is None:
+        return [f"{BACKLOG} was added or removed"]
+    old, new = before.splitlines(), after.splitlines()
+    if max(len(old), len(new)) > MAX_BACKLOG_LINES:  # difflib is quadratic on repeated lines
+        return [f"{BACKLOG} is over {MAX_BACKLOG_LINES} lines, so its change can't be checked"]
+    ops = [
+        o
+        for o in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes()
+        if o[0] != "equal"
+    ]
+    if not ops:
+        return []
+    if len(ops) != 1:
+        return bad
+    kind, i1, i2, j1, j2 = ops[0]
+    if kind == "replace" and i2 - i1 == 1 and j2 - j1 == 1:
+        line = old[i1]
+        if line.startswith("- [ ] **") and new[j1] == "- [x] **" + line[len("- [ ] **") :]:
+            return []  # one item ticked
+        return bad
+    if kind != "insert":
+        return bad
+    added = new[j1:j2]
+    body = [line for line in added if line.strip()]
+    heads = [line for line in body if BACKLOG_ITEM.match(line)]
+    ticked = [i for i, line in enumerate(old) if line.startswith(("- [x] **", "- [X] **"))]
+    at_boundary = i1 == len(old) or not old[i1].strip() or BACKLOG_ITEM.match(old[i1])
+    if (
+        len(heads) == 1
+        and body[0] is heads[0]
+        and heads[0].startswith("- [ ] **")
+        and all(line[:1].isspace() for line in body[1:])
+        and at_boundary
+        and (not ticked or i1 > ticked[-1])
+    ):
+        return []  # one new, unticked item with its indented detail, after the last ticked one
+    return bad
+
+
+def content_problems(gh, pr: dict, names: set, merged_at: datetime) -> list[str]:
+    """What the merge did to the files whose content the rules constrain (uv.lock, pyproject.toml
+    and BACKLOG.md), if the PR touched them: problems found, or [] if none. A GitHub API error
+    propagates (the run crashes and the next one re-checks); anything else about the content is
+    reported, never raised."""
+    watched = [f for f in ("uv.lock", "pyproject.toml", BACKLOG) if f in names]
+    if not watched:
+        return []
+    parent, merged = merge_parent(gh, pr), pr.get("merge_commit_sha")
+    import gh_api
+
+    checks = {
+        "uv.lock": lambda b, a: lock_problems(b, a, merged_at),
+        "pyproject.toml": pyproject_problems,
+        BACKLOG: backlog_problems,
+    }
+    problems = []
+    for f in watched:
+        try:
+            problems += checks[f](file_at(gh, f, parent), file_at(gh, f, merged))
+        except gh_api.GitHubError:
+            raise  # transient: crash, save nothing, and the next run checks this merge again
+        except TooLarge:
+            problems.append(f"{f} is over 1 MB or unreadable, so its content can't be checked")
+        except Uncheckable:
+            problems.append(f"{f} isn't a plain file at that path, so its content can't be checked")
+        except Exception as e:  # noqa: BLE001 (PR-controlled content must never crash the run)
+            problems.append(f"{f}'s content couldn't be checked ({type(e).__name__})")
+    return problems
 
 
 def ci_workflow_passed(gh, head: str, merged_at: datetime) -> bool:
@@ -310,16 +530,21 @@ def check_merges(gh, since: datetime, cfg: dict) -> tuple[list[str], list[int]]:
             [c["sha"] for c in gh.paginate(f"pulls/{n}/commits")],
             cfg,
         )
+        files = gh.paginate(f"pulls/{n}/files", max_pages=30)
+        names = {f.get("filename") for f in files} | {f.get("previous_filename") for f in files}
+        ledger = interventions(ledger_before(gh, pr))
+        exempt = n in ledger and LEDGER not in names  # audit_merge returns [] for it anyway
         problems += audit_merge(
             pr,
-            gh.paginate(f"pulls/{n}/files", max_pages=30),
+            files,
             statuses,
             check_runs,
             ci_workflow_passed(gh, head, at),
             review_state,
-            interventions(ledger_before(gh, pr)),
+            ledger,
             patterns,
             cfg,
+            content=[] if exempt else content_problems(gh, pr, names, at),
         )
     return problems, sorted(merged)
 

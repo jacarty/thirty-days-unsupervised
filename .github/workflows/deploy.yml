@@ -41,8 +41,8 @@ jobs:
   deploy:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    # GCP values are repo secrets for the whole run: the repo stays private, and GitHub Free has
-    # environment secrets on public repos only. None is a credential (setup §1.5, §5.3).
+    # GCP values are repo secrets for the whole run, before and after the repo goes public (James,
+    # 14 Nov; ADR 0004 D6). None is a credential (setup §1.5, §5.3).
     permissions:
       contents: read
       id-token: write
