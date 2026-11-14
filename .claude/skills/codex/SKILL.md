@@ -1,6 +1,6 @@
 ---
 name: codex
-description: "Get a second opinion from OpenAI Codex (the `codex` CLI) — an independent code review of a diff, branch or commit, or a cross-model check of a plan, design, ADR, finding or bug theory. Use when the user asks for Codex, a second opinion, another model's view or a cross-model review, or as the pre-PR Codex gate that docs/process.md runs on every PR. Local sessions only: never in the unattended operator's run."
+description: "Get a second opinion from OpenAI Codex (the `codex` CLI) — an independent code review of a diff, branch or commit, or a cross-model check of a plan, design, ADR, finding or bug theory. Use when the user asks for Codex, a second opinion, another model's view or a cross-model review, or for a second look at a change that touches league comparability. Local sessions only: never in the unattended operator's run."
 ---
 
 # Codex second opinion
@@ -9,11 +9,11 @@ Codex is a different model family with its own blind spots, so it catches things
 
 **Local only.** This skill uses the `codex` CLI on James's machine. It is not part of the operator's run: the operator gets its Codex review from the GitHub integration on each PR, and no Codex login goes into the Claude environment (scope §4). If you are the unattended operator, stop here and don't use this skill.
 
-This skill is the Codex gate that `docs/process.md` runs on every PR before it opens, setup-step and trivial PRs included, so the GitHub review sees a cleaner diff. Use it ad hoc as well, on uncommitted work or on plans, ADRs and scope changes.
+This skill is ad hoc: use it when asked, on uncommitted work or on plans, ADRs and scope changes. It isn't the pre-PR gate any more (`docs/process.md`): Codex reviews every PR through the GitHub integration, and `antigravity` is the local gate, so this adds Codex's view before a PR exists. Because Gemini plays in the league, run it as well as `antigravity` on an ad-hoc review of a change that touches comparability.
 
 ## Preconditions
 
-- `codex --version` and `codex login status` (expect "Logged in"). If either fails, tell the user and skip the Codex review (note it in the PR body if this was pre-PR); don't try to log in. It never blocks a PR.
+- `codex --version` and `codex login status` (expect "Logged in"). If either fails, tell the user and skip the Codex review; don't try to log in. It never blocks a PR.
 - Run from the repo root. Codex reads `AGENTS.md` itself, so don't restate project context it can read; give it the task.
 
 ## Hard rules
