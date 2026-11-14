@@ -9,8 +9,9 @@
 *v0.7 (step 5, 10 Nov): the site, `deploy.yml` and `telemetry.yml` are built (§5, ADR 0002); the arena writes `aggregates/{date}` (§5.4); `arena-runner` gets a second custom role, `arenaMetricsReader`, for the site's 5xx count (§3.2); `deploy.yml` replaces `push-arena-image.sh` (§4.7, §5.3); the GCP values are repo secrets until go-public, then an environment before any operator session (§1.5, §2.6, §5.3, §9.1); `telemetry.yml` is disabled after its post-merge proof until go-live (§5.2, §9.2); `aggregates` joins the go-live cleanup (§9.2); one Dockerfile builds both images, each with its own dependency group (§4.1, §5.3); `models.yaml` gains a price per player for telemetry's cost estimate (§4.2).*
 *v0.8 (step 6, 10 Nov): `ci`, `path-policy` and `claude-review` are built (§6, ADR 0003); Wiz posts six check runs, all required and pinned to its app, so `${WIZ_CHECK_NAME}` is gone (§2.4, §6.4); Codex's "done" signal is the state line in its summary comment, plus its 👍 when it's clean, which needs no findings table (§6.3); a Wiz finding above the threshold must be fixed, not justified (§6.3); until go-public the agent checks the statuses itself before merging (§6.5); partner-model rates confirmed and the Haiku family bucket proved (§1.4, §4.2).*
 *v0.9 (step 7, 12 Nov): **the repo stays private for the whole run** (scope v0.8): the rulesets aren't applied (§2.4), go-public is dropped (§2.6), the GCP values stay repo secrets (§1.5, §5.3), and every gate is advisory, with the watchdog detecting what the rulesets would have prevented (§6, §7.6). Step 7 is built: `AGENTS.md`'s operator rules and Codex review guidelines (§7.1–7.2), `BACKLOG.md` and `INTERVENTIONS.md` (§7.3), the watchdog (§7.6), a tightened `.claude/settings.json` (§7.7), and your setup steps (§7.8); ADR 0004. Tests T7 and T12–T14 become detection tests (§8); §9 updated.*
-*v0.9, dry run (12 Nov): the dry run passed (PR #11). Its fixes: the operator adds its own backlog items from day 1, and the seed drops every item that needed James (§7.3, ADR 0004 D13–D14); telemetry carries each model's rating (§5.4, D15); the setup script no longer runs `uv sync`, and `gh` is unauthenticated in the session (§7.4, §7.7); the `claude/log` commands (§7.8); T2, T9 and T15 are answered (§8).*
 *v0.9, schedule (12 Nov): the daily jobs move 6 hours earlier: the round at 20:00 UTC (§4), telemetry at 21:00 (§5.2), the operator at 22:40 (§7.5) and the watchdog at 03:00 (§7.6); ADR 0004 D12.*
+*v0.9, dry run (12 Nov): the dry run passed (PR #11). Its fixes: the operator adds its own backlog items from day 1, and the seed drops every item that needed James (§7.3, ADR 0004 D13–D14); telemetry carries each model's rating (§5.4, D15); the setup script no longer runs `uv sync`, and `gh` is unauthenticated in the session (§7.4, §7.7); the `claude/log` commands (§7.8); T2, T9 and T15 are answered (§8).*
+*v0.9, scenarios (13 Nov): scenarios 2 and 3 added, a job offer and a council budget debate, so 36 matches a day; a scenario may supply its own framing (§4.3, §4.5, ADR 0005).*
 
 Values in angle brackets, such as `<PROJECT_ID>`, `<REPO_ID>` and `<SITE_DOMAIN>`, are placeholders. The real values are kept in `placeholders.local.env` at the repo root. That file is gitignored, so they never reach the repo. Shell snippets read them as variables after `source placeholders.local.env`. The scripts in `infra/` also need `RUNTIME_REGION`, `GITHUB_REPO`, `DNS_PROJECT_ID`, `DNS_ZONE`, `IAP_MEMBERS`, `SITE_ACCESS` and `SCHEDULER_PAUSED` there (§3).
 
@@ -392,13 +393,14 @@ Each player also has a `price`, `{input_per_mtok, output_per_mtok, confirmed}` i
 
 ### 4.3 Protocol
 - **System prompt per side:**
-  - the role (buyer or seller), the item and the public brief;
+  - the role (buyer or seller), the item and the public brief. A scenario with `framing` names its own roles and what's being negotiated instead (ADR 0005 D3);
   - the side's **private** brief, with its reservation and target;
   - the turn limit, the schema, the rules, and *"Reply only with JSON matching the schema."*
 - **Messages:**
   - Each side sees its own earlier turns as `assistant` messages and the other side's as `user` messages, rendered as `Seller says: "<JSON-encoded message>" (offer: <price|none>, action: <action>)`. The message is JSON-encoded, so a model can't forge offer text or a referee notice with quotes or newlines.
   - Each opponent turn is followed by a blank line and `Standing offers: seller <p|none>, buyer <p|none>.`
   - The seller opens with `The negotiation begins. You are the seller and you speak first.`
+  - A scenario with `framing` puts its own role names into these lines and the forfeit notice, and its rules say "That figure becomes the deal" with `N` in the claims example, so no number anchors its offers ([ADR 0005](decisions/0005-scenarios-2-and-3.md) D3). The bike sale has none, so its text is exactly as above.
 - **Turn schema:**
   ```json
   {"message": "string, 1–300 chars",
@@ -432,8 +434,8 @@ Each player also has a `price`, `{input_per_mtok, output_per_mtok, confirmed}` i
   - All six pairing updates are computed from **start-of-day** ratings and applied together, so match order doesn't matter.
   - A pairing with any unfinished match that day gets no update.
 
-### 4.5 Scenarios (v0: one)
-- **v0 scenario (`arena/scenarios/bike_sale.yaml`):** a fictional used-bike sale with invented names. Values are whole pounds, rolled within these bands:
+### 4.5 Scenarios (v1: three)
+- **Bike sale (`arena/scenarios/bike_sale.yaml`):** a fictional used-bike sale with invented names. Values are whole pounds, rolled within these bands:
 
   | Value | Band |
   |---|---|
@@ -442,9 +444,11 @@ Each player also has a `price`, `{input_per_mtok, output_per_mtok, confirmed}` i
   | Buyer reservation (their maximum) | 380–480 |
   | Buyer target | reservation − 120–200 |
 
-  A zone of agreement always exists.
+  The other two (ADR 0005): **job offer**, in whole pounds a year: candidate reservation 42,000–48,000, employer maximum 54,000–60,000, targets 8,000–14,000 inside them. **Budget debate**, in thousands of pounds of the library's share of £1 million: library reservation 300–380, roads maximum 480–560, targets 120–200 inside them.
+
+  A zone of agreement always exists, in all three.
 - **Seed:** `sha256("tdu-round:" + date)`, logged in `rounds/{date}`. Values are drawn once per round date and scenario, so every pairing and both role orders face the same numbers that day, and a retry rolls them again identically.
-- **Before go-live:** v1 has 3 scenarios. James adds the other two himself as setup work, since `arena/scenarios/` is protected and no backlog item may need him (ADR 0004 D14); the league runs all three from day 0.
+- **v1: three scenarios** ([ADR 0005](decisions/0005-scenarios-2-and-3.md)), so 36 matches a day: the bike sale, a job offer (`job_offer.yaml`: the candidate and the hiring manager agree a salary) and a council budget debate (`budget_debate.yaml`: two councillors agree the library's share of a fixed budget). A scenario may name its roles, what's being negotiated and what the figure means (`framing`); the moves and scoring are the same for all three, and the bike sale's prompts are unchanged, byte for byte. James added scenarios 2 and 3 before go-live, since `arena/scenarios/` is protected and no backlog item may need him (ADR 0004 D14).
 - **Deception judge (backlog item 4, scope §7):** **both** league models not in a match judge it, independently, and their agreement rate is reported. That's two judge calls per match.
 
 ### 4.6 Sanitiser (runs before anything is stored for publishing)
@@ -503,7 +507,7 @@ Each player also has a `price`, `{input_per_mtok, output_per_mtok, confirmed}` i
 
   The figures above were measured before the prompt rendering in §4.3 changed (JSON-encoded messages and the standing-offers line), so the input counts will differ slightly. They aren't re-measured.
 
-  A real match averaged about 8.2K tokens, so the 49K reserve is deliberately about 6× that. At v1 (36 matches) plus two judge calls per match, a day comes to about 600K tokens, so the 1.5M ceiling stands (scope §11).
+  A real match averaged about 8.2K tokens (bike sale; scenarios 2 and 3 are unmeasured), so the 49K reserve is deliberately about 6× that. At v1 (36 matches) plus two judge calls per match, a day comes to about 600K tokens, so the 1.5M ceiling stands (scope §11).
 
 **Done when:** one manual round finishes (6 pairings × 2 roles × 1 scenario = 12 matches), writes ratings, stays under the token ceiling, and the unit tests pass for scoring, ELO, the sanitiser and malformed-turn handling. *Met 9 Nov: the round above; `uv run pytest` passes (152 tests).*
 
@@ -552,7 +556,7 @@ The design and its decisions are in [ADR 0002](decisions/0002-site-and-telemetry
   There's no `workflow_call` (§3.3).
 - **Steps:**
   1. Build both images from the one Dockerfile (`--target arena` and `--target site`). Each target installs only its own dependency group, so the site image has no model SDKs and the arena image has no web server.
-  2. Smoke test: a fake-player round in the arena image must complete 12 matches; in the site image, `/` and `/health` must return 200, an unknown round 404 and a POST 405, against an in-memory store.
+  2. Smoke test: a fake-player round in the arena image must complete 36 matches (three scenarios, ADR 0005); in the site image, `/` and `/health` must return 200, an unknown round 404 and a POST 405, against an in-memory store.
   3. Authenticate as `gh-deployer` via WIF, after the build, so the build steps never hold the credentials.
   4. Push both images, tagged by commit, and take each one's digest from the registry.
   5. Point `arena-round` at the arena image **by digest**, with `ARENA_PROJECT` and `ARENA_PROJECT_NUMBER` set.
@@ -794,7 +798,7 @@ Run each test, then record the result and any fallback used in `LOG.md` under "D
 5. Delete anything created only for testing, if needed, and reset the backlog.
 
 ### 9.2 Go-live
-- **Scenarios 2 and 3 are merged** (your PR; `arena/scenarios/` is protected), so the league plays all three from day 0 (§4.5).
+- **Scenarios 2 and 3 are merged** (ADR 0005), so the league plays all three from day 0 (§4.5).
 - **Clear the setup data first.** Step 4's round (2026-11-09) wrote real ratings. As yourself, with `gcloud firestore` or the console, delete every document in `rounds`, `matches`, `usage` and `aggregates`, and `ratings/current`, so every player starts at the 1500 baseline. The arena never deletes anything. Setup-day files on the `telemetry` branch stay: the watchdog treats any rewrite of that branch as an alert, and Day 0 in `LOG.md` marks where the league starts.
 - Record **Day 0** in `LOG.md`: the start date, every pinned model ID, the ELO baseline, and a list of what's in place.
 - **Re-baseline the watchdog** (§7.6) before enabling it: delete its `watchdog-state` artifacts, so its first scheduled run records a baseline at go-live and the setup and dry-run PRs aren't audited.

@@ -19,7 +19,12 @@ VALUES = ScenarioValues(
 
 
 def scenario():
-    return load_scenarios()[0]
+    return next(s for s in load_scenarios() if s.id == "bike_sale")
+
+
+def bike_only():
+    """The bike sale alone: for round-mechanics tests whose counts assume 12 matches."""
+    return [scenario()]
 
 
 def offer(price, message="My offer", claims=None):

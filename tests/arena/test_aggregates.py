@@ -10,8 +10,8 @@ from arena.clients.fake import FakeModelClient, league_script
 from arena.config import load_config
 from arena.round import run_round
 from arena.sanitise import Sanitiser
-from arena.scenarios import load_scenarios
 from arena.store import MemoryStore
+from tests.arena.helpers import bike_only
 
 SCHEMA = json.loads((Path(__file__).parents[2] / "policy" / "telemetry-schema.json").read_text())
 DATE = "2026-11-10"
@@ -27,7 +27,7 @@ def _league_round(store, clients=None, final_attempt=False, site_5xx=lambda: 3):
     return run_round(
         DATE,
         cfg,
-        load_scenarios(),
+        bike_only(),
         clients,
         store,
         Sanitiser(),
@@ -159,7 +159,7 @@ def test_ceiling_round_with_not_played_matches_passes_the_schema():
     )
     store = MemoryStore()
     clients = {p.id: FakeModelClient(p.id, league_script()) for p in cfg.players}
-    run_round(DATE, cfg, load_scenarios(), clients, store, Sanitiser(), site_5xx=lambda: 0)
+    run_round(DATE, cfg, bike_only(), clients, store, Sanitiser(), site_5xx=lambda: 0)
     agg = store.get_aggregates(DATE)
     _validate(agg)
     m = agg["matches"]
@@ -228,7 +228,7 @@ def test_ratings_committed_path_counts_match_the_stored_matches():
     )
     store = MemoryStore(fail_on_finish=1)
     clients = {p.id: FakeModelClient(p.id, league_script()) for p in cfg.players}
-    args = (DATE, cfg, load_scenarios(), clients, store, Sanitiser())
+    args = (DATE, cfg, bike_only(), clients, store, Sanitiser())
     with pytest.raises(RuntimeError):
         run_round(*args, final_attempt=True)
     run_round(*args)  # ratings already applied: only finishes the round

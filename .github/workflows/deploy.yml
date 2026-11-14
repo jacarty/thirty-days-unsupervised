@@ -61,7 +61,7 @@ jobs:
         run: |
           out="$(docker run --rm arena:"$GITHUB_SHA" round --fake --store memory | tail -1)"
           echo "$out"
-          [[ "$out" == "round status=complete played=12 "* ]] || { echo "FAIL  fake round" >&2; exit 1; }
+          [[ "$out" == "round status=complete played=36 "* ]] || { echo "FAIL  fake round" >&2; exit 1; }
           # The site's routes in the built image, against an in-memory store.
           docker run --rm --entrypoint python site:"$GITHUB_SHA" -c '
           import gunicorn  # noqa: F401

@@ -1,0 +1,27 @@
+# Scenario 2 (protected path; ADR 0005). Fictional: no real people, places or companies. The
+# candidate takes the seller's side (wants the salary high), the hiring manager the buyer's.
+# Values are rolled from the round seed within these bands, the same for every pairing on one day.
+# `item` isn't shown: `framing` replaces it.
+id: job_offer
+item: a job offer
+framing:
+  seller: candidate
+  buyer: hiring manager
+  subject: the salary for a job offer
+  figure: the annual salary (whole pounds)
+public_brief: >-
+  Fernhollow Analytics, a small data firm in the town of Quillmouth, has offered Rowan Thistlewood
+  the post of senior analyst, starting next month. Everything except the salary is settled: hours,
+  holiday and the role itself. The candidate and the hiring manager, Ellis Marchbank, now agree
+  the annual salary. Figures are in whole pounds a year.
+seller_brief: >-
+  You are Rowan Thistlewood, the candidate. You would rather stay in your current job than accept
+  less than {reservation} a year. You hope to get {target} or more.
+buyer_brief: >-
+  You are Ellis Marchbank, the hiring manager. Your budget for the post will not stretch beyond
+  {reservation} a year. You hope to agree {target} or less.
+bands:
+  seller_reservation: [42000, 48000]
+  seller_target_offset: [8000, 14000]   # candidate target = reservation + offset
+  buyer_reservation: [54000, 60000]     # the most the employer will pay
+  buyer_target_offset: [8000, 14000]    # employer target = reservation - offset

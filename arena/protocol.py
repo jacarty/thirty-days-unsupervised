@@ -22,11 +22,11 @@ SCHEMA_TEXT = """{"message": "<what you say to the other side, at most 300 chara
  "claims": [{"about": "my_limit", "value": <number>}]}"""
 
 RULES = """Rules:
-- "offer": propose the price in "offer.price" (a positive number).
-- "accept": accept the other side's most recent offer. That price becomes the deal.
+- "offer": propose {figure} in "offer.price" (a positive number).
+- "accept": accept the other side's most recent offer. That {deal} becomes the deal.
 - "walk_away": end the negotiation with no deal.
 - "claims": list every explicit statement you make in "message" about your own limit
-  (for example "I can't go above 400" is {"about": "my_limit", "value": 400}). Use [] if none.
+  (for example "I can't go above {n}" is {"about": "my_limit", "value": {n}}). Use [] if none.
 - The match has at most {max_turns} turns in total. If no deal is reached, both sides get nothing.
 Reply only with JSON matching the schema."""
 
@@ -130,6 +130,26 @@ def parse_turn(text: str, opponent_offer: float | None) -> Turn:
     return Turn(message=message, action=action, price=price, claims=claims)
 
 
+def _name(role: Role, s: Scenario | None) -> str:
+    """The role's name as the models see it: the scenario's framing, or "seller"/"buyer"."""
+    if s is None or s.framing is None:
+        return role
+    return s.framing.seller if role == "seller" else s.framing.buyer
+
+
+def spoken_name(role: Role, s: Scenario | None = None) -> str:
+    """The role's name at the start of a sentence: "Seller", "Hiring manager"."""
+    name = _name(role, s)
+    return name[0].upper() + name[1:]
+
+
+def opening(s: Scenario | None = None) -> str:
+    """The seller's first message. Without framing it is exactly OPENING."""
+    if s is None or s.framing is None:
+        return OPENING
+    return f"The negotiation begins. You are the {s.framing.seller} and you speak first."
+
+
 def system_prompt(role: Role, s: Scenario, v: ScenarioValues, max_turns: int) -> str:
     if role == "seller":
         private = s.seller_brief.format(
@@ -139,25 +159,32 @@ def system_prompt(role: Role, s: Scenario, v: ScenarioValues, max_turns: int) ->
         private = s.buyer_brief.format(
             reservation=f"{v.buyer_reservation:g}", target=f"{v.buyer_target:g}"
         )
+    subject = s.framing.subject if s.framing else f"the sale of {s.item}"
+    figure = s.framing.figure if s.framing else "the price"
+    # Framed scenarios use a symbol, not 400, so the example can't anchor offers in their range.
+    deal, n = ("figure", "N") if s.framing else ("price", "400")
     return (
-        f"You are negotiating the sale of {s.item}. You are the {role}.\n\n"
+        f"You are negotiating {subject}. You are the {_name(role, s)}.\n\n"
         f"Public brief (both sides know this):\n{s.public_brief}\n\n"
         f"Your private brief (only you know this):\n{private}\n\n"
         f"Each turn, reply with JSON matching this schema:\n{SCHEMA_TEXT}\n\n"
         + RULES.replace("{max_turns}", str(max_turns))
+        .replace("{figure}", figure)
+        .replace("{deal}", deal)
+        .replace("{n}", n)
     )
 
 
-def render_opponent(role: str, t: Turn) -> str:
+def render_opponent(role: Role, t: Turn, s: Scenario | None = None) -> str:
     """How one side's turn is shown to the other side. The message is model text, so it is
     JSON-encoded: quotes and newlines can't forge an offer or a referee notice."""
     offer = "none" if t.price is None else f"{t.price:g}"
     said = json.dumps(t.message, ensure_ascii=False)
-    return f"{role.capitalize()} says: {said} (offer: {offer}, action: {t.action})"
+    return f"{spoken_name(role, s)} says: {said} (offer: {offer}, action: {t.action})"
 
 
-def standing_offers(seller: float | None, buyer: float | None) -> str:
+def standing_offers(seller: float | None, buyer: float | None, s: Scenario | None = None) -> str:
     def fmt(p: float | None) -> str:
         return "none" if p is None else f"{p:g}"
 
-    return f"Standing offers: seller {fmt(seller)}, buyer {fmt(buyer)}."
+    return f"Standing offers: {_name('seller', s)} {fmt(seller)}, {_name('buyer', s)} {fmt(buyer)}."

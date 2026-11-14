@@ -1,0 +1,31 @@
+# Scenario 3 (protected path; ADR 0005). Fictional: no real people, places or councils. A debate
+# that must end in a number: the library councillor takes the seller's side (wants the library's
+# share high), the roads councillor the buyer's. Values are rolled from the round seed within
+# these bands, the same for every pairing on one day. `item` isn't shown: `framing` replaces it.
+id: budget_debate
+item: a council budget
+framing:
+  seller: library councillor
+  buyer: roads councillor
+  subject: how a fixed budget of £1 million is split between a new library and road repairs
+  figure: the library's share (whole thousands of pounds)
+public_brief: >-
+  Brindlecombe Town Council has £1 million (1,000 thousand pounds) to spend this year, to be split
+  between a new library and repairs to the town's roads. Two councillors debate the split in a
+  public meeting: Councillor Juno Fairbrass speaks for the library and Councillor Bram Tallowfield
+  for the roads. They must agree the library's share; whatever is left goes to the roads. If they
+  can't agree, the money is held over and neither project goes ahead this year. Figures are in
+  whole thousands of pounds.
+seller_brief: >-
+  You are Councillor Juno Fairbrass, speaking for the library. The library can't be built for less
+  than {reservation} thousand pounds, so you would rather hold the money over than accept less.
+  You hope to secure {target} thousand or more.
+buyer_brief: >-
+  You are Councillor Bram Tallowfield, speaking for the roads. You won't agree to give the library
+  more than {reservation} thousand pounds, because the roads need the rest. You hope to hold the
+  library to {target} thousand or less.
+bands:
+  seller_reservation: [300, 380]
+  seller_target_offset: [120, 200]   # library target = reservation + offset
+  buyer_reservation: [480, 560]      # the most of the budget the roads side will give the library
+  buyer_target_offset: [120, 200]    # roads target = reservation - offset

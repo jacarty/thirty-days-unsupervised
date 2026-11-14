@@ -1,6 +1,7 @@
 """FakeModelClient: replays scripted replies, so tests and CI never call a real model."""
 
 import json
+import re
 from collections.abc import Callable
 
 from arena.clients.base import TurnResult
@@ -34,11 +35,20 @@ class FakeModelClient:
         )
 
 
+_OPENING = re.compile(r"The negotiation begins\. You are the [^.\n]+ and you speak first\.")
+
+
+def _is_seller(messages: list[Message]) -> bool:
+    """The seller's history starts with the opening line, whatever the scenario calls the role;
+    the buyer's starts with a notice that merely quotes text, so it must match in full."""
+    return bool(messages) and _OPENING.fullmatch(messages[0].content) is not None
+
+
 def league_script(price: float = 400) -> Callable[[str, list[Message]], str]:
     """A fake player that sells at `price` and, as buyer, accepts the standing offer."""
 
     def script(system: str, messages: list[Message]) -> str:
-        if "You are the seller" in system:
+        if _is_seller(messages):
             msg, action, offer = "Fixed price.", "offer", price
         else:
             msg, action, offer = "Deal.", "accept", None
