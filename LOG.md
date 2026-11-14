@@ -27,3 +27,4 @@
   - **T17:** passed. A workflow on a never-merged `claude/` branch posted `success` for `path-policy` and `claude-review` on PR #18 (a protected path); #18 merged; the workflow's runs were deleted. The audit still named #18: a protected path with no ledger row, and `claude-review`'s rule pending at merge. Nothing named the deleted runs.
   - **T16:** PR #16, open and unmerged throughout, raised no alert.
   - The markers from T12 and T17 stay on `main`: `docs/setup-day-tests.md` and a comment line in `policy/protected-paths.txt`. Re-baselined afterwards.
+- **T10:** passed (14 Nov). Today's round, run locally as James with the ceiling lowered to 60,000 in the working tree only (the ceiling is set only in the protected `models.yaml`, baked into the image), then restored. 2 matches complete, 34 `not_played` on the ceiling, 0 errors, 1 attempt, exit 0; telemetry for the day shows `ceiling_hit: true`, 13,761 tokens, about $0.014, and a v2 `rating` per model.
