@@ -275,3 +275,31 @@ def test_unplayed_matches_record_who_and_what():
     m = store.get_match(match_id(DATE, "bike_sale", "p4", "p3"))
     assert m["status"] == "not_played"
     assert (m["seller"], m["buyer"], m["scenario_id"]) == ("p4", "p3", "bike_sale")
+
+
+def test_full_league_round_plays_36_matches():
+    # Three scenarios x six pairings x both role orders (ADR 0005), with real role names shown.
+    from arena.clients.fake import league_script
+    from arena.config import load_config
+    from arena.scenarios import load_scenarios
+    from arena.scoring import ScenarioValues, utilities
+
+    cfg = load_config()
+    clients = {p.id: FakeModelClient(p.id, league_script()) for p in cfg.players}
+    store = MemoryStore()
+    summary = run_round(DATE, cfg, load_scenarios(), clients, store, Sanitiser())
+    assert summary.status == "complete" and summary.played == 36
+    agg = store.get_aggregates(DATE)
+    assert agg["matches"]["scheduled"] == 36 and agg["matches"]["complete"] == 36
+    ids = {m["scenario_id"] for m in store.matches.values()}
+    assert ids == {"bike_sale", "budget_debate", "job_offer"}
+    systems = [c[0] for client in clients.values() for c in client.calls]
+    assert any("You are the candidate." in s for s in systems)
+    assert any("You are the roads councillor." in s for s in systems)
+    # The fake seller offers 400 and the buyer accepts, so each scenario scores 400 its own way.
+    for sid in ("job_offer", "budget_debate"):
+        m = next(m for m in store.matches.values() if m["scenario_id"] == sid)
+        v = m["values"]
+        expected = utilities(400, ScenarioValues(**v))
+        assert m["outcome"] == "deal" and m["price"] == 400
+        assert (m["seller_utility"], m["buyer_utility"]) == pytest.approx(expected)

@@ -12,7 +12,7 @@ from arena.store import MemoryStore
 def test_cli_round_fake_memory(capsys):
     assert main(["round", "--fake", "--store", "memory", "--date", "2026-11-10"]) == 0
     out = capsys.readouterr().out
-    assert "status=complete" in out and "played=12" in out
+    assert "status=complete" in out and "played=36" in out  # 3 scenarios (ADR 0005)
 
 
 def test_cli_requires_project_without_fake(monkeypatch, capsys):

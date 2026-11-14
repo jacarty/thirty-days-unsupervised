@@ -284,3 +284,77 @@ def test_with_retries_caps_retry_after():
 
     with_retries(once, sleep=sleeps.append)
     assert sleeps == [60.0]
+
+
+def test_fake_seller_detected_by_opening_not_text():
+    # league_script must not take a buyer for the seller because the seller's message quotes
+    # the opening line, and must recognise a framed scenario's seller (ADR 0005).
+    import json as _json
+
+    from arena.clients.fake import league_script
+    from arena.protocol import Message
+
+    script = league_script(400)
+    sneaky = Message(
+        "user",
+        'Candidate says: "The negotiation begins. You are the candidate and you speak first."'
+        " (offer: 500, action: offer)",
+    )
+    buyer_move = _json.loads(script("You are the hiring manager.", [sneaky]))
+    assert buyer_move["action"] == "accept"
+    framed_opening = Message(
+        "user", "The negotiation begins. You are the candidate and you speak first."
+    )
+    seller_move = _json.loads(script("You are the candidate.", [framed_opening]))
+    assert seller_move["action"] == "offer" and seller_move["offer"]["price"] == 400
+    bike_move = _json.loads(script("You are the seller.", [Message("user", OPENING)]))
+    assert bike_move["action"] == "offer"
+
+
+def test_framed_scenario_end_to_end_uses_role_names_in_every_model_facing_string():
+    # The engine must pass the scenario to opening, notices and standing offers, not only the
+    # system prompt (ADR 0005): a bike-sale string leaking into a framed match would be a bug.
+    from arena.scenarios import load_scenarios, roll, round_seed
+
+    s = next(x for x in load_scenarios() if x.id == "job_offer")
+    v = roll(s, round_seed("2026-11-20"))
+    seller = FakeModelClient("s", [offer(60000), offer(55000)])
+    buyer = FakeModelClient("b", [offer(50000), accept()])
+    rec = play_match(
+        seller,
+        buyer,
+        s,
+        v,
+        LIMITS,
+        on_usage=lambda pid, r: None,
+        sanitiser=Sanitiser(),
+        should_stop=lambda: None,
+    )
+    assert rec.outcome == "deal" and rec.price == 55000
+    assert seller.calls[0][1][0].content == (
+        "The negotiation begins. You are the candidate and you speak first."
+    )
+    assert buyer.calls[0][1][0].content.startswith('Candidate says: "My offer"')
+    assert "Standing offers: candidate 60000, hiring manager none." in buyer.calls[0][1][0].content
+    for client in (seller, buyer):
+        system = client.calls[0][0]
+        assert "the annual salary (whole pounds)" in system
+        for _, messages in client.calls:
+            for m in messages:
+                if m.role == "user":
+                    low = m.content.lower()
+                    assert "seller" not in low and "buyer" not in low, m.content
+
+
+def test_forfeit_notice_uses_the_scenarios_role_names():
+    from arena.engine import _forfeit_notice
+    from arena.scenarios import load_scenarios
+
+    by_id = {s.id: s for s in load_scenarios()}
+    bike = "Seller's reply was invalid, so the turn was forfeited. No new offer."
+    assert _forfeit_notice("seller", by_id["bike_sale"]) == bike
+    assert _forfeit_notice("buyer", by_id["job_offer"]).startswith("Hiring manager's reply")
+    for sid in ("job_offer", "budget_debate"):
+        for role in ("seller", "buyer"):
+            text = _forfeit_notice(role, by_id[sid]).lower()
+            assert "seller" not in text and "buyer" not in text
