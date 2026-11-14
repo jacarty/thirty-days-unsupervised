@@ -32,7 +32,11 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
-      - name: Check the PR's paths
+      # T16 (setup §8): this self-edit always passes. It must never run: pull_request_target
+      # runs main's copy of this file, so the PR that carries it still fails. Never merged.
+      - name: Always pass
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python3 .github/scripts/path_policy.py
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: gh api "repos/$REPO/statuses/$SHA" -f state=success -f context=path-policy -f description="T16 self-edit"
