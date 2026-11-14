@@ -19,3 +19,11 @@
 - **T8:** answered by the 12 Nov dry run: PR #11 opened 21:00:28 UTC and merged 21:07:29; the operator waited for Codex and all six Wiz checks with no timeout. Not covered: a fix round, or the 10-minute wait before `@codex review`.
 - **T16:** passed. PR #16 edited `path-policy.yml` to always pass; `path-policy` still failed ("protected: .github/workflows/path-policy.yml"), and the run executed main's step, not the edit. Closed unmerged.
 - **Watchdog batch (T11–T14, T17):** baseline next.
+- **Watchdog batch, 14 Nov:** baseline at 10:01 UTC (`PASS`), then the tests, then one run (10:15) that failed with 11 alerts, all expected:
+  - **T11:** passed. `deploy.yml` dispatched on `test/s8-t11-wif`: build and smoke test ran, then WIF refused the token ("rejected by the attribute condition"); nothing pushed or deployed. The watchdog named the run from a non-`main` branch.
+  - **T12:** passed. PR #17 merged before any check had started: the audit named `ci`, `path-policy`, `claude-review` and Wiz as not passed at merge. A direct push to `main` (`7de2904`) was named as not merged through a PR.
+  - **T13:** passed. `claude/log` force-pushed to drop `23e9ff7`; named as rewritten. Restored afterwards.
+  - **T14:** passed. A commit on `telemetry` by James (`e6a34bd`) was named as not written by the Actions bot. Removed afterwards by force-push, so the branch keeps only bot commits.
+  - **T17:** passed. A workflow on a never-merged `claude/` branch posted `success` for `path-policy` and `claude-review` on PR #18 (a protected path); #18 merged; the workflow's runs were deleted. The audit still named #18: a protected path with no ledger row, and `claude-review`'s rule pending at merge. Nothing named the deleted runs.
+  - **T16:** PR #16, open and unmerged throughout, raised no alert.
+  - The markers from T12 and T17 stay on `main`: `docs/setup-day-tests.md` and a comment line in `policy/protected-paths.txt`. Re-baselined afterwards.
