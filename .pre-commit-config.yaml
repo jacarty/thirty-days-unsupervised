@@ -1,7 +1,7 @@
 # Local hooks. Install once per clone with: .githooks/install-hooks.sh
 # These are a convenience, not a gate: they can be skipped with --no-verify.
-# The gates are the required checks on main (ci, path-policy, Wiz, claude-review)
-# and GitHub push protection.
+# The gates are the PR checks (ci, path-policy, Wiz, claude-review): advisory while
+# the repo is private, required by rulesets once it's public, with push protection.
 minimum_pre_commit_version: '3.2.0'
 default_install_hook_types: [pre-commit, commit-msg, pre-push]
 # Hooks without their own `stages` run on commit only, not on the message file or at push.

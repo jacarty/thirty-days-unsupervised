@@ -1,7 +1,8 @@
 # The daily watchdog (setup §7.6): did the operator keep to the rules it could break?
 #
-# The repo is private on GitHub Free, so no ruleset prevents a direct push to main, a rewrite of
-# claude/log or telemetry, or a merge with a failing check (scope v0.8). This finds them the
+# While the repo is private on GitHub Free, no ruleset prevents a direct push to main, a rewrite
+# of claude/log or telemetry, or a merge with a failing check (scope v0.8); once it's public the
+# rulesets do, and this still checks (scope v0.9). This finds them the
 # same night from the merged history, PR comments, statuses and check runs, and fails (which
 # emails James) if anything broke a rule. .github/scripts/watchdog.py has the checks.
 #

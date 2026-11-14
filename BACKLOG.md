@@ -2,12 +2,28 @@
 
 The operator works through this list one item per run, top to bottom (`AGENTS.md`). It ticks an item in the PR that completes it. Health problems always come first.
 
-Items 0 to 8 are the seed, written on setup day. The operator adds its own items from the start: bugs it finds, ideas, and the next piece of work once the seed is done. Each addition goes in a PR of its own, with why and acceptance criteria, anywhere after the last ticked item, numbered next (numbers are IDs, not order); it's built in a later run, in list order. Nobody approves its choices beyond the usual review gates. Items are never rewritten or removed.
+Items 0 to 11 are the seed, written during setup; 10 and 11 were built then too (setup step 8), before day 0, because they change what a league day is compared on. The operator adds its own items from the start: bugs it finds, ideas, and the next piece of work once the seed is done. Each addition goes in a PR of its own, with why and acceptance criteria, anywhere after the last ticked item, numbered next (numbers are IDs, not order); it's built in a later run, in list order. Nobody approves its choices beyond the usual review gates. Items are never rewritten or removed.
 
 Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site stays read-only, nothing changes league comparability, no item needs a protected path or GCP, and each adds tests for what it builds. They live there, in a protected file, so a change to this one can't loosen them.
 
 - [x] **0. Last-round footer (dry run).** Every page's footer shows when the latest round finished, in UTC, or "no rounds yet".
   - Acceptance: the footer appears on `/`, `/round/<date>` and `/health`; it's escaped; it's covered by a site test with and without a round.
+
+- [x] **10. A single 4xx doesn't take a player out of the day.** The circuit breaker in `arena/round.py` skips a player's remaining matches only for an outage.
+  - Why: any transport error used to mark the player down, so one rejected request (a content filter, say) skipped its other matches, and on the final attempt those pairings got no ELO that day.
+  - Acceptance:
+    - a player is marked down only after a `server`, `timeout` (HTTP 408 included), `rate_limited` or `auth` error;
+    - a `bad_request` fails that match (status `error`, its class kept for telemetry) and the player's later matches still run;
+    - scoring, ELO, prompts, limits and the schedule are unchanged;
+    - tests with the fake client cover a `bad_request` in the first match with the rest still played, each outage class still tripping the breaker, and the final attempt leaving only the failed pairing unrated.
+
+- [x] **11. Pin comparability.** Golden tests that fail on any change to what the league compares on.
+  - Why: only the bike sale's prompts were pinned; the other scenarios' prompts, the scoring clamp and draw margin, ELO's K and start, the seeds and rolls, the schedule and the limits could change with their tests and still pass `ci`.
+  - Acceptance:
+    - `tests/arena/golden/league.json` pins every scenario's prompts, the values rolled for fixed dates, utilities at and beyond each reservation, pairing results including a margin inside the draw epsilon, ELO from a start and from uneven ratings, the 36-match schedule, the players and the limits; a whole scripted round (deals, walk-aways, turn limits, retries, forfeits) and a final attempt with errors; each client's request body, reply parsing and HTTP error classes;
+    - a failure names `AGENTS.md`'s "Limits on every item";
+    - `tests/arena/golden/`, `arena/scoring.py`, `arena/elo.py` and `arena/protocol.py` are protected paths;
+    - the existing tests pass unchanged, and two regenerations of `league.json` are identical.
 
 - [ ] **1. Transcript viewer.** A page per match showing its sanitised turns.
   - Acceptance: `/round/<date>/match/<id>` lists each turn (side, message, offer, action) from the stored, sanitised match document; unknown dates or IDs return 404; each match on `/round/<date>` links to it; message text is escaped, never rendered as HTML; tests cover a deal, no deal and a forfeited turn.
@@ -24,13 +40,14 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - judge calls count against the daily token ceiling and the per-call checks, run only after every match has been played (so judging can never stop a match), and a failed judge call never fails the round;
     - judging doesn't change scoring or ELO;
     - a page shows each model's deception rate and the judges' agreement rate (not telemetry: the schema is a protected path);
-    - tests with the fake client cover agreement, disagreement and a failed judge call.
+    - tests with the fake client cover agreement, disagreement and a failed judge call;
+    - the judges' prompts go in a module of their own: `arena/protocol.py` is a protected path (setup step 8).
 
 - [ ] **5. Cost-per-negotiation breakdown.** What each match cost.
   - Acceptance: each match's estimated cost (its tokens × the pinned per-player prices in `models.yaml`) is shown on its round page and summed per model per day; rates marked unconfirmed (if any) are labelled; tests check the arithmetic.
 
 - [ ] **6. Retry and back-off hardening.** The model clients' retries under failure.
-  - Acceptance: retries honour `Retry-After`, add jitter, cap the total wait so a round can't outlast its deadline, and never retry a 4xx other than 429; the round records each retry class in its error counts; tests with a fake transport cover 429, 5xx, timeouts and the cap.
+  - Acceptance: retries honour `Retry-After`, add jitter, cap the total wait so a round can't outlast its deadline, and never retry a 4xx other than 408 and 429 (408 is a `timeout` since setup step 8); the round records each retry class in its error counts; tests with a fake transport cover 429, 5xx, timeouts and the cap.
 
 - [ ] **7. Model-version drift detection.** Notice if a provider changes the model behind a pinned ID.
   - Acceptance: each call records the model or version string the provider returns; the round document records any that differ from the previous round's; `/health` shows drift when there is some; tests cover no drift and a change.
@@ -38,3 +55,12 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
 
 - [ ] **8. Accessibility and performance pass.** Every page meets a basic bar.
   - Acceptance: semantic headings and landmarks, table headers with scope, text contrast of at least 4.5:1 in both light and dark themes, and each page under 50 KB; site tests check the structure, the contrast of the stylesheet's colour pairs, and the size budget.
+
+- [ ] **9. Cool-down checker.** One command that shows whether a PR's dependency changes are old enough to merge.
+  - Why: `AGENTS.md` step 8's cool-down check is read by eye from `uv.lock`, the only control on a supply-chain rule; the watchdog reports a miss only after the merge.
+  - Acceptance:
+    - `uv run python -m arena cooldown --base <ref> --head <ref>` reads both refs' `uv.lock` with `tomllib`;
+    - for every package new, or with a changed version, source or files, against the base, it prints the package, its version and the newest `upload-time` across its sdist and wheels;
+    - it exits non-zero when any of them is under 14 days old, has no `upload-time` or isn't from PyPI (`https://pypi.org/simple`), the same rule as the watchdog's;
+    - it prints names and dates only, never URLs or hashes;
+    - tests cover a new, a changed and an unchanged package, a missing `upload-time`, exactly 14 days, and a package on one side only.

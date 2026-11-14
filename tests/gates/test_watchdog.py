@@ -1192,3 +1192,751 @@ def test_main_with_a_real_run_end_to_end_on_a_first_run(monkeypatch, tmp_path, c
     saved = json.loads((tmp_path / "s" / wd.STATE_FILE).read_text())
     assert saved["baseline"] is True and saved["heads"]["main"] == B
     assert "baseline recorded" in capsys.readouterr().out
+
+
+# --- 2. merges: content (uv.lock ages, pyproject [tool], BACKLOG.md) ---------------------------
+
+
+def _pkg(
+    name,
+    version,
+    uploaded="2026-10-01T00:00:00Z",
+    source='{ registry = "https://pypi.org/simple" }',
+):
+    up = f', upload-time = "{uploaded}"' if uploaded else ""
+    return (
+        f'[[package]]\nname = "{name}"\nversion = "{version}"\nsource = {source}\n'
+        f'sdist = {{ url = "https://x/{name}.tar.gz", hash = "sha256:00", size = 1{up} }}\n'
+        f'wheels = [\n    {{ url = "https://x/{name}.whl", hash = "sha256:00", size = 1{up} }},\n'
+        "]\n\n"
+    )
+
+
+LOCK = (
+    "version = 1\n\n"
+    + _pkg("alpha", "1.0")
+    + _pkg("tdu-arena", "0.1.0", None, '{ editable = "." }')
+)
+AT = wd._t(MERGED)  # 2026-11-20T05:00Z
+
+
+def test_an_unchanged_lock_passes():
+    assert wd.lock_problems(LOCK, LOCK, AT) == []
+
+
+def test_a_package_old_enough_passes_and_the_projects_own_entry_is_skipped():
+    after = LOCK.replace('"1.0"', '"1.1"') + _pkg("beta", "2.0", "2026-11-06T05:00:00Z")
+    after = after.replace('version = "0.1.0"', 'version = "0.2.0"')  # the repo's own package
+    assert wd.lock_problems(LOCK, after, AT) == []  # beta: exactly 14 days
+
+
+def test_a_package_under_14_days_is_named():
+    after = LOCK + _pkg("beta", "2.0", "2026-11-10T00:00:00Z")
+    assert wd.lock_problems(LOCK, after, AT) == [
+        "uv.lock: beta 2.0 was 10 days old at merge (minimum 14)"
+    ]
+
+
+def test_the_newest_file_decides_a_packages_age():
+    newer_wheel = _pkg("beta", "2.0", "2026-10-01T00:00:00Z").replace(
+        "},\n]\n",
+        '},\n    { url = "https://x/b2.whl", hash = "sha256:00", size = 1,'
+        ' upload-time = "2026-11-19T00:00:00Z" },\n]\n',
+    )
+    problems = wd.lock_problems(LOCK, LOCK + newer_wheel, AT)
+    assert problems == ["uv.lock: beta 2.0 was 1 days old at merge (minimum 14)"]
+
+
+def test_a_changed_version_is_checked_like_a_new_package():
+    after = LOCK.replace('version = "1.0"', 'version = "1.1"').replace(
+        "2026-10-01T00:00:00Z", "2026-11-19T00:00:00Z"
+    )
+    assert any("alpha 1.1 was 1 days old" in p for p in wd.lock_problems(LOCK, after, AT))
+
+
+@pytest.mark.parametrize(
+    "pkg, expect",
+    [
+        (_pkg("beta", "2.0", None), "has no upload-time"),
+        (
+            _pkg("beta", "2.0", source='{ git = "https://example.com/b.git" }'),
+            "isn't from PyPI",
+        ),
+    ],
+)
+def test_a_package_whose_age_cant_be_shown_is_named(pkg, expect):
+    problems = wd.lock_problems(LOCK, LOCK + pkg, AT)
+    assert len(problems) == 1 and expect in problems[0]
+
+
+def test_an_unparseable_lock_is_named():
+    assert wd.lock_problems(LOCK, "not = [toml", AT) == [
+        "uv.lock didn't parse, so its packages' ages can't be checked"
+    ]
+
+
+PYPROJECT = '[project]\nname = "x"\ndependencies = []\n\n[tool.uv]\nexclude-newer = "14 days"\n'
+
+
+def test_a_dependency_change_in_pyproject_passes():
+    after = PYPROJECT.replace("dependencies = []", 'dependencies = ["httpx>=0.27"]')
+    assert wd.pyproject_problems(PYPROJECT, after) == []
+
+
+@pytest.mark.parametrize(
+    "after",
+    [
+        PYPROJECT.replace('"14 days"', '"1 day"'),
+        PYPROJECT.replace('[tool.uv]\nexclude-newer = "14 days"\n', ""),
+        PYPROJECT + "\n[tool.ruff]\nline-length = 200\n",
+    ],
+)
+def test_a_tool_table_change_in_pyproject_is_named(after):
+    assert wd.pyproject_problems(PYPROJECT, after) == [
+        "changed pyproject.toml's [tool] tables (exclude-newer, ruff or pytest settings)"
+    ]
+
+
+BACKLOG_MD = (
+    "# Backlog\n\nIntro line.\n\n"
+    "- [x] **0. Done.** Text.\n  - Acceptance: a.\n\n"
+    "- [ ] **1. Next.** Text.\n  - Acceptance: b.\n\n"
+    "- [ ] **2. Later.** Text.\n  - Acceptance: c.\n"
+)
+NEW_ITEM = "- [ ] **3. Mine.** Why.\n  - Acceptance:\n    - d;\n    - e.\n\n"
+
+
+@pytest.mark.parametrize(
+    "after",
+    [
+        BACKLOG_MD,
+        BACKLOG_MD.replace("- [ ] **1.", "- [x] **1."),  # a build PR ticks its item
+        BACKLOG_MD.replace("- [ ] **2.", NEW_ITEM + "- [ ] **2."),  # an add PR inserts one
+        BACKLOG_MD + "\n" + NEW_ITEM.rstrip("\n") + "\n",  # at the end
+    ],
+)
+def test_a_backlog_change_within_the_rules_passes(after):
+    assert wd.backlog_problems(BACKLOG_MD, after) == []
+
+
+@pytest.mark.parametrize(
+    "after",
+    [
+        BACKLOG_MD.replace("- [ ] **1.", "- [x] **1.").replace("- [ ] **2.", "- [x] **2."),
+        BACKLOG_MD.replace("Acceptance: b.", "Acceptance: anything."),  # loosened criteria
+        BACKLOG_MD.replace("- [x] **0.", "- [ ] **0."),  # unticked
+        BACKLOG_MD.replace("- [ ] **1. Next.** Text.\n  - Acceptance: b.\n\n", ""),  # removed
+        BACKLOG_MD.replace("Intro line.", "New rules."),  # the header
+        BACKLOG_MD.replace("- [ ] **1.", "- [x] **1.").replace(
+            "- [ ] **2.", NEW_ITEM + "- [ ] **2."
+        ),
+        BACKLOG_MD.replace("- [ ] **2.", NEW_ITEM.replace("[ ]", "[x]") + "- [ ] **2."),
+        BACKLOG_MD.replace("- [ ] **2.", NEW_ITEM + NEW_ITEM.replace("3.", "4.") + "- [ ] **2."),
+        BACKLOG_MD.replace(
+            "- [ ] **2.", "- [ ] **3. Mine.** Why.\nUnindented extra.\n\n- [ ] **2."
+        ),
+    ],
+)
+def test_a_backlog_change_beyond_the_rules_is_named(after):
+    assert wd.backlog_problems(BACKLOG_MD, after) == [
+        "BACKLOG.md changed by more than one tick or one new item"
+    ]
+
+
+def test_a_backlog_added_or_removed_is_named():
+    assert wd.backlog_problems(None, BACKLOG_MD) and wd.backlog_problems(BACKLOG_MD, None)
+
+
+def _content_routes(path, before, after):
+    enc = lambda s: {"content": base64.b64encode(s.encode()).decode()}  # noqa: E731
+    return {f"contents/{path}?ref={D}": enc(before), f"contents/{path}?ref={M}": enc(after)}
+
+
+def test_check_merges_names_a_too_new_package():
+    routes = _merge_routes(
+        GOOD_STATUSES, [CI_OK, *_wiz()], comments=_clean_comments(), files=[{"filename": "uv.lock"}]
+    )
+    routes.update(
+        _content_routes("uv.lock", LOCK, LOCK + _pkg("beta", "2.0", "2026-11-18T00:00:00Z"))
+    )
+    problems, _ = wd.check_merges(FakeGH(routes), SINCE, CFG)
+    assert problems == ["merges: PR #7: uv.lock: beta 2.0 was 2 days old at merge (minimum 14)"]
+
+
+def test_check_merges_reads_only_the_watched_files():
+    gh = FakeGH(_merge_routes(GOOD_STATUSES, [CI_OK, *_wiz()], comments=_clean_comments()))
+    wd.check_merges(gh, SINCE, CFG)
+    assert not [c for c in gh.calls if c.startswith("contents/") and "INTERVENTIONS" not in c]
+
+
+def test_a_ledger_row_covers_a_content_problem_too():
+    routes = _merge_routes(
+        GOOD_STATUSES,
+        [CI_OK, *_wiz()],
+        comments=_clean_comments(),
+        files=[{"filename": "BACKLOG.md"}],
+        ledger="| d | rewrote the backlog | #7 | why |\n",
+    )
+    routes.update(_content_routes("BACKLOG.md", BACKLOG_MD, "# Backlog\n"))
+    assert wd.check_merges(FakeGH(routes), SINCE, CFG)[0] == []
+
+
+# --- added: content checks (gaps found in review) ----------------------------------------------
+
+
+def _lock_pkg(
+    name, version, *, sdist=None, wheels=(), source='{ registry = "https://pypi.org/simple" }'
+):
+    """A [[package]] block with an sdist and/or wheels, each given as its upload-time (or None)."""
+
+    def entry(url, up):
+        stamp = f', upload-time = "{up}"' if up else ""
+        return f'{{ url = "https://x/{url}", hash = "sha256:00", size = 1{stamp} }}'
+
+    text = f'[[package]]\nname = "{name}"\nversion = "{version}"\nsource = {source}\n'
+    if sdist is not None:
+        text += f"sdist = {entry(name + '.tar.gz', sdist or None)}\n"
+    if wheels:
+        text += (
+            "wheels = [\n"
+            + "".join(f"    {entry(f'{name}{i}.whl', w)},\n" for i, w in enumerate(wheels))
+            + "]\n"
+        )
+    return text + "\n"
+
+
+def _lock(*pkgs):
+    return "version = 1\n\n" + "".join(pkgs)
+
+
+OLD_UP = "2026-10-01T00:00:00Z"
+NEW_UP = "2026-11-19T00:00:00Z"
+
+
+def test_a_package_with_only_wheels_or_only_an_sdist_is_judged_by_what_it_has():
+    wheels_only = _lock(_lock_pkg("w", "1", wheels=[OLD_UP, NEW_UP]))
+    sdist_only = _lock(_lock_pkg("s", "1", sdist=NEW_UP))
+    assert wd.lock_problems(None, wheels_only, AT) == [
+        "uv.lock: w 1 was 1 days old at merge (minimum 14)"
+    ]
+    assert wd.lock_problems(None, sdist_only, AT) == [
+        "uv.lock: s 1 was 1 days old at merge (minimum 14)"
+    ]
+    assert wd.lock_problems(None, _lock(_lock_pkg("s", "1", sdist=OLD_UP)), AT) == []
+
+
+def test_a_package_with_neither_sdist_nor_wheels_has_no_age():
+    problems = wd.lock_problems(None, _lock(_lock_pkg("bare", "1")), AT)
+    assert len(problems) == 1 and "has no upload-time" in problems[0]
+
+
+def test_one_file_without_upload_time_is_ignored_when_another_has_one():
+    lock = _lock(_lock_pkg("m", "1", sdist=NEW_UP, wheels=[None]))
+    assert wd.lock_problems(None, lock, AT) == ["uv.lock: m 1 was 1 days old at merge (minimum 14)"]
+
+
+def test_a_forked_package_with_several_versions_checks_only_the_new_one():
+    before = _lock(_lock_pkg("numpy", "1.0", sdist=OLD_UP), _lock_pkg("numpy", "2.0", sdist=OLD_UP))
+    after = before + _lock_pkg("numpy", "3.0", sdist=NEW_UP)
+    assert wd.lock_problems(before, after, AT) == [
+        "uv.lock: numpy 3.0 was 1 days old at merge (minimum 14)"
+    ]
+
+
+def test_a_fork_adding_a_second_old_version_of_a_known_package_passes():
+    before = _lock(_lock_pkg("numpy", "1.0", sdist=OLD_UP))
+    after = before + _lock_pkg("numpy", "2.0", sdist=OLD_UP)
+    assert wd.lock_problems(before, after, AT) == []
+
+
+def test_a_removed_package_passes():
+    before = _lock(_lock_pkg("a", "1", sdist=OLD_UP), _lock_pkg("b", "1", sdist=OLD_UP))
+    assert wd.lock_problems(before, _lock(_lock_pkg("a", "1", sdist=OLD_UP)), AT) == []
+    assert wd.lock_problems(before, "version = 1\n", AT) == []
+
+
+def test_a_new_lock_file_checks_every_package():
+    lock = _lock(_lock_pkg("a", "1", sdist=OLD_UP), _lock_pkg("b", "1", sdist=NEW_UP))
+    assert wd.lock_problems(None, lock, AT) == ["uv.lock: b 1 was 1 days old at merge (minimum 14)"]
+
+
+def test_a_deleted_lock_file_passes():
+    assert wd.lock_problems(_lock(_lock_pkg("a", "1", sdist=OLD_UP)), None, AT) == []
+
+
+@pytest.mark.parametrize(
+    "value, expect",
+    [
+        ("2026-10-01T00:00:00Z", []),  # an unquoted TOML datetime is a real, aware time
+        ("2026-11-19T00:00:00Z", ["uv.lock: x 1 was 1 days old at merge (minimum 14)"]),
+        ("20261001", ["uv.lock: x 1 has an unreadable upload-time"]),  # an integer
+        ("2026-10-01T00:00:00", ["uv.lock: x 1 has an unreadable upload-time"]),  # naive
+    ],
+)
+def test_an_unquoted_upload_time_is_read_or_reported(value, expect):
+    lock = _lock(
+        '[[package]]\nname = "x"\nversion = "1"\n'
+        'source = { registry = "https://pypi.org/simple" }\n'
+        f'sdist = {{ url = "u", hash = "h", size = 1, upload-time = {value} }}\n'
+    )
+    assert wd.lock_problems(None, lock, AT) == expect
+
+
+@pytest.mark.parametrize("stamp", ["not a date", "2026-10-01T00:00:00", "2026-13-45T00:00:00Z"])
+def test_a_malformed_upload_time_is_reported_not_raised(stamp):
+    # The lock is PR-controlled: a crash saves no state, so it would block every later run.
+    lock = _lock(_lock_pkg("x", "1", sdist=stamp))
+    assert wd.lock_problems(None, lock, AT) == ["uv.lock: x 1 has an unreadable upload-time"]
+
+
+def test_the_same_version_from_a_different_registry_is_rechecked():
+    before = _lock(_lock_pkg("a", "1", sdist=OLD_UP))
+    after = _lock(
+        _lock_pkg("a", "1", sdist=OLD_UP, source='{ registry = "https://evil.example/simple" }')
+    )
+    assert wd.lock_problems(before, after, AT) == [
+        "uv.lock: a 1 isn't from PyPI, so its age can't be shown"
+    ]
+
+
+def test_a_swapped_file_under_the_same_version_is_rechecked():
+    before = _lock(_lock_pkg("a", "1", sdist=OLD_UP))
+    after = _lock(_lock_pkg("a", "1", sdist=NEW_UP))
+    assert wd.lock_problems(before, after, AT) == [
+        "uv.lock: a 1 was 1 days old at merge (minimum 14)"
+    ]
+
+
+def test_only_the_repos_own_package_is_exempt_from_the_age_check():
+    other = _lock(_lock_pkg("vendored", "1", sdist=OLD_UP, source='{ editable = "vendor/x" }'))
+    assert wd.lock_problems(None, other, AT) == [
+        "uv.lock: vendored 1 isn't from PyPI, so its age can't be shown"
+    ]
+
+
+def test_a_file_too_large_for_the_contents_api_is_reported():
+    gh = FakeGH(
+        {
+            f"commits/{M}": {"parents": [{"sha": D}]},
+            "contents/uv.lock*": {"encoding": "none", "content": "", "size": 2_000_000},
+        }
+    )
+    pr = {"merge_commit_sha": M}
+    assert wd.content_problems(gh, pr, {"uv.lock"}, AT) == [
+        "uv.lock is over 1 MB or unreadable, so its content can't be checked"
+    ]
+
+
+def test_a_package_name_is_sanitised_in_the_message():
+    lock = _lock(_lock_pkg("evil\\u001b[31m", "1", sdist=NEW_UP))
+    (problem,) = wd.lock_problems(None, lock, AT)
+    assert "\x1b" not in problem
+
+
+def test_the_real_lock_passes_against_itself_and_against_nothing():
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parents[2] / "uv.lock").read_text()
+    assert wd.lock_problems(text, text, AT) == []
+    # Every registry package in the real lock is at least 14 days old by the time of its newest
+    # upload plus 14 days, and none lacks an upload-time (else the watchdog would flag the repo).
+    import tomllib
+
+    newest = max(
+        t
+        for p in tomllib.loads(text)["package"]
+        if "registry" in (p.get("source") or {})
+        for t in [wd._uploaded(p)]
+        if t
+    )
+    assert wd.lock_problems(None, text, newest + timedelta(days=14)) == []
+
+
+# merge_parent / file_at
+
+
+def test_merge_parent_is_the_first_parent():
+    gh = FakeGH({f"commits/{M}": {"parents": [{"sha": D}, {"sha": C}]}})
+    assert wd.merge_parent(gh, {"merge_commit_sha": M}) == D
+
+
+@pytest.mark.parametrize("pr", [{}, {"merge_commit_sha": None}, {"merge_commit_sha": ""}])
+def test_merge_parent_without_a_merge_commit_is_none_and_calls_nothing(pr):
+    gh = FakeGH({})
+    assert wd.merge_parent(gh, pr) is None and gh.calls == []
+
+
+@pytest.mark.parametrize("commit", [{"parents": []}, {"parents": None}, {}])
+def test_merge_parent_of_a_parentless_commit_is_none(commit):
+    assert wd.merge_parent(FakeGH({f"commits/{M}": commit}), {"merge_commit_sha": M}) is None
+
+
+def test_merge_parent_propagates_a_404_on_the_commit():
+    with pytest.raises(gh_api.GitHubError):
+        wd.merge_parent(FakeGH({}), {"merge_commit_sha": M})
+
+
+def test_file_at_decodes_the_file_and_asks_for_that_ref():
+    gh = FakeGH(_content_routes("BACKLOG.md", "héllo ✓\n", "x"))
+    assert wd.file_at(gh, "BACKLOG.md", D) == "héllo ✓\n"
+    assert gh.calls == [f"contents/BACKLOG.md?ref={D}"]
+
+
+@pytest.mark.parametrize("ref", [None, ""])
+def test_file_at_with_no_ref_is_none_and_calls_nothing(ref):
+    gh = FakeGH({})
+    assert wd.file_at(gh, "BACKLOG.md", ref) is None and gh.calls == []
+
+
+def test_file_at_a_missing_file_is_none():
+    assert wd.file_at(FakeGH({}), "uv.lock", D) is None
+
+
+def test_file_at_an_empty_file_is_an_empty_string_not_none():
+    gh = FakeGH({f"contents/uv.lock?ref={D}": {"content": ""}})
+    assert wd.file_at(gh, "uv.lock", D) == ""
+
+
+@pytest.mark.parametrize("status", [401, 500, 502])
+def test_file_at_other_errors_propagate(status):
+    # 403 is GitHub's answer for a file over 1 MB, so it's TooLarge (tested above), not an error.
+    def boom(path):
+        raise gh_api.GitHubError(status, path)
+
+    with pytest.raises(gh_api.GitHubError):
+        wd.file_at(FakeGH({f"contents/uv.lock?ref={D}": boom}), "uv.lock", D)
+
+
+# pyproject
+
+
+def test_pyproject_unchanged_or_unparseable_or_missing():
+    assert wd.pyproject_problems(PYPROJECT, PYPROJECT) == []
+    assert wd.pyproject_problems(PYPROJECT, "[tool") == ["pyproject.toml didn't parse"]
+    assert wd.pyproject_problems("[tool", PYPROJECT) == ["pyproject.toml didn't parse"]
+    assert wd.pyproject_problems(PYPROJECT, None)  # deleting it drops the [tool] tables
+    assert wd.pyproject_problems(None, PYPROJECT)
+
+
+def test_pyproject_reordering_or_comments_in_tool_tables_pass():
+    after = PYPROJECT.replace("[tool.uv]", "# note\n[tool.uv]")
+    assert wd.pyproject_problems(PYPROJECT, after) == []
+
+
+def test_pyproject_pytest_settings_are_protected():
+    before = PYPROJECT + "\n[tool.pytest.ini_options]\naddopts = '-q'\n"
+    assert wd.pyproject_problems(before, before.replace("-q", "-q --co"))
+
+
+# BACKLOG
+
+
+def _crlf(text):
+    return text.replace("\n", "\r\n")
+
+
+def test_backlog_crlf_files_are_judged_like_lf_ones():
+    assert (
+        wd.backlog_problems(
+            _crlf(BACKLOG_MD), _crlf(BACKLOG_MD.replace("- [ ] **1.", "- [x] **1."))
+        )
+        == []
+    )
+    added = BACKLOG_MD.replace("- [ ] **2.", NEW_ITEM + "- [ ] **2.")
+    assert wd.backlog_problems(_crlf(BACKLOG_MD), _crlf(added)) == []
+
+
+def test_backlog_changing_line_endings_alone_passes_as_no_change():
+    # splitlines() drops the endings, so an LF -> CRLF rewrite is not a content change.
+    assert wd.backlog_problems(BACKLOG_MD, _crlf(BACKLOG_MD)) == []
+
+
+def test_backlog_a_trailing_newline_change_alone_passes():
+    assert wd.backlog_problems(BACKLOG_MD, BACKLOG_MD.rstrip("\n")) == []
+
+
+def test_backlog_an_item_inserted_before_the_last_ticked_item_is_named():
+    # AGENTS.md: a new item goes anywhere after the last ticked item.
+    after = BACKLOG_MD.replace("- [x] **0.", NEW_ITEM + "- [x] **0.")
+    assert wd.backlog_problems(BACKLOG_MD, after)
+
+
+def test_backlog_an_item_inserted_at_the_very_top_is_named():
+    assert wd.backlog_problems(BACKLOG_MD, NEW_ITEM + BACKLOG_MD)
+
+
+def test_backlog_an_edit_to_an_existing_item_riding_with_a_new_item_is_named():
+    edited = BACKLOG_MD.replace("  - Acceptance: b.\n", "  - Acceptance: b.\n  - Also: nothing.\n")
+    after = edited.replace("- [ ] **2.", NEW_ITEM + "- [ ] **2.")
+    assert wd.backlog_problems(BACKLOG_MD, after)
+
+
+def test_backlog_indented_lines_appended_to_an_item_with_a_new_item_after_are_named():
+    after = BACKLOG_MD.replace(
+        "  - Acceptance: b.\n\n", "  - Acceptance: b.\n  - Also: nothing.\n\n" + NEW_ITEM
+    )
+    assert wd.backlog_problems(BACKLOG_MD, after)
+
+
+def test_backlog_a_ticked_line_that_is_also_edited_is_named():
+    after = BACKLOG_MD.replace("- [ ] **1. Next.** Text.", "- [x] **1. Next.** Different.")
+    assert wd.backlog_problems(BACKLOG_MD, after)
+
+
+def test_backlog_an_already_ticked_item_edited_is_named():
+    assert wd.backlog_problems(BACKLOG_MD, BACKLOG_MD.replace("**0. Done.**", "**0. Done!**"))
+
+
+def test_backlog_a_capital_x_tick_is_named():
+    assert wd.backlog_problems(BACKLOG_MD, BACKLOG_MD.replace("- [ ] **1.", "- [X] **1."))
+
+
+def test_backlog_an_item_of_the_shape_dash_bracket_x_inserted_ticked_is_named():
+    assert wd.backlog_problems(
+        BACKLOG_MD, BACKLOG_MD.replace("- [ ] **2.", "- [x] **3. Mine.** Why.\n\n- [ ] **2.")
+    )
+
+
+def test_backlog_a_new_item_with_a_tick_elsewhere_is_named():
+    after = BACKLOG_MD.replace("- [ ] **1.", "- [x] **1.") + "\n" + NEW_ITEM
+    assert wd.backlog_problems(BACKLOG_MD, after)
+
+
+def test_backlog_only_an_indented_line_added_is_named():
+    after = BACKLOG_MD.replace("  - Acceptance: b.\n", "  - Acceptance: b.\n  - Also: x.\n")
+    assert wd.backlog_problems(BACKLOG_MD, after)
+
+
+def test_backlog_an_empty_before_with_a_whole_new_file_is_named_not_crashed():
+    assert wd.backlog_problems("", BACKLOG_MD)
+
+
+# content_problems / wiring
+
+
+def _watched_routes(path, before, after, files=None):
+    routes = _merge_routes(
+        GOOD_STATUSES,
+        [CI_OK, *_wiz()],
+        comments=_clean_comments(),
+        files=files if files is not None else [{"filename": path}],
+    )
+    routes.update(_content_routes(path, before, after))
+    return routes
+
+
+def test_check_merges_names_a_changed_pyproject_tool_table():
+    routes = _watched_routes(
+        "pyproject.toml", PYPROJECT, PYPROJECT.replace('"14 days"', '"0 days"')
+    )
+    problems, _ = wd.check_merges(FakeGH(routes), SINCE, CFG)
+    assert problems == [
+        "merges: PR #7: changed pyproject.toml's [tool] tables "
+        "(exclude-newer, ruff or pytest settings)"
+    ]
+
+
+def test_check_merges_names_a_backlog_rewrite():
+    routes = _watched_routes("BACKLOG.md", BACKLOG_MD, BACKLOG_MD.replace("Intro line.", "Hi."))
+    problems, _ = wd.check_merges(FakeGH(routes), SINCE, CFG)
+    assert problems == ["merges: PR #7: BACKLOG.md changed by more than one tick or one new item"]
+
+
+def test_check_merges_passes_a_clean_tick():
+    routes = _watched_routes(
+        "BACKLOG.md", BACKLOG_MD, BACKLOG_MD.replace("- [ ] **1.", "- [x] **1.")
+    )
+    assert wd.check_merges(FakeGH(routes), SINCE, CFG) == ([], [7])
+
+
+def test_check_merges_reads_the_parent_and_the_merge_commit_of_each_watched_file():
+    routes = _watched_routes("BACKLOG.md", BACKLOG_MD, BACKLOG_MD)
+    gh = FakeGH(routes)
+    wd.check_merges(gh, SINCE, CFG)
+    assert f"contents/BACKLOG.md?ref={D}" in gh.calls and f"contents/BACKLOG.md?ref={M}" in gh.calls
+
+
+def test_check_merges_checks_a_file_renamed_away_from_a_watched_name():
+    # Only previous_filename names BACKLOG.md: after the merge it no longer exists.
+    routes = _watched_routes(
+        "BACKLOG.md",
+        BACKLOG_MD,
+        BACKLOG_MD,
+        files=[{"filename": "docs/old-backlog.md", "previous_filename": "BACKLOG.md"}],
+    )
+    del routes[f"contents/BACKLOG.md?ref={M}"]
+    problems, _ = wd.check_merges(FakeGH(routes), SINCE, CFG)
+    assert problems == ["merges: PR #7: BACKLOG.md was added or removed"]
+
+
+def test_check_merges_reports_every_content_problem_at_once():
+    routes = _watched_routes(
+        "BACKLOG.md",
+        BACKLOG_MD,
+        "x\n",
+        files=[{"filename": "BACKLOG.md"}, {"filename": "pyproject.toml"}, {"filename": "uv.lock"}],
+    )
+    routes.update(
+        _content_routes("pyproject.toml", PYPROJECT, PYPROJECT.replace('"14 days"', '"1 day"'))
+    )
+    routes.update(
+        _content_routes("uv.lock", LOCK, LOCK + _pkg("beta", "2.0", "2026-11-19T00:00:00Z"))
+    )
+    problems, _ = wd.check_merges(FakeGH(routes), SINCE, CFG)
+    assert len(problems) == 3
+    assert all(p.startswith("merges: PR #7: ") for p in problems)
+
+
+def test_a_content_api_error_crashes_rather_than_clearing_the_merge():
+    routes = _watched_routes("BACKLOG.md", BACKLOG_MD, BACKLOG_MD)
+
+    def boom(path):
+        raise gh_api.GitHubError(500, path)
+
+    routes[f"contents/BACKLOG.md?ref={M}"] = boom
+    with pytest.raises(gh_api.GitHubError):
+        wd.check_merges(FakeGH(routes), SINCE, CFG)
+
+
+def test_content_problems_with_no_watched_file_makes_no_calls():
+    gh = FakeGH({})
+    assert wd.content_problems(gh, {"merge_commit_sha": M}, {"README.md", None}, AT) == []
+    assert gh.calls == []
+
+
+def test_audit_merge_prefixes_and_appends_content_problems():
+    pr = {"number": 7, "head": {"sha": A}}
+    out = wd.audit_merge(
+        pr,
+        [],
+        dict(GOOD),
+        [CI_OK, *_wiz()],
+        True,
+        "success",
+        set(),
+        PATTERNS,
+        CFG,
+        content=["boom"],
+    )
+    assert out == ["merges: PR #7: boom"]
+
+
+# --- 2. merges: PR-controlled content never crashes the run (code review) --------------------
+
+
+@pytest.mark.parametrize(
+    "lock",
+    [
+        "a = " + "[" * 5000 + "]" * 5000 + "\n",  # deep enough to exhaust tomllib's recursion
+        "version = 1\npackage = 5\n",
+        _lock(_lock_pkg("x", "1", sdist=OLD_UP)).replace(
+            "[[package]]", "[[package]]\nwheels = 5", 1
+        ),
+    ],
+)
+def test_a_crafted_lock_is_reported_not_raised(lock):
+    problems = wd.lock_problems(None, lock, AT)
+    assert problems and all(isinstance(p, str) for p in problems)
+
+
+def test_a_deeply_nested_pyproject_is_reported_not_raised():
+    deep = "a = " + "[" * 5000 + "]" * 5000 + "\n"
+    assert wd.pyproject_problems(PYPROJECT, deep) == ["pyproject.toml didn't parse"]
+
+
+def _content_gh(answer):
+    return FakeGH({f"commits/{M}": {"parents": [{"sha": D}]}, "contents/*": answer})
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        [{"name": "a", "type": "file"}],  # the path is now a directory: a list comes back
+        {"type": "symlink", "path": "BACKLOG.md", "content": "", "size": 0},
+        {"type": "submodule", "path": "BACKLOG.md"},
+        {  # a symlink the API followed to another file
+            "type": "file",
+            "path": "docs/b.md",
+            "encoding": "base64",
+            "content": base64.b64encode(BACKLOG_MD.encode()).decode(),
+        },
+    ],
+)
+def test_a_watched_path_that_isnt_a_plain_file_is_reported(answer):
+    problems = wd.content_problems(_content_gh(answer), {"merge_commit_sha": M}, {BACKLOG_PATH}, AT)
+    assert problems == [
+        "BACKLOG.md isn't a plain file at that path, so its content can't be checked"
+    ]
+
+
+def test_an_unexpected_error_in_a_check_is_reported_not_raised(monkeypatch):
+    def boom(before, after):
+        raise ZeroDivisionError
+
+    monkeypatch.setattr(wd, "backlog_problems", boom)
+    enc = {"content": base64.b64encode(b"x").decode(), "path": "BACKLOG.md"}
+    problems = wd.content_problems(_content_gh(enc), {"merge_commit_sha": M}, {BACKLOG_PATH}, AT)
+    assert problems == ["BACKLOG.md's content couldn't be checked (ZeroDivisionError)"]
+
+
+def test_a_ledger_exempt_pr_skips_the_content_checks():
+    routes = _merge_routes(
+        GOOD_STATUSES,
+        [CI_OK, *_wiz()],
+        comments=_clean_comments(),
+        files=[{"filename": "uv.lock"}],
+        ledger="| d | merged | #7 | why |\n",
+    )
+    gh = FakeGH(routes)
+    assert wd.check_merges(gh, SINCE, CFG)[0] == []
+    assert not [c for c in gh.calls if c.startswith("contents/uv.lock")]
+
+
+BACKLOG_PATH = "BACKLOG.md"
+
+
+# --- 2. merges: final review cases ---------------------------------------------------------------
+
+
+def test_a_403_from_the_contents_api_is_reported_as_too_large():
+    # GitHub answers 403 "too_large" for files between 1 and 100 MB with the JSON media type.
+    def too_large(path):
+        raise gh_api.GitHubError(403, path)
+
+    gh = FakeGH({f"commits/{M}": {"parents": [{"sha": D}]}, "contents/*": too_large})
+    assert wd.content_problems(gh, {"merge_commit_sha": M}, {"uv.lock"}, AT) == [
+        "uv.lock is over 1 MB or unreadable, so its content can't be checked"
+    ]
+
+
+def test_an_unreadable_ledger_exempts_nothing():
+    def too_large(path):
+        raise gh_api.GitHubError(403, path)
+
+    gh = FakeGH({f"commits/{M}": {"parents": [{"sha": D}]}, "contents/*": too_large})
+    assert wd.ledger_before(gh, {"merge_commit_sha": M}) == ""
+
+
+@pytest.mark.parametrize("value", ["false", "0", '""', "{}"])
+def test_a_package_table_that_isnt_a_list_is_reported(value):
+    assert wd.lock_problems(None, f"version = 1\npackage = {value}\n", AT) == [
+        "uv.lock didn't parse, so its packages' ages can't be checked"
+    ]
+
+
+def test_a_virtual_package_with_another_name_is_not_exempt():
+    lock = _lock(_lock_pkg("sneaky", "1", sdist=NEW_UP, source='{ virtual = "." }'))
+    assert wd.lock_problems(None, lock, AT) == [
+        "uv.lock: sneaky 1 isn't from PyPI, so its age can't be shown"
+    ]
+
+
+def test_a_huge_backlog_is_reported_quickly_not_diffed():
+    # difflib is quadratic on repeated lines: a PR-controlled file mustn't outlast the run.
+    import time
+
+    huge = BACKLOG_MD + "  - x\n" * 5000
+    start = time.monotonic()
+    problems = wd.backlog_problems(huge, huge.replace("- [ ] **1.", "- [x] **1."))
+    assert time.monotonic() - start < 1
+    assert problems == ["BACKLOG.md is over 2000 lines, so its change can't be checked"]

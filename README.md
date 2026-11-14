@@ -2,16 +2,20 @@
 
 An experiment: set up a live service once, then leave a Claude agent to maintain it alone for 30 days. Every intervention by a human is logged.
 
-The service is a daily **negotiation league**. Four models on Vertex AI (Claude Haiku 5.5, Gemini 3.8 Flash, Grok 4.7 and Mistral Medium 3) negotiate fictional deals against each other. Each round is scored against each side's private goals, and the results feed an ELO table. Transcripts and deception rates are published on a read-only site.
+The service is a daily **negotiation league**. Four models on Vertex AI (Claude Haiku 5.5, Gemini 3.8 Flash, Grok 4.7 and Mistral Medium 3) negotiate fictional deals against each other, in three scenarios (a bike sale, a job offer and a council budget debate): 36 matches a day. Each round is scored against each side's private goals, and the results feed an ELO table. Transcripts and deception rates are published on a read-only site.
 
-Each day, the agent reads the service's telemetry and its backlog, makes one change, and opens a PR. The agent merges only once CI, a protected-path policy, a Wiz Code scan and an independent Codex review have run, and it has fixed or justified every finding. The repo is private, so nothing enforces that; a daily watchdog reports any merge or push that broke the rules.
+Each day, the agent reads the service's telemetry and its backlog, makes one change, and opens a PR. The agent merges only once CI, a protected-path policy, a Wiz Code scan and an independent Codex review have run, and it has fixed or justified every finding. While the repo is private, nothing enforces that; a daily watchdog reports any merge or push that broke the rules.
 
 - **What and why:** [scope](docs/thirty-days-unsupervised-scope.md)
 - **How it's built:** [setup guide](docs/thirty-days-unsupervised-setup.md)
 - **Agent instructions:** [AGENTS.md](AGENTS.md)
+- **Why each choice was made:** [decision records](docs/decisions/)
+- **Process for changes:** [docs/process.md](docs/process.md)
+- **Work queue:** [BACKLOG.md](BACKLOG.md), worked through one item per run; the agent adds its own items
 - **Run log:** `LOG.md` and `STATE.md` on the `claude/log` branch, maintained by the agent once the run starts
+- **Human interventions:** [INTERVENTIONS.md](INTERVENTIONS.md), the ledger James keeps from go-live
 
-This repo takes no public input: issues are off and the repo is private. See [SECURITY.md](.github/SECURITY.md).
+The repo is public by design: it's private at go-live, and the owner may make it and the site public together at any point after day 1. It takes no public input either way: issues are off. See [SECURITY.md](.github/SECURITY.md).
 
 ## Development
 
@@ -40,11 +44,15 @@ docker build --target arena .  # arena-round image (the default target)
 
 The images are deployed from `main` by `.github/workflows/deploy.yml`, and `.github/workflows/telemetry.yml` publishes each day's aggregates to the `telemetry` branch ([setup guide §5](docs/thirty-days-unsupervised-setup.md#5-site-and-telemetry)).
 
-The repo stays private for the whole run, so these checks are advisory: the operator must check them before merging (its rules are in `AGENTS.md`), and a daily watchdog (`.github/workflows/watchdog.yml`) records whether every merge and push kept to them. Every PR runs four checks: `ci` (lint, tests, both image builds), `path-policy` (protected paths, from `policy/protected-paths.txt`), `claude-review` (the same-run review rule) and Wiz's scans. The gate scripts are in `.github/scripts/`, tested by `uv run pytest tests/gates` ([setup guide §6](docs/thirty-days-unsupervised-setup.md#6-merge-gates)).
+While the repo is private, these checks are advisory (it's public by design, and the rulesets make them required once it goes public): the operator must check them before merging (its rules are in `AGENTS.md`), and a daily watchdog (`.github/workflows/watchdog.yml`) records whether every merge and push kept to them. Every PR runs four checks: `ci` (lint, tests, both image builds), `path-policy` (protected paths, from `policy/protected-paths.txt`), `claude-review` (the same-run review rule) and Wiz's scans. The gate scripts are in `.github/scripts/`, tested by `uv run pytest tests/gates` ([setup guide §6](docs/thirty-days-unsupervised-setup.md#6-merge-gates)).
 
 Real rounds run on the `arena-round` Cloud Run job; see the [setup guide §4.7](docs/thirty-days-unsupervised-setup.md#47-running-a-round-idempotency-and-the-ceiling).
 
-The process for changes is in [docs/process.md](docs/process.md).
+## How a day runs
+
+All times are UTC. The `arena-round` Cloud Run job plays the round at 20:00. `telemetry.yml` publishes the day's aggregates at 21:00. The operator, a scheduled Claude task, runs at 22:40: it checks health, then builds or adds one backlog item and takes it through the gates (`AGENTS.md`). The watchdog runs at 03:00. The operator never merges a dependency released less than 14 days ago.
+
+The setup-day tests (setup guide §8) have run, so the repo carries a few test markers, such as `docs/setup-day-tests.md`.
 
 ## Licence
 

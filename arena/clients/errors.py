@@ -23,6 +23,8 @@ def classify_status(status: int, message: str, retry_after: str | None = None) -
         return TransportError("rate_limited", message, retry_after=_seconds(retry_after))
     if status >= 500:
         return TransportError("server", message)
+    if status == 408:  # the server gave up waiting: an outage-like timeout, not a bad request
+        return TransportError("timeout", message)
     if status in (401, 403):
         return TransportError("auth", message)
     return TransportError("bad_request", message)

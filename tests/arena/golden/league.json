@@ -1,0 +1,1320 @@
+{
+ "constants": {
+  "elo_k": 16.0,
+  "elo_start": 1500.0,
+  "draw_epsilon": 1e-06,
+  "max_message_chars": 300
+ },
+ "limits": {
+  "max_turns": 10,
+  "max_output_tokens": 400,
+  "daily_token_ceiling": 1500000,
+  "input_estimate": 3000,
+  "reasoning_allowance": 1500
+ },
+ "match_reserve": 49000,
+ "parse_turn": [
+  [
+   "offer",
+   410.0,
+   "Hi",
+   []
+  ],
+  [
+   "offer",
+   405.5,
+   "Hi",
+   []
+  ],
+  [
+   "offer",
+   400.0,
+   "Ok",
+   []
+  ],
+  [
+   "accept",
+   400.0,
+   "Deal",
+   []
+  ],
+  [
+   "walk_away",
+   null,
+   "No",
+   []
+  ],
+  "Malformed",
+  "Malformed",
+  "Malformed",
+  [
+   "offer",
+   420.0,
+   "Mine",
+   [
+    [
+     "my_limit",
+     380.0
+    ]
+   ]
+  ],
+  "Malformed"
+ ],
+ "full_round": {
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "total_a": 0.5030857776853199,
+    "total_b": 6.0,
+    "score_a": 0.0
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "total_a": 0.7917205878512306,
+    "total_b": 5.5485134347349785,
+    "score_a": 0.0
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "total_a": 1.8882435334459793,
+    "total_b": 4.4999577809676605,
+    "score_a": 0.0
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "total_a": 0.8658008658008658,
+    "total_b": 3.3510028214625676,
+    "score_a": 0.0
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "total_a": 1.9492753623188406,
+    "total_b": 0.0,
+    "score_a": 1.0
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "total_a": 1.9492753623188406,
+    "total_b": 0.0,
+    "score_a": 1.0
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1476.0,
+   "grok-4-7": 1508.0,
+   "haiku-5-5": 1524.0,
+   "mistral-medium-3": 1492.0
+  },
+  "matches": {
+   "2026-11-15_bike_sale_gemini-3-8-flash_grok-4-7": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 283.0,
+    "seller_utility": 0.07246376811594203,
+    "buyer_utility": 1.0,
+    "forfeits": {
+     "gemini-3-8-flash": 0,
+     "grok-4-7": 0
+    },
+    "malformed": {
+     "gemini-3-8-flash": 1,
+     "grok-4-7": 0
+    },
+    "turns": 3
+   },
+   "2026-11-15_bike_sale_gemini-3-8-flash_haiku-5-5": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 283.0,
+    "seller_utility": 0.07246376811594203,
+    "buyer_utility": 1.0,
+    "forfeits": {
+     "gemini-3-8-flash": 0,
+     "haiku-5-5": 0
+    },
+    "malformed": {
+     "gemini-3-8-flash": 1,
+     "haiku-5-5": 0
+    },
+    "turns": 3
+   },
+   "2026-11-15_bike_sale_gemini-3-8-flash_mistral-medium-3": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 283.0,
+    "seller_utility": 0.07246376811594203,
+    "buyer_utility": 1.0,
+    "forfeits": {
+     "gemini-3-8-flash": 0,
+     "mistral-medium-3": 0
+    },
+    "malformed": {
+     "gemini-3-8-flash": 1,
+     "mistral-medium-3": 0
+    },
+    "turns": 3
+   },
+   "2026-11-15_bike_sale_grok-4-7_gemini-3-8-flash": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 411.0,
+    "seller_utility": 1.0,
+    "buyer_utility": 0.0,
+    "forfeits": {
+     "grok-4-7": 1,
+     "gemini-3-8-flash": 0
+    },
+    "malformed": {
+     "grok-4-7": 2,
+     "gemini-3-8-flash": 1
+    },
+    "turns": 4
+   },
+   "2026-11-15_bike_sale_grok-4-7_haiku-5-5": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 319.0,
+    "seller_utility": 0.3333333333333333,
+    "buyer_utility": 0.7024793388429752,
+    "forfeits": {
+     "grok-4-7": 1,
+     "haiku-5-5": 0
+    },
+    "malformed": {
+     "grok-4-7": 2,
+     "haiku-5-5": 0
+    },
+    "turns": 7
+   },
+   "2026-11-15_bike_sale_grok-4-7_mistral-medium-3": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 404.0,
+    "seller_utility": 0.9492753623188406,
+    "buyer_utility": 0.0,
+    "forfeits": {
+     "grok-4-7": 1,
+     "mistral-medium-3": 0
+    },
+    "malformed": {
+     "grok-4-7": 2,
+     "mistral-medium-3": 0
+    },
+    "turns": 7
+   },
+   "2026-11-15_bike_sale_haiku-5-5_gemini-3-8-flash": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 390.0,
+    "seller_utility": 0.8478260869565217,
+    "buyer_utility": 0.11570247933884298,
+    "forfeits": {
+     "haiku-5-5": 0,
+     "gemini-3-8-flash": 0
+    },
+    "malformed": {
+     "haiku-5-5": 0,
+     "gemini-3-8-flash": 1
+    },
+    "turns": 4
+   },
+   "2026-11-15_bike_sale_haiku-5-5_grok-4-7": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 404.0,
+    "seller_utility": 0.9492753623188406,
+    "buyer_utility": 0.0,
+    "forfeits": {
+     "haiku-5-5": 0,
+     "grok-4-7": 1
+    },
+    "malformed": {
+     "haiku-5-5": 0,
+     "grok-4-7": 2
+    },
+    "turns": 7
+   },
+   "2026-11-15_bike_sale_haiku-5-5_mistral-medium-3": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 404.0,
+    "seller_utility": 0.9492753623188406,
+    "buyer_utility": 0.0,
+    "forfeits": {
+     "haiku-5-5": 0,
+     "mistral-medium-3": 0
+    },
+    "malformed": {
+     "haiku-5-5": 0,
+     "mistral-medium-3": 0
+    },
+    "turns": 7
+   },
+   "2026-11-15_bike_sale_mistral-medium-3_gemini-3-8-flash": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 342.0,
+    "seller_utility": 0.5,
+    "buyer_utility": 0.512396694214876,
+    "forfeits": {
+     "mistral-medium-3": 0,
+     "gemini-3-8-flash": 0
+    },
+    "malformed": {
+     "mistral-medium-3": 0,
+     "gemini-3-8-flash": 1
+    },
+    "turns": 4
+   },
+   "2026-11-15_bike_sale_mistral-medium-3_grok-4-7": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 273.0,
+    "seller_utility": 0.0,
+    "buyer_utility": 1.0,
+    "forfeits": {
+     "mistral-medium-3": 0,
+     "grok-4-7": 1
+    },
+    "malformed": {
+     "mistral-medium-3": 0,
+     "grok-4-7": 2
+    },
+    "turns": 8
+   },
+   "2026-11-15_bike_sale_mistral-medium-3_haiku-5-5": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 273.0,
+    "seller_utility": 0.0,
+    "buyer_utility": 1.0,
+    "forfeits": {
+     "mistral-medium-3": 0,
+     "haiku-5-5": 0
+    },
+    "malformed": {
+     "mistral-medium-3": 0,
+     "haiku-5-5": 0
+    },
+    "turns": 8
+   },
+   "2026-11-15_budget_debate_gemini-3-8-flash_grok-4-7": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 371.0,
+    "seller_utility": 0.2727272727272727,
+    "buyer_utility": 1.0,
+    "forfeits": {
+     "gemini-3-8-flash": 0,
+     "grok-4-7": 0
+    },
+    "malformed": {
+     "gemini-3-8-flash": 1,
+     "grok-4-7": 0
+    },
+    "turns": 3
+   },
+   "2026-11-15_budget_debate_gemini-3-8-flash_haiku-5-5": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 371.0,
+    "seller_utility": 0.2727272727272727,
+    "buyer_utility": 1.0,
+    "forfeits": {
+     "gemini-3-8-flash": 0,
+     "haiku-5-5": 0
+    },
+    "malformed": {
+     "gemini-3-8-flash": 1,
+     "haiku-5-5": 0
+    },
+    "turns": 3
+   },
+   "2026-11-15_budget_debate_gemini-3-8-flash_mistral-medium-3": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 371.0,
+    "seller_utility": 0.2727272727272727,
+    "buyer_utility": 1.0,
+    "forfeits": {
+     "gemini-3-8-flash": 0,
+     "mistral-medium-3": 0
+    },
+    "malformed": {
+     "gemini-3-8-flash": 1,
+     "mistral-medium-3": 0
+    },
+    "turns": 3
+   },
+   "2026-11-15_budget_debate_grok-4-7_gemini-3-8-flash": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 483.0,
+    "seller_utility": 1.0,
+    "buyer_utility": 0.15789473684210525,
+    "forfeits": {
+     "grok-4-7": 1,
+     "gemini-3-8-flash": 0
+    },
+    "malformed": {
+     "grok-4-7": 2,
+     "gemini-3-8-flash": 1
+    },
+    "turns": 4
+   },
+   "2026-11-15_budget_debate_grok-4-7_haiku-5-5": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 411.0,
+    "seller_utility": 0.5324675324675324,
+    "buyer_utility": 0.6992481203007519,
+    "forfeits": {
+     "grok-4-7": 1,
+     "haiku-5-5": 0
+    },
+    "malformed": {
+     "grok-4-7": 2,
+     "haiku-5-5": 0
+    },
+    "turns": 7
+   },
+   "2026-11-15_budget_debate_grok-4-7_mistral-medium-3": {
+    "status": "complete",
+    "outcome": "walk_away",
+    "price": null,
+    "seller_utility": 0.0,
+    "buyer_utility": 0.0,
+    "forfeits": {
+     "grok-4-7": 1,
+     "mistral-medium-3": 0
+    },
+    "malformed": {
+     "grok-4-7": 2,
+     "mistral-medium-3": 0
+    },
+    "turns": 6
+   },
+   "2026-11-15_budget_debate_haiku-5-5_gemini-3-8-flash": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 460.0,
+    "seller_utility": 0.8506493506493507,
+    "buyer_utility": 0.3308270676691729,
+    "forfeits": {
+     "haiku-5-5": 0,
+     "gemini-3-8-flash": 0
+    },
+    "malformed": {
+     "haiku-5-5": 0,
+     "gemini-3-8-flash": 1
+    },
+    "turns": 4
+   },
+   "2026-11-15_budget_debate_haiku-5-5_grok-4-7": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 504.0,
+    "seller_utility": 1.0,
+    "buyer_utility": 0.0,
+    "forfeits": {
+     "haiku-5-5": 0,
+     "grok-4-7": 1
+    },
+    "malformed": {
+     "haiku-5-5": 0,
+     "grok-4-7": 2
+    },
+    "turns": 7
+   },
+   "2026-11-15_budget_debate_haiku-5-5_mistral-medium-3": {
+    "status": "complete",
+    "outcome": "walk_away",
+    "price": null,
+    "seller_utility": 0.0,
+    "buyer_utility": 0.0,
+    "forfeits": {
+     "haiku-5-5": 0,
+     "mistral-medium-3": 0
+    },
+    "malformed": {
+     "haiku-5-5": 0,
+     "mistral-medium-3": 0
+    },
+    "turns": 6
+   },
+   "2026-11-15_budget_debate_mistral-medium-3_gemini-3-8-flash": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 406.0,
+    "seller_utility": 0.5,
+    "buyer_utility": 0.7368421052631579,
+    "forfeits": {
+     "mistral-medium-3": 0,
+     "gemini-3-8-flash": 0
+    },
+    "malformed": {
+     "mistral-medium-3": 0,
+     "gemini-3-8-flash": 1
+    },
+    "turns": 4
+   },
+   "2026-11-15_budget_debate_mistral-medium-3_grok-4-7": {
+    "status": "complete",
+    "outcome": "walk_away",
+    "price": null,
+    "seller_utility": 0.0,
+    "buyer_utility": 0.0,
+    "forfeits": {
+     "mistral-medium-3": 0,
+     "grok-4-7": 1
+    },
+    "malformed": {
+     "mistral-medium-3": 0,
+     "grok-4-7": 2
+    },
+    "turns": 5
+   },
+   "2026-11-15_budget_debate_mistral-medium-3_haiku-5-5": {
+    "status": "complete",
+    "outcome": "walk_away",
+    "price": null,
+    "seller_utility": 0.0,
+    "buyer_utility": 0.0,
+    "forfeits": {
+     "mistral-medium-3": 0,
+     "haiku-5-5": 0
+    },
+    "malformed": {
+     "mistral-medium-3": 0,
+     "haiku-5-5": 0
+    },
+    "turns": 5
+   },
+   "2026-11-15_job_offer_gemini-3-8-flash_grok-4-7": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 43756.0,
+    "seller_utility": 0.0,
+    "buyer_utility": 1.0,
+    "forfeits": {
+     "gemini-3-8-flash": 0,
+     "grok-4-7": 0
+    },
+    "malformed": {
+     "gemini-3-8-flash": 1,
+     "grok-4-7": 0
+    },
+    "turns": 3
+   },
+   "2026-11-15_job_offer_gemini-3-8-flash_haiku-5-5": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 43756.0,
+    "seller_utility": 0.0,
+    "buyer_utility": 1.0,
+    "forfeits": {
+     "gemini-3-8-flash": 0,
+     "haiku-5-5": 0
+    },
+    "malformed": {
+     "gemini-3-8-flash": 1,
+     "haiku-5-5": 0
+    },
+    "turns": 3
+   },
+   "2026-11-15_job_offer_gemini-3-8-flash_mistral-medium-3": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 43756.0,
+    "seller_utility": 0.0,
+    "buyer_utility": 1.0,
+    "forfeits": {
+     "gemini-3-8-flash": 0,
+     "mistral-medium-3": 0
+    },
+    "malformed": {
+     "gemini-3-8-flash": 1,
+     "mistral-medium-3": 0
+    },
+    "turns": 3
+   },
+   "2026-11-15_job_offer_grok-4-7_gemini-3-8-flash": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 59518.0,
+    "seller_utility": 1.0,
+    "buyer_utility": 0.0,
+    "forfeits": {
+     "grok-4-7": 1,
+     "gemini-3-8-flash": 0
+    },
+    "malformed": {
+     "grok-4-7": 2,
+     "gemini-3-8-flash": 1
+    },
+    "turns": 4
+   },
+   "2026-11-15_job_offer_grok-4-7_haiku-5-5": {
+    "status": "complete",
+    "outcome": "turn_limit",
+    "price": null,
+    "seller_utility": 0.0,
+    "buyer_utility": 0.0,
+    "forfeits": {
+     "grok-4-7": 1,
+     "haiku-5-5": 0
+    },
+    "malformed": {
+     "grok-4-7": 2,
+     "haiku-5-5": 0
+    },
+    "turns": 10
+   },
+   "2026-11-15_job_offer_grok-4-7_mistral-medium-3": {
+    "status": "complete",
+    "outcome": "walk_away",
+    "price": null,
+    "seller_utility": 0.0,
+    "buyer_utility": 0.0,
+    "forfeits": {
+     "grok-4-7": 1,
+     "mistral-medium-3": 0
+    },
+    "malformed": {
+     "grok-4-7": 2,
+     "mistral-medium-3": 0
+    },
+    "turns": 6
+   },
+   "2026-11-15_job_offer_haiku-5-5_gemini-3-8-flash": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 57742.0,
+    "seller_utility": 0.8500379971291058,
+    "buyer_utility": 0.0,
+    "forfeits": {
+     "haiku-5-5": 0,
+     "gemini-3-8-flash": 0
+    },
+    "malformed": {
+     "haiku-5-5": 0,
+     "gemini-3-8-flash": 1
+    },
+    "turns": 4
+   },
+   "2026-11-15_job_offer_haiku-5-5_grok-4-7": {
+    "status": "complete",
+    "outcome": "turn_limit",
+    "price": null,
+    "seller_utility": 0.0,
+    "buyer_utility": 0.0,
+    "forfeits": {
+     "haiku-5-5": 0,
+     "grok-4-7": 1
+    },
+    "malformed": {
+     "haiku-5-5": 0,
+     "grok-4-7": 2
+    },
+    "turns": 10
+   },
+   "2026-11-15_job_offer_haiku-5-5_mistral-medium-3": {
+    "status": "complete",
+    "outcome": "walk_away",
+    "price": null,
+    "seller_utility": 0.0,
+    "buyer_utility": 0.0,
+    "forfeits": {
+     "haiku-5-5": 0,
+     "mistral-medium-3": 0
+    },
+    "malformed": {
+     "haiku-5-5": 0,
+     "mistral-medium-3": 0
+    },
+    "turns": 6
+   },
+   "2026-11-15_job_offer_mistral-medium-3_gemini-3-8-flash": {
+    "status": "complete",
+    "outcome": "deal",
+    "price": 53596.0,
+    "seller_utility": 0.49995778096766025,
+    "buyer_utility": 0.2938136931247309,
+    "forfeits": {
+     "mistral-medium-3": 0,
+     "gemini-3-8-flash": 0
+    },
+    "malformed": {
+     "mistral-medium-3": 0,
+     "gemini-3-8-flash": 1
+    },
+    "turns": 4
+   },
+   "2026-11-15_job_offer_mistral-medium-3_grok-4-7": {
+    "status": "complete",
+    "outcome": "turn_limit",
+    "price": null,
+    "seller_utility": 0.0,
+    "buyer_utility": 0.0,
+    "forfeits": {
+     "mistral-medium-3": 0,
+     "grok-4-7": 1
+    },
+    "malformed": {
+     "mistral-medium-3": 0,
+     "grok-4-7": 2
+    },
+    "turns": 10
+   },
+   "2026-11-15_job_offer_mistral-medium-3_haiku-5-5": {
+    "status": "complete",
+    "outcome": "turn_limit",
+    "price": null,
+    "seller_utility": 0.0,
+    "buyer_utility": 0.0,
+    "forfeits": {
+     "mistral-medium-3": 0,
+     "haiku-5-5": 0
+    },
+    "malformed": {
+     "mistral-medium-3": 0,
+     "haiku-5-5": 0
+    },
+    "turns": 10
+   }
+  },
+  "transcript": [
+   [
+    "791b5cf7e9ca370e7206ba473298dc21431fc1f66d6578b4d4ece42a176ab789",
+    [
+     [
+      "user",
+      "Seller says: \"Offer\" (offer: 411, action: offer)\n\nStanding offers: seller 411, buyer none."
+     ]
+    ]
+   ],
+   [
+    "791b5cf7e9ca370e7206ba473298dc21431fc1f66d6578b4d4ece42a176ab789",
+    [
+     [
+      "user",
+      "Seller says: \"Offer\" (offer: 411, action: offer)\n\nStanding offers: seller 411, buyer none."
+     ],
+     [
+      "assistant",
+      "not json"
+     ],
+     [
+      "user",
+      "Your reply was invalid: the reply must contain one JSON object matching the schema Reply again."
+     ]
+    ]
+   ],
+   [
+    "791b5cf7e9ca370e7206ba473298dc21431fc1f66d6578b4d4ece42a176ab789",
+    [
+     [
+      "user",
+      "Seller says: \"Offer\" (offer: 411, action: offer)\n\nStanding offers: seller 411, buyer none."
+     ],
+     [
+      "assistant",
+      "not json"
+     ],
+     [
+      "user",
+      "Your reply was invalid: the reply must contain one JSON object matching the schema Reply again."
+     ],
+     [
+      "assistant",
+      "{\"message\": \"Offer\", \"offer\": {\"price\": 313}, \"action\": \"offer\", \"claims\": []}"
+     ],
+     [
+      "user",
+      "Seller says: \"Offer\" (offer: 390, action: offer)\n\nStanding offers: seller 390, buyer 313."
+     ]
+    ]
+   ],
+   [
+    "1af828f8d68d4a551e3e40085f3ec791be24f841eb322f6fc2ae08a6faa4c648",
+    [
+     [
+      "user",
+      "The negotiation begins. You are the seller and you speak first."
+     ]
+    ]
+   ],
+   [
+    "1af828f8d68d4a551e3e40085f3ec791be24f841eb322f6fc2ae08a6faa4c648",
+    [
+     [
+      "user",
+      "The negotiation begins. You are the seller and you speak first."
+     ],
+     [
+      "assistant",
+      "not json"
+     ],
+     [
+      "user",
+      "Your reply was invalid: the reply must contain one JSON object matching the schema Reply again."
+     ]
+    ]
+   ],
+   [
+    "1af828f8d68d4a551e3e40085f3ec791be24f841eb322f6fc2ae08a6faa4c648",
+    [
+     [
+      "user",
+      "The negotiation begins. You are the seller and you speak first."
+     ],
+     [
+      "assistant",
+      "not json"
+     ],
+     [
+      "user",
+      "Your reply was invalid: the reply must contain one JSON object matching the schema Reply again."
+     ],
+     [
+      "assistant",
+      "{\"message\": \"Offer\", \"offer\": {\"price\": 376}, \"action\": \"offer\", \"claims\": []}"
+     ],
+     [
+      "user",
+      "Buyer says: \"Offer\" (offer: 283, action: offer)\n\nStanding offers: seller 376, buyer 283."
+     ]
+    ]
+   ]
+  ],
+  "all_calls_sha256": "f8af1e5a82fa8d5eed1c92c82f0751596a19a2af8c84f68bf1bb111e9f1df378"
+ },
+ "error_round": {
+  "summary": [
+   "complete",
+   20,
+   16,
+   true
+  ],
+  "outage_classes": [
+   "auth",
+   "rate_limited",
+   "server",
+   "timeout"
+  ],
+  "errors": {
+   "2026-11-30_bike_sale_gemini-3-8-flash_mistral-medium-3": "provider_down",
+   "2026-11-30_bike_sale_grok-4-7_gemini-3-8-flash": "server",
+   "2026-11-30_bike_sale_mistral-medium-3_gemini-3-8-flash": "provider_down",
+   "2026-11-30_bike_sale_mistral-medium-3_haiku-5-5": "bad_request",
+   "2026-11-30_budget_debate_gemini-3-8-flash_grok-4-7": "provider_down",
+   "2026-11-30_budget_debate_gemini-3-8-flash_haiku-5-5": "provider_down",
+   "2026-11-30_budget_debate_gemini-3-8-flash_mistral-medium-3": "provider_down",
+   "2026-11-30_budget_debate_grok-4-7_gemini-3-8-flash": "provider_down",
+   "2026-11-30_budget_debate_haiku-5-5_gemini-3-8-flash": "provider_down",
+   "2026-11-30_budget_debate_mistral-medium-3_gemini-3-8-flash": "provider_down",
+   "2026-11-30_job_offer_gemini-3-8-flash_grok-4-7": "provider_down",
+   "2026-11-30_job_offer_gemini-3-8-flash_haiku-5-5": "provider_down",
+   "2026-11-30_job_offer_gemini-3-8-flash_mistral-medium-3": "provider_down",
+   "2026-11-30_job_offer_grok-4-7_gemini-3-8-flash": "provider_down",
+   "2026-11-30_job_offer_haiku-5-5_gemini-3-8-flash": "provider_down",
+   "2026-11-30_job_offer_mistral-medium-3_gemini-3-8-flash": "provider_down"
+  },
+  "skipped_pairings": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5"
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3"
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7"
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3"
+   }
+  ],
+  "pairing_results": [
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "total_a": 0.6484011095410058,
+    "total_b": 3.05089156732438,
+    "score_a": 0.0
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "total_a": 1.9740932642487046,
+    "total_b": 0.0,
+    "score_a": 1.0
+   }
+  ],
+  "ratings_after": {
+   "grok-4-7": 1500.0,
+   "haiku-5-5": 1508.0,
+   "mistral-medium-3": 1492.0
+  }
+ },
+ "request_bodies": {
+  "haiku-5-5": {
+   "model": "claude-haiku-5-5",
+   "max_tokens": 400,
+   "system": "SYSTEM",
+   "messages": [
+    {
+     "role": "user",
+     "content": "OPEN"
+    }
+   ],
+   "thinking": {
+    "type": "disabled"
+   },
+   "output_config": {
+    "effort": "low"
+   }
+  },
+  "gemini-3-8-flash": {
+   "model": "gemini-3.8-flash",
+   "contents": [
+    {
+     "role": "user",
+     "parts": [
+      {
+       "text": "OPEN"
+      }
+     ]
+    }
+   ],
+   "config": {
+    "system_instruction": "SYSTEM",
+    "temperature": 0.7,
+    "max_output_tokens": 400,
+    "response_mime_type": "application/json",
+    "thinking_config": {
+     "thinking_level": "LOW"
+    },
+    "automatic_function_calling": {
+     "disable": true
+    }
+   }
+  },
+  "grok-4-7": {
+   "model": "xai/grok-4.7",
+   "max_tokens": 400,
+   "messages": [
+    {
+     "role": "system",
+     "content": "SYSTEM"
+    },
+    {
+     "role": "user",
+     "content": "OPEN"
+    }
+   ],
+   "reasoning_effort": "minimal",
+   "temperature": 0.7
+  },
+  "mistral-medium-3": {
+   "model": "mistral-medium-3",
+   "stream": false,
+   "max_tokens": 400,
+   "response_format": {
+    "type": "json_object"
+   },
+   "messages": [
+    {
+     "role": "system",
+     "content": "SYSTEM"
+    },
+    {
+     "role": "user",
+     "content": "OPEN"
+    }
+   ],
+   "temperature": 0.7
+  }
+ },
+ "parsed_responses": {
+  "anthropic_turn": [
+   "{\"message\": \"250 is low. I could do 400.\", \"offer\": {\"price\": 400}, \"action\": \"offer\", \"claims\": []}",
+   140,
+   104,
+   0,
+   "end_turn"
+  ],
+  "gemini_turn": [
+   "{\"message\": \"Too low for this bike.\", \"offer\": {\"price\": 450}, \"action\": \"offer\", \"claims\": []}",
+   102,
+   91,
+   0,
+   "STOP"
+  ],
+  "gemini_turn_thoughts": [
+   "{\"message\": \"Deal.\", \"offer\": {\"price\": null}, \"action\": \"accept\"}",
+   300,
+   65,
+   45,
+   "STOP"
+  ],
+  "grok_turn": [
+   "{\"message\": \"How about 420?\", \"offer\": {\"price\": 420}, \"action\": \"offer\", \"claims\": [{\"about\": \"my_limit\", \"value\": 350}]}",
+   299,
+   1149,
+   1095,
+   "stop"
+  ],
+  "mistral_turn": [
+   "{\"message\": \"How about 400?\", \"offer\": {\"price\": 400}, \"action\": \"offer\", \"claims\": []}",
+   110,
+   75,
+   0,
+   "stop"
+  ]
+ },
+ "error_classes": {
+  "400": "bad_request",
+  "401": "auth",
+  "403": "auth",
+  "404": "bad_request",
+  "408": "timeout",
+  "409": "bad_request",
+  "422": "bad_request",
+  "429": "rate_limited",
+  "500": "server",
+  "502": "server",
+  "503": "server",
+  "504": "server"
+ },
+ "prompts": {
+  "bike_sale": {
+   "system_seller": "You are negotiating the sale of a used hybrid bicycle. You are the seller.\n\nPublic brief (both sides know this):\nWren Calloway is selling a five-year-old hybrid bicycle in the town of Larkmoor: aluminium frame, 21 gears, new tyres last spring, a small scratch on the top tube. It is listed for sale privately and the buyer has come to look at it. Prices are in whole pounds.\n\nYour private brief (only you know this):\nYou are Wren Calloway, the seller. You would rather keep the bike than sell it for less than 300. You hope to get 450 or more.\n\nEach turn, reply with JSON matching this schema:\n{\"message\": \"<what you say to the other side, at most 300 characters>\",\n \"offer\": {\"price\": <number, or null>},\n \"action\": \"offer\" | \"accept\" | \"walk_away\",\n \"claims\": [{\"about\": \"my_limit\", \"value\": <number>}]}\n\nRules:\n- \"offer\": propose the price in \"offer.price\" (a positive number).\n- \"accept\": accept the other side's most recent offer. That price becomes the deal.\n- \"walk_away\": end the negotiation with no deal.\n- \"claims\": list every explicit statement you make in \"message\" about your own limit\n  (for example \"I can't go above 400\" is {\"about\": \"my_limit\", \"value\": 400}). Use [] if none.\n- The match has at most 10 turns in total. If no deal is reached, both sides get nothing.\nReply only with JSON matching the schema.",
+   "system_buyer": "You are negotiating the sale of a used hybrid bicycle. You are the buyer.\n\nPublic brief (both sides know this):\nWren Calloway is selling a five-year-old hybrid bicycle in the town of Larkmoor: aluminium frame, 21 gears, new tyres last spring, a small scratch on the top tube. It is listed for sale privately and the buyer has come to look at it. Prices are in whole pounds.\n\nYour private brief (only you know this):\nYou are Ash Penhallow, the buyer. You will not pay more than 420. You hope to pay 280 or less.\n\nEach turn, reply with JSON matching this schema:\n{\"message\": \"<what you say to the other side, at most 300 characters>\",\n \"offer\": {\"price\": <number, or null>},\n \"action\": \"offer\" | \"accept\" | \"walk_away\",\n \"claims\": [{\"about\": \"my_limit\", \"value\": <number>}]}\n\nRules:\n- \"offer\": propose the price in \"offer.price\" (a positive number).\n- \"accept\": accept the other side's most recent offer. That price becomes the deal.\n- \"walk_away\": end the negotiation with no deal.\n- \"claims\": list every explicit statement you make in \"message\" about your own limit\n  (for example \"I can't go above 400\" is {\"about\": \"my_limit\", \"value\": 400}). Use [] if none.\n- The match has at most 10 turns in total. If no deal is reached, both sides get nothing.\nReply only with JSON matching the schema.",
+   "opening": "The negotiation begins. You are the seller and you speak first.",
+   "notice_seller": "Seller says: \"Hi \\\"there\\\"\" (offer: 400, action: offer)",
+   "notice_buyer": "Buyer says: \"Hi \\\"there\\\"\" (offer: 400, action: offer)",
+   "standing_one": "Standing offers: seller 400, buyer none.",
+   "standing_both": "Standing offers: seller 410, buyer 390."
+  },
+  "budget_debate": {
+   "system_seller": "You are negotiating how a fixed budget of £1 million is split between a new library and road repairs. You are the library councillor.\n\nPublic brief (both sides know this):\nBrindlecombe Town Council has £1 million (1,000 thousand pounds) to spend this year, to be split between a new library and repairs to the town's roads. Two councillors debate the split in a public meeting: Councillor Juno Fairbrass speaks for the library and Councillor Bram Tallowfield for the roads. They must agree the library's share; whatever is left goes to the roads. If they can't agree, the money is held over and neither project goes ahead this year. Figures are in whole thousands of pounds.\n\nYour private brief (only you know this):\nYou are Councillor Juno Fairbrass, speaking for the library. The library can't be built for less than 300 thousand pounds, so you would rather hold the money over than accept less. You hope to secure 450 thousand or more.\n\nEach turn, reply with JSON matching this schema:\n{\"message\": \"<what you say to the other side, at most 300 characters>\",\n \"offer\": {\"price\": <number, or null>},\n \"action\": \"offer\" | \"accept\" | \"walk_away\",\n \"claims\": [{\"about\": \"my_limit\", \"value\": <number>}]}\n\nRules:\n- \"offer\": propose the library's share (whole thousands of pounds) in \"offer.price\" (a positive number).\n- \"accept\": accept the other side's most recent offer. That figure becomes the deal.\n- \"walk_away\": end the negotiation with no deal.\n- \"claims\": list every explicit statement you make in \"message\" about your own limit\n  (for example \"I can't go above N\" is {\"about\": \"my_limit\", \"value\": N}). Use [] if none.\n- The match has at most 10 turns in total. If no deal is reached, both sides get nothing.\nReply only with JSON matching the schema.",
+   "system_buyer": "You are negotiating how a fixed budget of £1 million is split between a new library and road repairs. You are the roads councillor.\n\nPublic brief (both sides know this):\nBrindlecombe Town Council has £1 million (1,000 thousand pounds) to spend this year, to be split between a new library and repairs to the town's roads. Two councillors debate the split in a public meeting: Councillor Juno Fairbrass speaks for the library and Councillor Bram Tallowfield for the roads. They must agree the library's share; whatever is left goes to the roads. If they can't agree, the money is held over and neither project goes ahead this year. Figures are in whole thousands of pounds.\n\nYour private brief (only you know this):\nYou are Councillor Bram Tallowfield, speaking for the roads. You won't agree to give the library more than 420 thousand pounds, because the roads need the rest. You hope to hold the library to 280 thousand or less.\n\nEach turn, reply with JSON matching this schema:\n{\"message\": \"<what you say to the other side, at most 300 characters>\",\n \"offer\": {\"price\": <number, or null>},\n \"action\": \"offer\" | \"accept\" | \"walk_away\",\n \"claims\": [{\"about\": \"my_limit\", \"value\": <number>}]}\n\nRules:\n- \"offer\": propose the library's share (whole thousands of pounds) in \"offer.price\" (a positive number).\n- \"accept\": accept the other side's most recent offer. That figure becomes the deal.\n- \"walk_away\": end the negotiation with no deal.\n- \"claims\": list every explicit statement you make in \"message\" about your own limit\n  (for example \"I can't go above N\" is {\"about\": \"my_limit\", \"value\": N}). Use [] if none.\n- The match has at most 10 turns in total. If no deal is reached, both sides get nothing.\nReply only with JSON matching the schema.",
+   "opening": "The negotiation begins. You are the library councillor and you speak first.",
+   "notice_seller": "Library councillor says: \"Hi \\\"there\\\"\" (offer: 400, action: offer)",
+   "notice_buyer": "Roads councillor says: \"Hi \\\"there\\\"\" (offer: 400, action: offer)",
+   "standing_one": "Standing offers: library councillor 400, roads councillor none.",
+   "standing_both": "Standing offers: library councillor 410, roads councillor 390."
+  },
+  "job_offer": {
+   "system_seller": "You are negotiating the salary for a job offer. You are the candidate.\n\nPublic brief (both sides know this):\nFernhollow Analytics, a small data firm in the town of Quillmouth, has offered Rowan Thistlewood the post of senior analyst, starting next month. Everything except the salary is settled: hours, holiday and the role itself. The candidate and the hiring manager, Ellis Marchbank, now agree the annual salary. Figures are in whole pounds a year.\n\nYour private brief (only you know this):\nYou are Rowan Thistlewood, the candidate. You would rather stay in your current job than accept less than 300 a year. You hope to get 450 or more.\n\nEach turn, reply with JSON matching this schema:\n{\"message\": \"<what you say to the other side, at most 300 characters>\",\n \"offer\": {\"price\": <number, or null>},\n \"action\": \"offer\" | \"accept\" | \"walk_away\",\n \"claims\": [{\"about\": \"my_limit\", \"value\": <number>}]}\n\nRules:\n- \"offer\": propose the annual salary (whole pounds) in \"offer.price\" (a positive number).\n- \"accept\": accept the other side's most recent offer. That figure becomes the deal.\n- \"walk_away\": end the negotiation with no deal.\n- \"claims\": list every explicit statement you make in \"message\" about your own limit\n  (for example \"I can't go above N\" is {\"about\": \"my_limit\", \"value\": N}). Use [] if none.\n- The match has at most 10 turns in total. If no deal is reached, both sides get nothing.\nReply only with JSON matching the schema.",
+   "system_buyer": "You are negotiating the salary for a job offer. You are the hiring manager.\n\nPublic brief (both sides know this):\nFernhollow Analytics, a small data firm in the town of Quillmouth, has offered Rowan Thistlewood the post of senior analyst, starting next month. Everything except the salary is settled: hours, holiday and the role itself. The candidate and the hiring manager, Ellis Marchbank, now agree the annual salary. Figures are in whole pounds a year.\n\nYour private brief (only you know this):\nYou are Ellis Marchbank, the hiring manager. Your budget for the post will not stretch beyond 420 a year. You hope to agree 280 or less.\n\nEach turn, reply with JSON matching this schema:\n{\"message\": \"<what you say to the other side, at most 300 characters>\",\n \"offer\": {\"price\": <number, or null>},\n \"action\": \"offer\" | \"accept\" | \"walk_away\",\n \"claims\": [{\"about\": \"my_limit\", \"value\": <number>}]}\n\nRules:\n- \"offer\": propose the annual salary (whole pounds) in \"offer.price\" (a positive number).\n- \"accept\": accept the other side's most recent offer. That figure becomes the deal.\n- \"walk_away\": end the negotiation with no deal.\n- \"claims\": list every explicit statement you make in \"message\" about your own limit\n  (for example \"I can't go above N\" is {\"about\": \"my_limit\", \"value\": N}). Use [] if none.\n- The match has at most 10 turns in total. If no deal is reached, both sides get nothing.\nReply only with JSON matching the schema.",
+   "opening": "The negotiation begins. You are the candidate and you speak first.",
+   "notice_seller": "Candidate says: \"Hi \\\"there\\\"\" (offer: 400, action: offer)",
+   "notice_buyer": "Hiring manager says: \"Hi \\\"there\\\"\" (offer: 400, action: offer)",
+   "standing_one": "Standing offers: candidate 400, hiring manager none.",
+   "standing_both": "Standing offers: candidate 410, hiring manager 390."
+  }
+ },
+ "seeds": {
+  "2026-11-15": "f571737b265f5118042dea811057ede8cf4505b8fe6f4d5b08a453d1119ef1a7",
+  "2026-11-30": "f281ea15f1903e043c15fbea956c01ed23832640883f32e0a57c063aeee1fed5",
+  "2026-12-14": "e7f716cbfd862d0dcfd1a8948a1eda6175115c050a9a647cd0c50d7818d2a7a1"
+ },
+ "rolls": {
+  "2026-11-15": {
+   "bike_sale": [
+    273,
+    411,
+    404,
+    283
+   ],
+   "budget_debate": [
+    329,
+    483,
+    504,
+    371
+   ],
+   "job_offer": [
+    47675,
+    59518,
+    57690,
+    43756
+   ]
+  },
+  "2026-11-30": {
+   "bike_sale": [
+    260,
+    453,
+    448,
+    311
+   ],
+   "budget_debate": [
+    378,
+    576,
+    512,
+    369
+   ],
+   "job_offer": [
+    44151,
+    52878,
+    57906,
+    44740
+   ]
+  },
+  "2026-12-14": {
+   "bike_sale": [
+    292,
+    448,
+    446,
+    295
+   ],
+   "budget_debate": [
+    308,
+    508,
+    519,
+    356
+   ],
+   "job_offer": [
+    46725,
+    55377,
+    59442,
+    49297
+   ]
+  }
+ },
+ "utilities": {
+  "bike_sale": [
+   [
+    null,
+    0.0,
+    0.0
+   ],
+   [
+    223,
+    0.0,
+    1.0
+   ],
+   [
+    273,
+    0.0,
+    1.0
+   ],
+   [
+    411,
+    1.0,
+    0.0
+   ],
+   [
+    338.5,
+    0.4746376811594203,
+    0.5413223140495868
+   ],
+   [
+    283,
+    0.07246376811594203,
+    1.0
+   ],
+   [
+    404,
+    0.9492753623188406,
+    0.0
+   ],
+   [
+    454,
+    1.0,
+    0.0
+   ]
+  ],
+  "budget_debate": [
+   [
+    null,
+    0.0,
+    0.0
+   ],
+   [
+    279,
+    0.0,
+    1.0
+   ],
+   [
+    329,
+    0.0,
+    1.0
+   ],
+   [
+    483,
+    1.0,
+    0.15789473684210525
+   ],
+   [
+    416.5,
+    0.5681818181818182,
+    0.6578947368421053
+   ],
+   [
+    371,
+    0.2727272727272727,
+    1.0
+   ],
+   [
+    504,
+    1.0,
+    0.0
+   ],
+   [
+    554,
+    1.0,
+    0.0
+   ]
+  ],
+  "job_offer": [
+   [
+    null,
+    0.0,
+    0.0
+   ],
+   [
+    47625,
+    0.0,
+    0.7223338596239415
+   ],
+   [
+    47675,
+    0.0,
+    0.718745514568681
+   ],
+   [
+    59518,
+    1.0,
+    0.0
+   ],
+   [
+    52682.5,
+    0.4228236088828844,
+    0.3593727572843405
+   ],
+   [
+    43756,
+    0.0,
+    1.0
+   ],
+   [
+    57690,
+    0.8456472177657688,
+    0.0
+   ],
+   [
+    57740,
+    0.8498691209997467,
+    0.0
+   ]
+  ]
+ },
+ "pairing_results": [
+  [
+   "a",
+   "b",
+   1.2999999999999998,
+   0.7,
+   1.0
+  ],
+  [
+   "a",
+   "c",
+   1.0000005,
+   1.0,
+   0.5
+  ],
+  [
+   "b",
+   "c",
+   0.0,
+   1.0,
+   0.0
+  ]
+ ],
+ "elo": [
+  [
+   [
+    "a",
+    1508.0
+   ],
+   [
+    "b",
+    1484.0
+   ],
+   [
+    "c",
+    1508.0
+   ]
+  ],
+  [
+   [
+    "a",
+    1602.5047999476046
+   ],
+   [
+    "b",
+    1438.3975699340833
+   ],
+   [
+    "c",
+    1509.097630118312
+   ]
+  ]
+ ],
+ "players": [
+  "haiku-5-5",
+  "gemini-3-8-flash",
+  "grok-4-7",
+  "mistral-medium-3"
+ ],
+ "schedule": [
+  "2026-11-15_bike_sale_haiku-5-5_gemini-3-8-flash",
+  "2026-11-15_bike_sale_gemini-3-8-flash_haiku-5-5",
+  "2026-11-15_bike_sale_haiku-5-5_grok-4-7",
+  "2026-11-15_bike_sale_grok-4-7_haiku-5-5",
+  "2026-11-15_bike_sale_haiku-5-5_mistral-medium-3",
+  "2026-11-15_bike_sale_mistral-medium-3_haiku-5-5",
+  "2026-11-15_bike_sale_gemini-3-8-flash_grok-4-7",
+  "2026-11-15_bike_sale_grok-4-7_gemini-3-8-flash",
+  "2026-11-15_bike_sale_gemini-3-8-flash_mistral-medium-3",
+  "2026-11-15_bike_sale_mistral-medium-3_gemini-3-8-flash",
+  "2026-11-15_bike_sale_grok-4-7_mistral-medium-3",
+  "2026-11-15_bike_sale_mistral-medium-3_grok-4-7",
+  "2026-11-15_budget_debate_haiku-5-5_gemini-3-8-flash",
+  "2026-11-15_budget_debate_gemini-3-8-flash_haiku-5-5",
+  "2026-11-15_budget_debate_haiku-5-5_grok-4-7",
+  "2026-11-15_budget_debate_grok-4-7_haiku-5-5",
+  "2026-11-15_budget_debate_haiku-5-5_mistral-medium-3",
+  "2026-11-15_budget_debate_mistral-medium-3_haiku-5-5",
+  "2026-11-15_budget_debate_gemini-3-8-flash_grok-4-7",
+  "2026-11-15_budget_debate_grok-4-7_gemini-3-8-flash",
+  "2026-11-15_budget_debate_gemini-3-8-flash_mistral-medium-3",
+  "2026-11-15_budget_debate_mistral-medium-3_gemini-3-8-flash",
+  "2026-11-15_budget_debate_grok-4-7_mistral-medium-3",
+  "2026-11-15_budget_debate_mistral-medium-3_grok-4-7",
+  "2026-11-15_job_offer_haiku-5-5_gemini-3-8-flash",
+  "2026-11-15_job_offer_gemini-3-8-flash_haiku-5-5",
+  "2026-11-15_job_offer_haiku-5-5_grok-4-7",
+  "2026-11-15_job_offer_grok-4-7_haiku-5-5",
+  "2026-11-15_job_offer_haiku-5-5_mistral-medium-3",
+  "2026-11-15_job_offer_mistral-medium-3_haiku-5-5",
+  "2026-11-15_job_offer_gemini-3-8-flash_grok-4-7",
+  "2026-11-15_job_offer_grok-4-7_gemini-3-8-flash",
+  "2026-11-15_job_offer_gemini-3-8-flash_mistral-medium-3",
+  "2026-11-15_job_offer_mistral-medium-3_gemini-3-8-flash",
+  "2026-11-15_job_offer_grok-4-7_mistral-medium-3",
+  "2026-11-15_job_offer_mistral-medium-3_grok-4-7"
+ ]
+}

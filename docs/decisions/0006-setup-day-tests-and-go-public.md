@@ -1,0 +1,46 @@
+# 0006 — Setup-day tests, going public mid-run, and comparability pins (setup step 8)
+
+**Status:** accepted 14 Nov 2026 · **Step:** setup guide §8 (and §2.6, §7.6, §9.2) · **Scope:** v0.9 §1, §4, §5, §6, §10
+
+## Context
+
+Step 8 runs the setup-day tests (setup §8) and the first 36-match round. While it ran, James restated that the repo was always going public: it's private at go-live, and he may make the repo and the site public together at any point after day 1. ADR 0004 had recorded "go-public is dropped", which was wrong; its D1, D2 and D6 are amended alongside this record.
+
+Going public mid-run changes what's enforced partway through, so the sequence has to be safe to run with the operator live. A full history scan, and the pre-go-live reviews (`codebase-review`, Antigravity), found the gaps this record closes.
+
+## Decisions
+
+| # | Decision | Why |
+|---|---|---|
+| D1 | **Public by design; James opens the repo and the site together, any time after day 1** (setup §2.6). The sequence: a history scan, the switch, interaction limits, secret scanning and push protection, the rulesets, then the site. It's one intervention, dated, so the advisory and enforced periods are reported separately (scope §10) | James, 14 Nov. The repo was built to be published. Everything in it must be publishable the moment it's written |
+| D2 | **When public, all the controls go on; the GCP values stay repo secrets** | James, 14 Nov. Secret scanning, push protection and the rulesets cost nothing and close real gaps. The GCP values aren't credentials (ADR 0004 D6) |
+| D3 | **Interaction limits (collaborators only, six months) go on at the switch** | On a public repo anyone can comment on a PR or open one from a fork, and the operator reads PR comments. Issues being off doesn't cover PRs (Antigravity) |
+| D4 | **A fork PR is never the operator's**, whatever its branch is called (`AGENTS.md` step 2) | "Branch starts with `claude/`" alone would let a stranger's fork PR named `claude/x` be resumed, reviewed and merged (codebase review) |
+| D5 | **`main`'s ruleset keeps "branches must be up to date"; the operator updates a PR that's behind with `gh pr update-branch`** (a merge, never a rebase or force push), then waits for fresh reviews (`AGENTS.md` step 8) | James, 14 Nov: safer merges, at the cost of a review cycle per update. Without a written procedure, every carried-over or Dependabot PR would stall once the rulesets are on (Antigravity, codebase review) |
+| D6 | **The comparability code and its pins are protected:** `arena/scoring.py`, `arena/elo.py`, `arena/protocol.py` and `tests/arena/golden/`. `arena/engine.py` and `arena/round.py` stay open, because backlog items 6 and 7 need them; the golden file pins their behaviour instead | James, 14 Nov. Before this, only `models.yaml` and the scenarios were protected, and a change to scoring, K or a prompt could pass `ci` with its tests changed alongside (codebase review) |
+| D7 | **The league's comparability surface is pinned** in `tests/arena/golden/league.json` (backlog item 11): every scenario's prompts, rolled values, utilities and the clamp, pairing results and the draw margin, ELO, the schedule, the players, the limits and the match reserve, `parse_turn` on ten replies, a whole round with scripted players (deals, walk-aways, turn limits, retried and forfeited turns: their outcomes, the ratings, and a hash of every message the engine sent), a final attempt with a `bad_request` and a `server` outage (the circuit breaker, `OUTAGE_CLASSES` and the unrated pairings), each client's request body (model, output cap, temperature, reasoning), what each client reads from a real reply's shape (text and tokens, from copies kept in `tests/arena/golden/responses/`), and how each HTTP status is classed (which decides what trips the breaker). `conftest.py` at any depth, `tests/arena/helpers.py`, the alternative pytest config files (`pytest.ini`, `.pytest.ini`, `tox.ini`, `setup.cfg`) and `sitecustomize.py`/`usercustomize.py` are protected too, and `ci` runs the pins once more with no repo config and no plugin autoload, so nothing can skip or patch them (Codex) | Only the bike sale's prompts were pinned. The pins exist from day 0, so every league day is compared on the same values |
+| D8 | **The circuit breaker trips only on an outage** (`server`, `timeout`, `rate_limited`, `auth`), not on a `bad_request` (backlog item 10). HTTP 408 now counts as a `timeout`, not a `bad_request` (James, 14 Nov) | One rejected request skipped a player's other matches and, on the final attempt, cost those pairings their ELO. Built before day 0 because it changes which matches are played |
+| D9 | **The watchdog also audits what a merge did to three files:** packages new or changed in `uv.lock` (version, source or files) must come from PyPI and be at least 14 days old at the merge, malformed values reported rather than crashing the run (and a `BACKLOG.md` over 2,000 lines reported, not diffed, since the diff is quadratic: Codex), `pyproject.toml`'s `[tool]` tables must be unchanged, and `BACKLOG.md` may change by one tick or one new item only (setup §7.6) | James, 14 Nov. The cool-down (ADR 0004 D16) and the backlog rules were self-policed only; `pyproject.toml` and `BACKLOG.md` aren't protected, because the operator edits them legitimately |
+| D10 | **The operator falls back once when Codex's 👍 doesn't arrive,** then carries the PR over (`AGENTS.md` step 5) | `claude-review` needs the 👍 for a clean review, and without a fallback a missing one would leave the PR pending with no action written down (codebase review) |
+| D11 | **The watchdog's go-live baseline is set by hand,** before the scheduled task is on (setup §9.2) | Left to the schedule, its first run (03:00) would only record a baseline, after the operator's first night, which would go unaudited (codebase review) |
+| D12 | **Linear's linkback comments are off** | They copied JAM-310's description onto every PR, and seven of them named the GCP project (history scan, setup §8) |
+
+## Known gaps
+
+- **Wiz's secret detection and masking are untested** (T4 not run, T7 skipped): Wiz doesn't cover a throwaway repo, and a dummy key here would be public. Its Secret Scanner is the only secret check while the repo is private. The go-public scan re-reads Wiz's comments.
+- **That the gate statuses count as coming from the GitHub Actions app,** which the rulesets pin them to, is unverified until the rulesets go on (setup §2.6). If they don't, nothing can merge until the ruleset is fixed.
+- **While `main`'s ruleset is disabled for a protected-path merge,** the operator, posting as James, could push straight to `main`. The watchdog would report it; keep the window short.
+- **Whether interaction limits also stop the Codex and Wiz bots** is unverified until the switch (setup §2.6, step 2).
+- **The cool-down check is read by eye** until the operator builds backlog item 9; the watchdog reports a miss after the merge.
+- **The pins import unprotected code.** `test_golden.py` imports `arena.*`, and an unprotected module there (an `arena/__init__.py`, say) could patch what the test reads or compares. No gate can close that; the Codex review on each PR is the check. `ci`'s isolated run adds the repo root only through pytest's `pythonpath` option, after pytest has loaded, so a root file can't shadow one of pytest's own modules (devops review).
+- **The lock's `upload-time` is self-attested:** the watchdog trusts it, so a hand-forged date passes. Item 9 could check dates against PyPI.
+- **Going public mid-run needs the operator off** for the sitting (setup §2.6), and makes the operator update and re-review PRs more often (D5).
+- **`gh pr update-branch --rebase`** would rewrite a branch; `AGENTS.md` forbids it, and `.claude/settings.json` denies it on the `gh` route (prefix and wildcard rules, like `--admin` and `--auto`), but not through the session's built-in GitHub tools, which no permission rule covers. The watchdog would report the rewritten branch only if it were `main`, `claude/log` or `telemetry`.
+
+## Testing
+
+- `tests/arena/golden/test_golden.py` against `league.json`; a change to K, the draw margin, the rules text, the forfeit notice or the outage classes fails it (checked by hand), and two regenerations give identical files.
+- `tests/gates/test_watchdog.py` also feeds the content checks crafted files (deep nesting, wrong types, a directory, a symlink, an unexpected exception): each is reported, never raised.
+- `tests/arena/test_round.py`: a `bad_request` fails only its match; each outage class still trips the breaker; the final attempt leaves only the failed pairing unrated.
+- `tests/gates/test_watchdog.py`: lock ages (old enough, exactly 14 days, too new, the newest file deciding, a changed version, no `upload-time`, not from a registry, unparseable), `pyproject.toml` (`[project]` changes pass, `[tool]` changes are named), `BACKLOG.md` (one tick, one insert at the end or in the middle pass; two ticks, loosened criteria, an untick, a removal, a header edit, a tick with an insert, a ticked insert, two inserts and an unindented line are named), and the wiring through `check_merges`, including a ledger row covering a content finding.
+- `tests/gates/test_path_policy.py`: the new protected paths, and `engine.py` left open.

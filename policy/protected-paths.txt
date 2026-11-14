@@ -1,6 +1,6 @@
 # Protected paths (scope §5, setup §6.2). A PR touching any of them fails `path-policy`, and
-# James merges it himself (the repo is private, so no ruleset applies: setup §2.4), and logs
-# it in INTERVENTIONS.md; the watchdog checks protected-path merges against that ledger.
+# James merges it himself (while the repo is private no ruleset applies; once it's public he
+# disables main's ruleset for that merge: setup §2.4, §2.6), and logs it in INTERVENTIONS.md; the watchdog checks protected-path merges against that ledger.
 #
 # One entry per line, relative to the repo root. An entry ending in "/" is a directory prefix;
 # anything else is an exact path. A "**/" entry matches at the root or under any directory:
@@ -11,6 +11,22 @@ infra/
 policy/
 arena/config/models.yaml
 arena/scenarios/
+# League comparability (setup step 8): what decides a day's results, and the pins on it.
+arena/scoring.py
+arena/elo.py
+arena/protocol.py
+tests/arena/golden/
+# Test plumbing that could skip or patch the pins: pytest's conftest at any depth, and the
+# shared helpers the arena tests import.
+**/conftest.py
+tests/arena/helpers.py
+# pytest config that would override pyproject.toml's, and files Python imports at startup.
+**/pytest.ini
+**/.pytest.ini
+**/tox.ini
+**/setup.cfg
+**/sitecustomize.py
+**/usercustomize.py
 INTERVENTIONS.md
 # Agent instructions and config, at any depth (Claude Code, Codex and others).
 **/CLAUDE.md
