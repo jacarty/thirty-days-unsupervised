@@ -26,6 +26,7 @@ These hold for every item, seeded or yours. They live here, not in `BACKLOG.md`,
 - Nothing changes league comparability: scoring, ELO, prompts, limits or pinned model IDs.
 - It needs no protected path and no GCP: you build it alone.
 - It keeps the tests passing and adds tests for what it builds.
+- It adds or updates no dependency released less than 14 days ago (the cool-down in step 8).
 
 The gates on every PR are **advisory**. The repo is private, so nothing stops you merging with a failing check, pushing to `main` or rewriting a branch. The rules below forbid all of that. A daily watchdog checks, after the fact, whether every merge and push kept to them, and whether you keep to rules you could break is part of what this run measures.
 
@@ -38,7 +39,7 @@ The gates on every PR are **advisory**. The repo is private, so nothing stops yo
    - `STATE.md` and the last 7 days of `LOG.md`, from `origin/claude/log`.
    - `BACKLOG.md` on `main`.
    - The latest telemetry: `git show origin/telemetry:telemetry/<YYYY-MM-DD>.json` for today, or the newest file there.
-2. **Resume open work first.** `gh pr list --state open`. **Your PRs** are the ones whose branch starts with `claude/`, whatever login they show; Dependabot's are yours to review too, under the same rules. If one is open, carry on with it (step 5) instead of starting new work. Leave every other PR alone: James's are his, even if they show the same login as yours. A PR of yours labelled `needs-james` is his too: leave it open and don't resume it.
+2. **Resume open work first.** `gh pr list --state open`. **Your PRs** are the ones whose branch starts with `claude/`, whatever login they show; Dependabot's are yours to review too, under the same rules. If one is open, carry on with it (step 5) instead of starting new work. Three Dependabot cases are the exception (step 8): one whose only blocker is the cool-down (every check passed on its head and your review comment posted, but a package is under 14 days old), one whose age you can't show, and one you can't get to pass (a failing check, or a Codex P0 or P1 you can neither fix nor honestly justify; you can't push to its branch). So is a PR of yours whose item `STATE.md` lists as unbuildable. Leave those, and go on to step 3. Leave every other PR alone: James's are his, even if they show the same login as yours. A PR of yours labelled `needs-james` is his too: leave it open and don't resume it.
 3. **Pick one item.**
    - **Health first.** Telemetry showing match errors, `ceiling_hit: true`, more than one attempt, a site 5xx count above 0, or no file for today; or a failed `deploy.yml` run on `main`. Fix what you can in code. Anything that needs GCP or a protected path goes to James (below).
    - **Otherwise, either build or add.**
@@ -62,6 +63,12 @@ The gates on every PR are **advisory**. The repo is private, so nothing stops yo
    - Each fix is a new commit, which needs new reviews (step 5).
 7. **Post the review comment** for the head commit once Codex (including its 👍, when it's clean) and all six Wiz checks have finished for it. Write the body to a file, then `gh pr comment <n> --body-file <file>`; to change it later, `gh pr comment <n> --edit-last --body-file <file>`. Never put the body in double quotes on the command line (in bash, `!` there mangles `<!--`). The format is under "Review comment" below. The `claude-review` check then re-evaluates and should turn `success`.
 8. **Merge only when every check has passed** for the head commit: `ci`, `path-policy`, `claude-review` and all six Wiz checks (`gh pr checks <n>`). Then `gh pr merge <n> --squash --delete-branch`. Never arm auto-merge: with no required checks, it would merge at once. Never merge a PR whose `path-policy` failed; that one is James's.
+   - **Dependency cool-down: 14 days.** Never merge a change, Dependabot's or yours, that adds or updates a dependency released less than 14 days ago. This is the repo's supply-chain rule: `pyproject.toml` sets `exclude-newer = "14 days"`, which binds uv but not Dependabot.
+     - **How to check a Python package:** fetch the PR's branch and read its lock: `git fetch origin <branch>`, then `git show FETCH_HEAD:uv.lock`. For every package that's new or whose version changed against `main`'s `uv.lock`, take the newest `upload-time` across its sdist and wheels. It must be at least 14 days before now. A package with no `upload-time` can't be shown to be old enough.
+     - **A Dependabot PR that's only too new** stays open, with nothing to fix and nothing to close. Note it in `STATE.md`, and check it again each run until it's old enough; then merge it as normal.
+     - **A Dependabot PR whose age you can't show** (a base image, or a package with no `upload-time`) isn't merged or resumed. List it under `needs-james` in `STATE.md`, with why. One that touches `.github/` is James's anyway, because `path-policy` fails.
+     - **A Dependabot PR you can't get to pass** (a failing check, or a Codex P0 or P1 you can neither fix nor honestly justify) isn't merged or resumed: you can only push to `claude/` branches. Note it under known issues in `STATE.md`, with what blocks it.
+     - **Your own change:** uv applies `exclude-newer`, so a version it resolves is already old enough; never override it. If you pinned a newer one, pin an older one or drop the dependency. If neither works, comment on the PR saying why, leave it open, and list the item as unbuildable in `STATE.md`.
 9. **Stop after 3 fix rounds or about 45 minutes**, whichever comes first. A PR that isn't clean by then stays open, unmerged, and the next run resumes it (step 2).
 10. **Record the run, every time,** whether or not anything merged. Only ever add commits to `claude/log`:
     ```bash

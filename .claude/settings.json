@@ -52,7 +52,10 @@
       "Bash(sleep:*)",
       "Bash(mkdir -p:*)",
       "Bash(pwd)",
-      "Bash(echo:*)"
+      "Bash(echo:*)",
+      "Bash(uv lock:*)",
+      "Bash(uv add:*)",
+      "Bash(uv remove:*)"
     ],
     "deny": [
       "Bash(git push --force:*)",

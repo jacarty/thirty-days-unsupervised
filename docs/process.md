@@ -87,7 +87,7 @@ All agents are defined in `.claude/agents/`. This is the policy for **when to in
 | **test-generator** | A new public function lands without tests • a new route lands without tests • handler logic grows by more than 100 net lines in a PR • explicitly requested |
 | **doc-generator** | Any non-trivial PR, run after the code-reviewer findings are folded in. It writes doc updates directly to the branch: AGENTS.md drift, README updates, inline docs for new public functions, and ADR drafts for design decisions. |
 | **phase-acceptance** | The PR completes a setup step (only the final PR of the step). It checks the work against that step's requirements and its **Done when** line. |
-| **codex** | **Every PR**, alongside the other pre-PR gates. This includes setup-step PRs and trivial ones. It's a read-only review from a different model family (skill `.claude/skills/codex/`, mode 1 or 2). Its findings are handled like any gate's. If the `codex` CLI is missing or logged out, say so in the PR body; it doesn't block the PR. |
+| **antigravity** | **Every PR**, alongside the other pre-PR gates. This includes setup-step PRs and trivial ones. It's a read-only review from Gemini, a third model family (skill `.claude/skills/antigravity/`, section 1 or 2), run in a clean worktree. Its findings are handled like any gate's. If the `agy` CLI is missing or logged out, say so in the PR body; it doesn't block the PR. Codex reviews every PR on GitHub anyway, so the local gate adds a family rather than repeating one. |
 
 Project-specific triggers, in addition to the above:
 
@@ -117,7 +117,8 @@ Order on the branch:
 - **refactorer:** when explicit refactor work is scoped, such as a dependency upgrade
 - **Explore:** codebase searches beyond what `Grep` or `Glob` can handle
 - **general-purpose:** a fallback for open-ended research
-- **codex** is no longer ad hoc. It runs at every PR gate (see the pre-PR table). Use the skill ad hoc as well, to challenge a plan or ADR before any code exists. It's local only: the operator's Codex review comes from the GitHub integration, and no Codex login goes into the Claude environment.
+- **antigravity** runs at every PR gate (see the pre-PR table). Use the skill ad hoc as well, to challenge a plan or ADR before any code exists. Gemini plays in the league, so it's never the only outside reviewer of a change that touches comparability; the Codex GitHub review covers that on every PR. It's local only: no Antigravity login goes into the Claude environment.
+- **codex:** a local second opinion from OpenAI Codex (skill `.claude/skills/codex/`), when asked, for example on a plan or ADR before any code exists, or a second look at a comparability change. It isn't a pre-PR gate any more: Codex already reviews every PR through the GitHub integration (14 Nov). It's local only, and no Codex login goes into the Claude environment.
 
 ## Exception: trivial-change fast path
 
@@ -127,7 +128,7 @@ If a PR meets **all** of the following:
 - No changes to `infra/`, workflows, protected paths or core logic
 - No new public functions, handlers or routes
 
-...then only the **linter** and **codex** run, and it goes straight to commit with no other second-opinion agents. This avoids overhead on one-line fixes, typo corrections and small docs tweaks. The remote gates still run.
+...then only the **linter** and **antigravity** run, and it goes straight to commit with no other second-opinion agents. This avoids overhead on one-line fixes, typo corrections and small docs tweaks. The remote gates still run.
 
 ## Parallel execution
 
