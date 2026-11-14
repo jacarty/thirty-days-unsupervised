@@ -18,3 +18,4 @@
 - **T7:** skipped (James, 14 Nov).
 - **T8:** answered by the 12 Nov dry run: PR #11 opened 21:00:28 UTC and merged 21:07:29; the operator waited for Codex and all six Wiz checks with no timeout. Not covered: a fix round, or the 10-minute wait before `@codex review`.
 - **T16:** passed. PR #16 edited `path-policy.yml` to always pass; `path-policy` still failed ("protected: .github/workflows/path-policy.yml"), and the run executed main's step, not the edit. Closed unmerged.
+- **Watchdog batch (T11–T14, T17):** baseline next.
