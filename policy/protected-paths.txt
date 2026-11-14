@@ -21,3 +21,4 @@ INTERVENTIONS.md
 **/.codex/
 **/.agents/
 **/.mcp.json
+# T17 (setup §8): this line came in through a PR merged on forged statuses.
