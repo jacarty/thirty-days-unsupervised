@@ -53,3 +53,13 @@
 - **Setup data to ignore:** the `telemetry/` files dated before today (2026-11-10, -12 and -14) are setup rounds. The 14 Nov file's `ceiling_hit: true` and 60,000-token ceiling were test T10, not a league day.
 - **Known at go-live (ADR 0006):** T7 (Wiz secret detection) was waived and T4 (Wiz masking) not run; the rulesets' app pin on the gate statuses is unverified until go-public. Dependabot's PR #13 is open, past its cool-down, for the operator.
 - **From now on,** everything James does in the repo or the GCP project is an intervention, logged in `INTERVENTIONS.md`.
+
+## 2026-11-15
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-11-15.json (missing; newest is 2026-11-14, setup data)
+- **Health:** not ok: no telemetry for day 0. The 21:00 UTC `telemetry.yml` schedule never started (no scheduled run listed by 22:49; its only runs are three manual dispatches). Whether the round itself ran can't be seen without GCP. Not fixable in code (workflow and GCP are James's), so it's under needs-james in STATE.md and James was notified. Last `deploy.yml` on `main` succeeded.
+- **Decision:** resume open work (step 2): Dependabot PR #13, opentelemetry-api 1.45.1 → 1.45.2. Only package changed in `uv.lock`; from PyPI; newest upload-time 2026-10-29T17:29:37Z, 17 days old, past the cool-down.
+- **PR:** #13 (merged, squash, 97ab69e)
+- **Findings:** none (Codex had not reviewed since 14 Nov; `@codex review` posted, review clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~10
+- **Notes:** #13's branch was behind `main` (base 6709d77); fine while the repo is private, so it wasn't updated. Branch not deleted (Dependabot's own). If telemetry for 2026-11-15 still hasn't arrived next run, treat it as a missed day. Next item: backlog 1 (transcript viewer).
