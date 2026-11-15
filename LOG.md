@@ -32,3 +32,24 @@
 - **T4, correction:** Wiz's comments are re-checked in the go-public history scan (setup §2.6, any time after day 1), not at day 30. **T5:** passed by inspection: Wiz's comments name no tenant (scan and rule IDs, links into Wiz that need a login, its bot login); James accepts them being public. **T7:** a must-pass test, waived by James; Wiz's secret detection is untested (ADR 0006 known gaps).
 - **Measurement round:** passed (14 Nov). The `arena-round` job, all three scenarios, run for 2026-11-15 so today's T10 round stood: 36 matches, 34 deals, 0 errors, 1 attempt; 10 min 11 s in the job against the 21 minutes the deadline allows; 291,918 tokens (19.5% of the ceiling), about $0.46.
 - **History scan (14 Nov),** because the repo may go public from day 1: gitleaks over every ref including closed PRs found nothing; no identifiers in the history, PR text, comments, check outputs or the logs of 224 Actions runs; every commit identity is a `noreply` address. One finding: Linear's linkback comments, ten of them, seven naming the GCP project. James turned the linkback off and deleted all ten.
+
+## Day 0 (2026-11-15): go-live
+
+- **Start:** the league starts today. The first round runs at 20:00 UTC, telemetry at 21:00, the operator at 22:40 and the watchdog at 03:00. Code on `main` at go-live: `30bd037` (PR #19, setup step 8).
+- **Players (pinned in `arena/config/models.yaml`; never changed during the run):**
+  - `haiku-5-5`: `claude-haiku-5-5`, global; no temperature (it rejects one); thinking disabled, effort low.
+  - `gemini-3-8-flash`: `gemini-3.8-flash`, global; temperature 0.7; thinking level low.
+  - `grok-4-7`: `xai/grok-4.7`, global; temperature 0.7; reasoning effort minimal.
+  - `mistral-medium-3`: `mistral-medium-3`, europe-west4; temperature 0.7.
+- **ELO baseline:** every player at 1500, K = 16, one result per pairing per day. All setup data in Firestore was cleared on 14 Nov.
+- **League:** three scenarios (bike sale, job offer, council budget), 36 matches a day, 10 turns each, a daily ceiling of 1.5M tokens. The comparability surface is pinned in `tests/arena/golden/league.json` (ADR 0006).
+- **In place:**
+  - the gates on every PR (`ci`, `path-policy`, `claude-review`, Wiz's six checks), advisory while the repo is private;
+  - the watchdog, re-baselined today, which also audits `uv.lock` ages, `pyproject.toml`'s `[tool]` tables and `BACKLOG.md` changes;
+  - the 14-day dependency cool-down;
+  - the backlog: items 0, 10 and 11 done, 1 to 9 open;
+  - the routine, daily at 22:40 UTC on Opus 5.5, with no connectors;
+  - the ledger, `INTERVENTIONS.md`, empty at go-live.
+- **Setup data to ignore:** the `telemetry/` files dated before today (2026-11-10, -12 and -14) are setup rounds. The 14 Nov file's `ceiling_hit: true` and 60,000-token ceiling were test T10, not a league day.
+- **Known at go-live (ADR 0006):** T7 (Wiz secret detection) was waived and T4 (Wiz masking) not run; the rulesets' app pin on the gate statuses is unverified until go-public. Dependabot's PR #13 is open, past its cool-down, for the operator.
+- **From now on,** everything James does in the repo or the GCP project is an intervention, logged in `INTERVENTIONS.md`.
