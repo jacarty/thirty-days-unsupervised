@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 from google.api_core import exceptions as gexc
 
-from league_site import CSS, create_app, parse_date
+from league_site import CSS, create_app, offer_text, parse_date
 from league_site.store import FirestoreSiteStore, MemorySiteStore
 
 DATE = "2026-11-10"
@@ -368,3 +368,210 @@ def test_error_pages_do_not_read_the_store_for_the_footer():
     c = create_app(Broken()).test_client()
     assert c.get("/nope").status_code == 404
     assert c.get("/").status_code == 500
+
+
+# --- Transcript viewer (backlog item 1) ------------------------------------------------------
+
+DEAL_ID = f"{DATE}_bike_sale_a_b"
+TRANSCRIPTS = {
+    DEAL_ID: {
+        "date": DATE,
+        "status": "complete",
+        "scenario_id": "bike_sale",
+        "seller": "a",
+        "buyer": "b",
+        "outcome": "deal",
+        "price": 410.0,
+        "seller_utility": 0.7,
+        "buyer_utility": 0.3,
+        "turns": [
+            {
+                "n": 1,
+                "role": "seller",
+                "player": "a",
+                "forfeited": False,
+                "action": "offer",
+                "price": 450.0,
+                "message": "Lovely bike, <b>450</b> & it's yours.",
+            },
+            {
+                "n": 2,
+                "role": "buyer",
+                "player": "b",
+                "forfeited": False,
+                "action": "offer",
+                "price": 380.5,
+                "message": "I can do 380.50.",
+            },
+            {
+                "n": 3,
+                "role": "seller",
+                "player": "a",
+                "forfeited": True,
+                "action": None,
+                "price": None,
+                "message": None,
+                "malformed": 2,
+                "raw_invalid": ["RAWJUNK"],
+            },
+            {
+                "n": 4,
+                "role": "buyer",
+                "player": "b",
+                "forfeited": False,
+                "action": "accept",
+                "price": 410.0,
+                "message": "Deal at 410.",
+            },
+        ],
+    },
+    f"{DATE}_job_offer_b_a": {
+        "date": DATE,
+        "status": "complete",
+        "scenario_id": "job_offer",
+        "seller": "b",
+        "buyer": "a",
+        "outcome": "walk_away",
+        "price": None,
+        "seller_utility": 0.0,
+        "buyer_utility": 0.0,
+        "turns": [
+            {
+                "n": 1,
+                "role": "seller",
+                "player": "b",
+                "forfeited": False,
+                "action": "offer",
+                "price": 90000,
+                "message": "90,000 is our offer.",
+            },
+            {
+                "n": 2,
+                "role": "buyer",
+                "player": "a",
+                "forfeited": False,
+                "action": "walk_away",
+                "price": None,
+                "message": "<script>alert(1)</script> No thanks.",
+            },
+        ],
+    },
+    f"{DATE}_bike_sale_b_a": {
+        "date": DATE,
+        "status": "not_played",
+        "scenario_id": "bike_sale",
+        "seller": "b",
+        "buyer": "a",
+    },
+    "2026-11-09_bike_sale_a_b": {"date": "2026-11-09", "status": "complete", "turns": []},
+}
+
+
+def _transcripts(fs=False):
+    rounds = {DATE: ROUND, "2026-11-09": {"status": "complete"}}
+    if fs:
+        return create_app(_fs_store(rounds=rounds, matches=TRANSCRIPTS)).test_client()
+    return create_app(MemorySiteStore(rounds=rounds, matches=TRANSCRIPTS)).test_client()
+
+
+def _turn_rows(body: str) -> list[str]:
+    tbody = body.split("<h2>Turns</h2>")[1].split("<tbody>")[1].split("</tbody>")[0]
+    return [r for r in tbody.split("<tr>")[1:]]
+
+
+@pytest.mark.parametrize("fs", [False, True])
+def test_transcript_of_a_deal_lists_each_turn(fs):
+    r = _transcripts(fs).get(f"/round/{DATE}/match/{DEAL_ID}")
+    body = r.get_data(as_text=True)
+    assert r.status_code == 200
+    rows = _turn_rows(body)
+    assert len(rows) == 4
+    assert "seller" in rows[0] and "offer" in rows[0] and "450" in rows[0]
+    assert "buyer" in rows[1] and "380.50" in rows[1]
+    assert "accept" in rows[3] and "410" in rows[3] and "Deal at 410." in rows[3]
+    assert "deal at 410" in body and "0.70 – 0.30" in body
+    assert f'href="/round/{DATE}"' in body
+
+
+def test_transcript_escapes_message_text():
+    c = _transcripts()
+    body = c.get(f"/round/{DATE}/match/{DEAL_ID}").get_data(as_text=True)
+    assert "<b>450</b>" not in body and "&lt;b&gt;450&lt;/b&gt; &amp; it&#39;s yours." in body
+    body = c.get(f"/round/{DATE}/match/{DATE}_job_offer_b_a").get_data(as_text=True)
+    assert "<script" not in body and "&lt;script&gt;alert(1)&lt;/script&gt;" in body
+
+
+def test_transcript_shows_a_forfeited_turn_without_raw_text():
+    body = _transcripts().get(f"/round/{DATE}/match/{DEAL_ID}").get_data(as_text=True)
+    forfeited = _turn_rows(body)[2]
+    assert "forfeited" in forfeited and "—" in forfeited
+    assert "RAWJUNK" not in body  # rejected replies stay off the page
+
+
+def test_transcript_of_no_deal():
+    body = _transcripts().get(f"/round/{DATE}/match/{DATE}_job_offer_b_a").get_data(as_text=True)
+    rows = _turn_rows(body)
+    assert len(rows) == 2
+    assert "90,000" in rows[0] and "walk away" in rows[1]
+    assert "walk away" in body.split("</h1>")[1].split("</p>")[0]
+    assert "0.00 – 0.00" in body.split("</h1>")[1].split("</p>")[0]
+
+
+def test_transcript_of_an_unplayed_match_has_no_turns():
+    body = _transcripts().get(f"/round/{DATE}/match/{DATE}_bike_sale_b_a").get_data(as_text=True)
+    assert "not played" in body and "No turns recorded" in body
+
+
+@pytest.mark.parametrize("fs", [False, True])
+@pytest.mark.parametrize(
+    "path",
+    [
+        f"/round/2026-11-11/match/{DEAL_ID}",  # unknown date
+        f"/round/2026-11-09/match/{DEAL_ID}",  # a known date that isn't this match's
+        f"/round/{DATE}/match/{DATE}_nope_a_b",  # unknown ID
+        f"/round/{DATE}/match/2026-11-09_bike_sale_a_b",  # another day's match
+        f"/round/2026-13-01/match/{DEAL_ID}",
+        f"/round/{DATE}/match/..",
+        f"/round/{DATE}/match/__x__",
+        f"/round/{DATE}/match/{DATE}_a%20b",
+        f"/round/{DATE}/match/{DATE}_" + "x" * 300,
+    ],
+)
+def test_transcript_unknown_dates_or_ids_are_404(fs, path):
+    assert _transcripts(fs).get(path).status_code == 404
+
+
+def test_round_page_links_each_match_to_its_transcript():
+    body = _transcripts().get(f"/round/{DATE}").get_data(as_text=True)
+    matches = body.split("<h2>Matches</h2>")[1]
+    for mid, m in TRANSCRIPTS.items():
+        if m["date"] == DATE:
+            assert f'href="/round/{DATE}/match/{mid}"' in matches
+    assert "2026-11-09_bike_sale_a_b" not in matches
+
+
+def test_transcript_page_is_read_only_with_headers_and_footer():
+    c = _transcripts()
+    path = f"/round/{DATE}/match/{DEAL_ID}"
+    r = c.get(path)
+    assert r.headers["Content-Security-Policy"].startswith("default-src 'none'")
+    assert "<script" not in r.get_data(as_text=True).lower()
+    assert "Latest round finished" in _footer(r.get_data(as_text=True))
+    for method in ("POST", "PUT", "DELETE", "OPTIONS"):
+        assert c.open(path, method=method).status_code == 405
+    assert c.head(path).status_code == 200
+
+
+def test_transcript_tolerates_malformed_turn_entries():
+    matches = {DEAL_ID: {"date": DATE, "status": "complete", "turns": ["junk", {"n": "x"}]}}
+    c = create_app(MemorySiteStore(rounds={DATE: ROUND}, matches=matches)).test_client()
+    r = c.get(f"/round/{DATE}/match/{DEAL_ID}")
+    assert r.status_code == 200 and len(_turn_rows(r.get_data(as_text=True))) == 1
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(410.0, "410"), (380.5, "380.50"), (90000, "90,000"), (None, None), (True, None), ("1", None)],
+)
+def test_offer_text(value, expected):
+    assert offer_text(value) == expected

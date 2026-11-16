@@ -28,7 +28,7 @@
 <h2>Matches</h2>
 {% if matches %}
 <div class="scroll"><table>
-<thead><tr><th>Scenario</th><th>Seller</th><th>Buyer</th><th>Outcome</th><th class="num">Price</th><th class="num">Seller utility</th><th class="num">Buyer utility</th><th class="num">Turns</th></tr></thead>
+<thead><tr><th>Scenario</th><th>Seller</th><th>Buyer</th><th>Outcome</th><th class="num">Price</th><th class="num">Seller utility</th><th class="num">Buyer utility</th><th class="num">Turns</th><th>Transcript</th></tr></thead>
 <tbody>
 {% for m in matches %}<tr>
 <td>{{ m.scenario_id or "—" }}</td><td>{{ m.seller or "—" }}</td><td>{{ m.buyer or "—" }}</td>
@@ -37,6 +37,7 @@
 <td class="num">{{ "%.2f"|format(m.seller_utility) if m.status == "complete" else "—" }}</td>
 <td class="num">{{ "%.2f"|format(m.buyer_utility) if m.status == "complete" else "—" }}</td>
 <td class="num">{{ m.turns|length if m.turns else "—" }}</td>
+<td>{% if m.id %}<a href="/round/{{ date }}/match/{{ m.id|urlencode }}">view</a>{% else %}—{% endif %}</td>
 </tr>
 {% endfor %}</tbody>
 </table></div>

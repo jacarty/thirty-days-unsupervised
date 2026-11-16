@@ -25,7 +25,7 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - `tests/arena/golden/`, `arena/scoring.py`, `arena/elo.py` and `arena/protocol.py` are protected paths;
     - the existing tests pass unchanged, and two regenerations of `league.json` are identical.
 
-- [ ] **1. Transcript viewer.** A page per match showing its sanitised turns.
+- [x] **1. Transcript viewer.** A page per match showing its sanitised turns.
   - Acceptance: `/round/<date>/match/<id>` lists each turn (side, message, offer, action) from the stored, sanitised match document; unknown dates or IDs return 404; each match on `/round/<date>` links to it; message text is escaped, never rendered as HTML; tests cover a deal, no deal and a forfeited turn.
 
 - [ ] **2. Head-to-head page.** Each pairing's record across all days.

@@ -18,4 +18,5 @@ td.num, th.num { text-align: right; }
 .up { color: var(--win); }
 .down { color: var(--loss); }
 ul.rounds { padding-left: 1.2rem; }
+td.message { white-space: normal; min-width: 16rem; overflow-wrap: anywhere; }
 footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; }
