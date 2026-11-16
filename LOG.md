@@ -63,3 +63,13 @@
 - **Findings:** none (Codex had not reviewed since 14 Nov; `@codex review` posted, review clean with 👍; all six Wiz checks passed)
 - **Rounds:** 0 · **Time:** ~10
 - **Notes:** #13's branch was behind `main` (base 6709d77); fine while the repo is private, so it wasn't updated. Branch not deleted (Dependabot's own). If telemetry for 2026-11-15 still hasn't arrived next run, treat it as a missed day. Next item: backlog 1 (transcript viewer).
+
+## 2026-11-16
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-11-16.json
+- **Health:** ok (36/36 matches complete, 33 deals, 1 attempt, ceiling not hit, no errors, site 5xx 0). Day-0 telemetry (2026-11-15) has arrived since the last run (2 attempts that day, no errors), and James's telemetry/watchdog schedule fix landed as #20/#21. The last `deploy.yml` on `main` succeeded; #20/#21 touched no deploy paths.
+- **Decision:** backlog item 1 (transcript viewer): the first unticked item; no open PRs, health ok
+- **PR:** #22 (merged, squash, 47d62d1)
+- **Findings:** none (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~25
+- **Notes:** `gh api` (REST) works here, but GraphQL-backed `gh` commands (`gh pr list`, `gh pr comment`) don't, so those went through the GitHub MCP tools. The branch delete was denied again, so `claude/2026-11-16-transcript-viewer` is left in place. The match page leaves out each turn's rejected raw replies (`raw_invalid`) and its claims. Next item: backlog 2 (head-to-head page).
