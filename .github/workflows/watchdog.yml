@@ -12,8 +12,12 @@
 name: watchdog
 
 on:
+  # Off the hour, with a backup (see telemetry.yml): on 16 Nov 2026 the 03:00 run never started.
+  # A second run the same night starts from the first one's state, so an alert on a merge or push
+  # fires once; a check that isn't tied to the state (the 48-hour log age) alerts on both runs.
   schedule:
-    - cron: "0 3 * * *"
+    - cron: "13 3 * * *"
+    - cron: "43 4 * * *"
   workflow_dispatch:
 
 permissions: {}

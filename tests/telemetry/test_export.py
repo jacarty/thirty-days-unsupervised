@@ -22,7 +22,7 @@ _spec = importlib.util.spec_from_file_location(
 export = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(export)
 
-TODAY = datetime.now(UTC).date().isoformat()
+TODAY = "2026-11-10"  # fixed, so no test depends on when it runs
 
 
 def _aggregates(date=TODAY):
@@ -137,16 +137,23 @@ def test_transient_error_is_retried():
 
 
 def test_main_writes_only_a_valid_file(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(export, "_now", lambda: datetime(2026, 11, 10, 21, 0, tzinfo=UTC))
     gh_output = tmp_path / "gh_output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(gh_output))
-    out = tmp_path / "telemetry"
-    monkeypatch.setattr(export, "firestore_fetch", lambda project: lambda d: _aggregates())
+    out, asked = tmp_path / "telemetry", []
+
+    def fetch(d):
+        asked.append(d)
+        return _aggregates(d)
+
+    monkeypatch.setattr(export, "firestore_fetch", lambda project: fetch)
     assert export.main(["--out-dir", str(out), "--project", "demo"]) == 0
-    assert json.loads((out / f"{TODAY}.json").read_text())["date"] == TODAY
-    assert gh_output.read_text() == f"date={TODAY}\n"
+    assert asked == ["2026-11-10"]
+    assert json.loads((out / "2026-11-10.json").read_text())["date"] == "2026-11-10"
+    assert gh_output.read_text() == "date=2026-11-10\n"
     assert "PASS" in capsys.readouterr().out
 
-    bad = _aggregates()
+    bad = _aggregates("2026-11-10")
     bad["extra"] = 1
     out2 = tmp_path / "bad"
     monkeypatch.setattr(export, "firestore_fetch", lambda project: lambda d: bad)
@@ -176,7 +183,7 @@ def _capture_deadline(monkeypatch, start=datetime(2026, 11, 10, 21, 0, tzinfo=UT
     monkeypatch.setattr(export, "_now", lambda: start)
 
     def fake_wait(fetch, date, deadline, *a, **kw):
-        seen["deadline"] = deadline
+        seen["date"], seen["deadline"] = date, deadline
         raise export.ExportError("stop here")
 
     monkeypatch.setattr(export, "firestore_fetch", lambda project: None)
@@ -189,6 +196,41 @@ def test_wait_until_defaults_to_2215_utc(tmp_path, monkeypatch):
     assert export.main(["--out-dir", str(tmp_path / "o"), "--project", "demo"]) == 1
     d = seen["deadline"]
     assert (d.hour, d.minute, d.second, d.microsecond) == (22, 15, 0, 0) and d.tzinfo is UTC
+    assert seen["date"] == "2026-11-10" and d.date().isoformat() == "2026-11-10"
+
+
+def test_on_time_run_waits_for_the_same_days_round(tmp_path, monkeypatch):
+    start = datetime(2026, 11, 15, 20, 5, tzinfo=UTC)  # the round has only just started
+    seen = _capture_deadline(monkeypatch, start)
+    export.main(["--out-dir", str(tmp_path / "o"), "--project", "demo"])
+    assert seen["date"] == "2026-11-15"
+    assert seen["deadline"] == start + export.MAX_WAIT  # 21:30: the cap binds before 22:15
+    assert seen["deadline"] < datetime(2026, 11, 15, 22, 15, tzinfo=UTC)
+
+
+def test_custom_wait_until_after_midnight_is_on_the_league_day(tmp_path, monkeypatch):
+    seen = _capture_deadline(monkeypatch, datetime(2026, 11, 16, 0, 28, tzinfo=UTC))
+    export.main(["--out-dir", str(tmp_path / "o"), "--project", "demo", "--wait-until", "23:00"])
+    assert seen["deadline"] == datetime(2026, 11, 15, 23, 0, tzinfo=UTC)  # not the 16th
+
+
+def test_wait_until_at_the_round_hour_is_accepted(tmp_path, monkeypatch):
+    seen = _capture_deadline(monkeypatch, datetime(2026, 11, 10, 20, 0, tzinfo=UTC))
+    export.main(["--out-dir", str(tmp_path / "o"), "--project", "demo", "--wait-until", "20:00"])
+    assert seen["deadline"] == datetime(2026, 11, 10, 20, 0, tzinfo=UTC)
+
+
+@pytest.mark.parametrize("early", ["00:00", "01:00", "19:59"])
+def test_wait_until_before_the_round_is_a_usage_error(tmp_path, monkeypatch, capsys, early):
+    def never(project):
+        raise AssertionError("Firestore must not be read")
+
+    monkeypatch.setattr(export, "firestore_fetch", never)
+    out = tmp_path / "o"
+    with pytest.raises(SystemExit) as e:
+        export.main(["--out-dir", str(out), "--project", "demo", "--wait-until", early])
+    assert e.value.code == 2
+    assert "20:00 or later" in capsys.readouterr().err and not out.exists()
 
 
 def test_wait_until_is_parsed_as_hh_mm(tmp_path, monkeypatch):
@@ -198,10 +240,59 @@ def test_wait_until_is_parsed_as_hh_mm(tmp_path, monkeypatch):
 
 
 def test_wait_is_capped_inside_the_job_budget(tmp_path, monkeypatch):
-    start = datetime(2026, 11, 10, 1, 0, tzinfo=UTC)  # a manual run long before the round
+    start = datetime(2026, 11, 10, 20, 30, tzinfo=UTC)  # a manual run during the round
+    seen = _capture_deadline(monkeypatch, start)
+    export.main(["--out-dir", str(tmp_path / "o"), "--project", "demo", "--wait-until", "23:30"])
+    assert seen["deadline"] == start + export.MAX_WAIT
+
+
+@pytest.mark.parametrize(
+    "at,day",
+    [
+        (datetime(2026, 11, 15, 19, 59, 59, 999999, tzinfo=UTC), "2026-11-14"),
+        (datetime(2026, 11, 15, 20, 0, tzinfo=UTC), "2026-11-15"),  # the round starts
+        (datetime(2026, 11, 16, 0, 0, tzinfo=UTC), "2026-11-15"),  # midnight
+        (datetime(2026, 11, 15, 23, 59, tzinfo=UTC), "2026-11-15"),
+        (datetime(2026, 11, 16, 0, 28, tzinfo=UTC), "2026-11-15"),  # 16 Nov: the late cron
+        (datetime(2026, 11, 16, 19, 59, tzinfo=UTC), "2026-11-15"),  # a re-run next day
+        (datetime(2026, 1, 1, 3, 0, tzinfo=UTC), "2025-12-31"),  # across a year
+        (datetime(2026, 3, 1, 5, 0, tzinfo=UTC), "2026-02-28"),  # across a month
+    ],
+)
+def test_league_day_is_the_most_recent_round(at, day):
+    d = export.league_day(at)
+    assert d.date().isoformat() == day and (d.hour, d.minute, d.second) == (0, 0, 0)
+    assert d.tzinfo is UTC
+
+
+def test_start_after_midnight_exports_the_previous_round_and_reads_once(tmp_path, monkeypatch):
+    start = datetime(2026, 11, 16, 0, 28, tzinfo=UTC)
     seen = _capture_deadline(monkeypatch, start)
     export.main(["--out-dir", str(tmp_path / "o"), "--project", "demo"])
-    assert seen["deadline"] == start + export.MAX_WAIT
+    assert seen["date"] == "2026-11-15"
+    assert seen["deadline"] == datetime(2026, 11, 15, 22, 15, tzinfo=UTC)  # already past
+    clock, reads = _Clock(start), []
+    with pytest.raises(export.ExportError, match="2026-11-15 still missing"):
+        _real_wait_for(reads.append, seen["date"], seen["deadline"], clock.now, clock.sleep)
+    assert reads == ["2026-11-15"] and clock.slept == []
+
+
+def test_late_start_writes_the_previous_days_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(export, "_now", lambda: datetime(2026, 11, 16, 0, 28, tzinfo=UTC))
+    gh_output = tmp_path / "gh_output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(gh_output))
+    asked = []
+
+    def fetch(d):
+        asked.append(d)
+        return _aggregates(d)
+
+    monkeypatch.setattr(export, "firestore_fetch", lambda project: fetch)
+    out = tmp_path / "telemetry"
+    assert export.main(["--out-dir", str(out), "--project", "demo"]) == 0
+    assert asked == ["2026-11-15"]
+    assert [f.name for f in out.iterdir()] == ["2026-11-15.json"]
+    assert gh_output.read_text() == "date=2026-11-15\n"
 
 
 def test_default_deadline_is_not_capped_for_an_on_time_start(tmp_path, monkeypatch):
@@ -222,9 +313,10 @@ def test_start_after_deadline_before_midnight_tries_once(tmp_path, monkeypatch):
     seen = _capture_deadline(monkeypatch, start)
     export.main(["--out-dir", str(tmp_path / "o"), "--project", "demo"])
     assert seen["deadline"] == DEADLINE  # same-day 22:15, not rolled to tomorrow, not the cap
+    assert seen["date"] == "2026-11-10"
     clock = _Clock(start)
     with pytest.raises(export.ExportError, match="still missing at 22:15"):
-        _real_wait_for(lambda d: None, TODAY, seen["deadline"], clock.now, clock.sleep)
+        _real_wait_for(lambda d: None, seen["date"], seen["deadline"], clock.now, clock.sleep)
     assert clock.slept == []
 
 

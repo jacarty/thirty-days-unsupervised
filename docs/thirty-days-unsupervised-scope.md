@@ -35,7 +35,7 @@ flowchart LR
     AR --> DB[(Firestore/GCS: results + transcripts)]
     DB --> SITE[Cloud Run: read-only league site]
   end
-  DB --> TX[Action 21:00: sanitised telemetry → telemetry branch]
+  DB --> TX[Action 21:07, backup 22:23: sanitised telemetry → telemetry branch]
   subgraph CC["Claude Code scheduled task 22:40 UTC (Claude plan)"]
     OP[Claude operator]
   end
@@ -50,7 +50,7 @@ flowchart LR
   M --> DEP[Deploy Action, WIF keyless] --> SITE
   G2 -.protected path.-> J[James merges it = logged intervention]
   OP -->|every run, direct push| LB[(claude/log branch: LOG.md, STATE.md)]
-  LB --> WD[Watchdog Action 03:00: no claude/log entry for 48h, a merge that broke the rules, a direct push to main, or rewritten history → alert]
+  LB --> WD[Watchdog Action 03:13, backup 04:43: no claude/log entry for 48h, a merge that broke the rules, a direct push to main, or rewritten history → alert]
   WD -.-> J
 ```
 

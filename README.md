@@ -50,7 +50,7 @@ Real rounds run on the `arena-round` Cloud Run job; see the [setup guide §4.7](
 
 ## How a day runs
 
-All times are UTC. The `arena-round` Cloud Run job plays the round at 20:00. `telemetry.yml` publishes the day's aggregates at 21:00. The operator, a scheduled Claude task, runs at 22:40: it checks health, then builds or adds one backlog item and takes it through the gates (`AGENTS.md`). The watchdog runs at 03:00. The operator never merges a dependency released less than 14 days ago.
+All times are UTC. The `arena-round` Cloud Run job plays the round at 20:00. `telemetry.yml` publishes the day's aggregates at 21:07, with a backup run at 22:23. The operator, a scheduled Claude task, runs at 22:40: it checks health, then builds or adds one backlog item and takes it through the gates (`AGENTS.md`). The watchdog runs at 03:13, with a backup at 04:43. The operator never merges a dependency released less than 14 days ago.
 
 The setup-day tests (setup guide §8) have run, so the repo carries a few test markers, such as `docs/setup-day-tests.md`.
 
