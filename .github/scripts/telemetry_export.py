@@ -1,12 +1,15 @@
-"""telemetry.yml's exporter (setup §5.2): aggregates/{today} -> telemetry/YYYY-MM-DD.json.
+"""telemetry.yml's exporter (setup §5.2): aggregates/{day} -> telemetry/YYYY-MM-DD.json.
 
   python .github/scripts/telemetry_export.py --project ID --out-dir DIR [--wait-until HH:MM]
 
-Reads aggregates/{today, UTC} from Firestore `(default)` as gh-telemetry (ADC from WIF). The
-arena writes it when the 20:00 round finishes, which can take until about 21:00 with the job's
-retry, and GitHub's cron can run late. So while the document is missing, this waits and retries
-until --wait-until (UTC, default 22:15; never more than MAX_WAIT after it starts, so a manual
-run can't outlive the job), then fails loudly.
+Reads aggregates/{day} from Firestore `(default)` as gh-telemetry (ADC from WIF). The day is the
+league day: the UTC date of the most recent 20:00 round, so a run GitHub starts after midnight,
+or a manual re-run the next morning, still exports the round that ran (16 Nov 2026: a 21:00 cron
+started at 00:28 and waited for the wrong day). The arena writes the document when the round
+finishes, which can take until about 21:00 with the job's retry, and GitHub's cron can run late.
+So while it's missing, this waits and retries until --wait-until on the league day (UTC, default
+22:15; never more than MAX_WAIT after it starts, so a manual run can't outlive the job), then
+fails loudly. A run that starts after that deadline reads once.
 
 The document is then validated against policy/telemetry-schema.json, an allowlist: any field the
 schema doesn't name fails the export, so nothing new can become public without a protected-path
@@ -33,6 +36,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = ROOT / "policy" / "telemetry-schema.json"
 POLL_S = 300
 MAX_WAIT = timedelta(minutes=85)  # telemetry.yml's export job allows 100
+ROUND_HOUR = 20  # the arena-daily Scheduler job starts the round at 20:00 UTC (setup §4)
 
 
 class ExportError(Exception):
@@ -106,6 +110,11 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def league_day(at: datetime) -> datetime:
+    """Midnight UTC of the most recent round's date: today from 20:00, yesterday before it."""
+    return (at - timedelta(hours=ROUND_HOUR)).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
 def _hhmm(value: str) -> tuple[int, int]:
     try:
         t = datetime.strptime(value, "%H:%M")
@@ -115,19 +124,20 @@ def _hhmm(value: str) -> tuple[int, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Export today's document. Returns 0 on success, 1 on any failure (nothing is written)."""
+    """Export the league day's document. Returns 0 on success, 1 on failure (nothing written)."""
     parser = argparse.ArgumentParser(prog="telemetry_export.py")
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument("--wait-until", type=_hhmm, default=(22, 15))
     parser.add_argument("--project", required=True, help="the league's GCP project ID")
     args = parser.parse_args(argv)
+    if args.wait_until[0] < ROUND_HOUR:  # a deadline before the round starts could never wait
+        parser.error(f"--wait-until must be {ROUND_HOUR:02d}:00 or later (UTC)")
 
     start = _now()
-    date = start.date().isoformat()
+    day = league_day(start)
+    date = day.date().isoformat()
     hour, minute = args.wait_until
-    deadline = min(
-        start.replace(hour=hour, minute=minute, second=0, microsecond=0), start + MAX_WAIT
-    )
+    deadline = min(day.replace(hour=hour, minute=minute), start + MAX_WAIT)
     try:
         schema = load_schema()
         doc = wait_for(firestore_fetch(args.project), date, deadline)
