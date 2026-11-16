@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Match {{ m.scenario_id or mid }} · Round {{ date }} · Negotiation League{% endblock %}
+{% block content %}
+<h1>{{ m.scenario_id or "Match" }}: {{ m.seller or "—" }} v {{ m.buyer or "—" }}</h1>
+<p class="meta"><a href="/round/{{ date }}">Round {{ date }}</a> · seller {{ m.seller or "—" }}, buyer {{ m.buyer or "—" }} · {{ outcome }}{% if offer_text(m.price) %} at {{ offer_text(m.price) }}{% endif %}{% if m.status == "complete" and m.seller_utility is number and m.buyer_utility is number %} · utility {{ "%.2f"|format(m.seller_utility) }} – {{ "%.2f"|format(m.buyer_utility) }}{% endif %}</p>
+
+<h2>Turns</h2>
+{% if turns %}
+<div class="scroll"><table>
+<thead><tr><th class="num">#</th><th>Side</th><th>Action</th><th class="num">Offer</th><th>Message</th></tr></thead>
+<tbody>
+{% for t in turns %}<tr>
+<td class="num">{{ t.n if t.n is number else loop.index }}</td>
+<td>{{ t.role or "—" }}{% if t.player %} <span class="muted">({{ t.player }})</span>{% endif %}</td>
+<td>{% if t.forfeited %}forfeited{% elif t.action %}{{ t.action|replace("_", " ") }}{% else %}—{% endif %}</td>
+<td class="num">{{ offer_text(t.price) or "—" }}</td>
+<td class="message">{% if t.forfeited %}<span class="muted">No valid reply: the turn was forfeited.</span>{% elif t.message %}{{ t.message }}{% else %}<span class="muted">—</span>{% endif %}</td>
+</tr>
+{% endfor %}</tbody>
+</table></div>
+{% else %}
+<p class="muted">No turns recorded for this match.</p>
+{% endif %}
+{% endblock %}

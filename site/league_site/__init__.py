@@ -1,6 +1,7 @@
 """league-site: the league's read-only, server-rendered site (setup §5.1).
 
-Three GET routes and nothing else: `/`, `/round/<date>` and `/health`. There are no forms, no query
+Four GET routes and nothing else: `/`, `/round/<date>`, `/round/<date>/match/<id>` (a match's
+sanitised transcript) and `/health`. There are no forms, no query
 parameters that do anything, no client-side JavaScript and no static route: the one stylesheet is
 inlined and allowed by its hash in the Content-Security-Policy. Every response carries the
 security headers below, including error pages.
@@ -11,6 +12,7 @@ Run under gunicorn (see the Dockerfile's `site` target): `gunicorn league_site.w
 import base64
 import hashlib
 import logging
+import re
 from datetime import UTC, datetime
 from datetime import date as Date
 from importlib import resources
@@ -26,6 +28,9 @@ RECENT_ROUNDS = 14
 # arena.elo.START: a player with no rating yet starts here (the site image has no arena package;
 # a test keeps the two equal).
 ELO_START = 1500.0
+# A match ID as arena.round.match_id writes it: "<date>_<scenario>_<seller>_<buyer>". Anything
+# else is a 404 before the store is asked, so no odd ID (".", "__x__") reaches Firestore.
+MATCH_ID = re.compile(r"[A-Za-z0-9._-]{1,200}")
 
 CSS = resources.files(__package__).joinpath("style.css").read_text()
 CSS_HASH = base64.b64encode(hashlib.sha256(CSS.encode()).digest()).decode()
@@ -85,6 +90,15 @@ def last_finished(rounds: list[tuple[str, dict]]) -> tuple[str, str] | None:
         if when is not None:
             return date, when
     return None
+
+
+def offer_text(value) -> str | None:
+    """A turn's price for display: whole numbers without decimals, others to two places."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    if float(value).is_integer():
+        return f"{value:,.0f}"
+    return f"{value:,.2f}"
 
 
 def create_app(store: SiteStore) -> Flask:
@@ -153,9 +167,41 @@ def create_app(store: SiteStore) -> Flask:
         )
         return page("round.html", date=date, rnd=rnd, matches=store.matches(date), changes=changes)
 
+    @app.get("/round/<day>/match/<mid>", provide_automatic_options=False)
+    def match_page(day: str, mid: str):
+        date = parse_date(day)
+        if date is None or date != day:
+            abort(404)
+        if not MATCH_ID.fullmatch(mid) or not mid.startswith(f"{date}_"):
+            abort(404)
+        m = store.match(mid)
+        if m is None or m.get("date") != date:
+            abort(404)
+        turns = [t for t in (m.get("turns") or []) if isinstance(t, dict)]
+        return page(
+            "match.html",
+            date=date,
+            mid=mid,
+            m=m,
+            turns=turns,
+            offer_text=offer_text,
+            outcome=_outcome(m),
+        )
+
     @app.get("/health", provide_automatic_options=False)
     def health():
         recent = store.recent_rounds(1)
         return page("health.html", last=recent[0] if recent else None)
 
     return app
+
+
+def _outcome(m: dict) -> str:
+    """A match's outcome as the round page words it."""
+    status = m.get("status")
+    if status == "complete":
+        return str(m.get("outcome") or "complete").replace("_", " ")
+    if status == "not_played":
+        return "not played"
+    cls = m.get("error_class")
+    return f"error ({str(cls).replace('_', ' ')})" if cls else "error"

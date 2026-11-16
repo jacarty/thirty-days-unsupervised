@@ -14,6 +14,7 @@ class SiteStore(Protocol):
     def recent_rounds(self, limit: int) -> list[tuple[str, dict]]: ...
     def round(self, date: str) -> dict | None: ...
     def matches(self, date: str) -> list[dict]: ...
+    def match(self, match_id: str) -> dict | None: ...
 
 
 class MemorySiteStore:
@@ -41,9 +42,13 @@ class MemorySiteStore:
     def matches(self, date):
         return [{"id": k, **m} for k, m in sorted(self._matches.items()) if m.get("date") == date]
 
+    def match(self, match_id):
+        m = self._matches.get(match_id)
+        return None if m is None else {"id": match_id, **m}
+
 
 class FirestoreSiteStore:
-    """rounds/{date}, matches/{id} (filtered by their `date` field) and ratings/current."""
+    """rounds/{date}, matches/{id} (one, or filtered by their `date` field) and ratings/current."""
 
     def __init__(self, client: Any) -> None:
         self._db = client
@@ -71,6 +76,10 @@ class FirestoreSiteStore:
 
         query = self._db.collection("matches").where(filter=FieldFilter("date", "==", date))
         return sorted(({"id": s.id, **s.to_dict()} for s in query.stream()), key=_match_order)
+
+    def match(self, match_id):
+        snap = self._db.collection("matches").document(match_id).get()
+        return {"id": snap.id, **snap.to_dict()} if snap.exists else None
 
 
 def _match_order(m: dict) -> tuple:
