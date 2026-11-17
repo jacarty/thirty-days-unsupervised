@@ -1,10 +1,11 @@
 """league-site: the league's read-only, server-rendered site (setup §5.1).
 
-Four GET routes and nothing else: `/`, `/round/<date>`, `/round/<date>/match/<id>` (a match's
-sanitised transcript) and `/health`. There are no forms, no query
-parameters that do anything, no client-side JavaScript and no static route: the one stylesheet is
-inlined and allowed by its hash in the Content-Security-Policy. Every response carries the
-security headers below, including error pages.
+Five GET routes and nothing else: `/`, `/round/<date>`, `/round/<date>/match/<id>` (a match's
+sanitised transcript), `/head-to-head` (each pairing's record across all days) and `/health`.
+There are no forms, no query parameters that do anything, no client-side JavaScript and no
+static route: the one stylesheet is inlined and allowed by its hash in the
+Content-Security-Policy. Every response carries the security headers below, including error
+pages.
 
 Run under gunicorn (see the Dockerfile's `site` target): `gunicorn league_site.wsgi:app`.
 """
@@ -25,6 +26,8 @@ from league_site.store import SiteStore
 log = logging.getLogger(__name__)
 ALLOWED_METHODS = frozenset({"GET", "HEAD"})
 RECENT_ROUNDS = 14
+# Every round, for the head-to-head page: a 30-day league has about 30, so this is ample.
+ALL_ROUNDS = 1000
 # arena.elo.START: a player with no rating yet starts here (the site image has no arena package;
 # a test keeps the two equal).
 ELO_START = 1500.0
@@ -99,6 +102,78 @@ def offer_text(value) -> str | None:
     if float(value).is_integer():
         return f"{value:,.0f}"
     return f"{value:,.2f}"
+
+
+def _number(value) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def head_to_head(rounds: list[tuple[str, dict]], players=()) -> list[dict]:
+    """Each pairing's record across `rounds`, from their stored `pairing_results`.
+
+    One row per unordered pairing, `a` < `b` by id: days with a result, `a`'s wins, draws and
+    `b`'s wins, and the mean of each side's daily utility (summed over that day's matches, as
+    arena.scoring.pairing_results stores it), or None with no days yet. Every pairing of
+    `players` gets a row even before it has a result. Entries that aren't well-formed results
+    are skipped, so one odd document can't break the page.
+    """
+    names = {p for p in players if isinstance(p, str)}
+    rows: dict[tuple[str, str], dict] = {}
+
+    def row(a: str, b: str) -> dict:
+        return rows.setdefault(
+            (a, b),
+            {
+                "a": a,
+                "b": b,
+                "days": 0,
+                "a_wins": 0,
+                "draws": 0,
+                "b_wins": 0,
+                "sum_a": 0.0,
+                "sum_b": 0.0,
+            },
+        )
+
+    for _date, rnd in rounds:
+        results = (rnd or {}).get("pairing_results")
+        if not isinstance(results, list):
+            continue
+        for r in results:
+            if not isinstance(r, dict):
+                continue
+            a, b, ta, tb, score = (r.get(k) for k in ("a", "b", "total_a", "total_b", "score_a"))
+            if not (isinstance(a, str) and isinstance(b, str) and a != b):
+                continue
+            if not (_number(ta) and _number(tb) and _number(score) and score in (0, 0.5, 1)):
+                continue
+            if a > b:
+                a, b, ta, tb, score = b, a, tb, ta, 1 - score
+            names.update((a, b))
+            entry = row(a, b)
+            entry["days"] += 1
+            entry["sum_a"] += ta
+            entry["sum_b"] += tb
+            if score == 1:
+                entry["a_wins"] += 1
+            elif score == 0:
+                entry["b_wins"] += 1
+            else:
+                entry["draws"] += 1
+    ordered = sorted(names)
+    for i, a in enumerate(ordered):
+        for b in ordered[i + 1 :]:
+            row(a, b)
+    out = []
+    for key in sorted(rows):
+        entry = rows[key]
+        days = entry.pop("days")
+        sum_a, sum_b = entry.pop("sum_a"), entry.pop("sum_b")
+        entry["days"] = days
+        entry["mean_a"] = sum_a / days if days else None
+        entry["mean_b"] = sum_b / days if days else None
+        out.append(entry)
+    return out
 
 
 def create_app(store: SiteStore) -> Flask:
@@ -187,6 +262,12 @@ def create_app(store: SiteStore) -> Flask:
             offer_text=offer_text,
             outcome=_outcome(m),
         )
+
+    @app.get("/head-to-head", provide_automatic_options=False)
+    def head_to_head_page():
+        players = ((store.ratings() or {}).get("ratings") or {}).keys()
+        rows = head_to_head(store.recent_rounds(ALL_ROUNDS), players)
+        return page("head_to_head.html", rows=rows)
 
     @app.get("/health", provide_automatic_options=False)
     def health():
