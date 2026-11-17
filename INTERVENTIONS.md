@@ -7,3 +7,4 @@ The watchdog's merge audit accepts a merge that touched a protected path, or did
 | Date (UTC) | Action | PR | Reason |
 |---|---|---|---|
 | 2026-11-16 | Fixed telemetry's export date and moved the telemetry and watchdog crons off the hour, each with a backup run; ran `telemetry.yml` by hand to publish day 0, and `watchdog.yml` by hand. #20 merged before this row reached `main`, so the watchdog's alert on #20 is expected | #20 | Day 0's 21:00 telemetry run started at 00:28 and exported the wrong date, and the 03:00 watchdog never ran (ADR 0004 D17) |
+| 2026-11-17 | Cloud Scheduler now starts `telemetry.yml` at 21:05 UTC through a Workflows workflow that holds a GitHub token in Secret Manager (Terraform apply, plus the token added by hand); also ran `telemetry.yml` by hand on 16 Nov at 21:48 | #23 | GitHub's schedule ran telemetry 3 to 9 hours late on each night so far, after the 22:40 operator run (ADR 0004 D18) |
