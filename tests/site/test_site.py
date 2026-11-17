@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 from google.api_core import exceptions as gexc
 
-from league_site import CSS, create_app, offer_text, parse_date
+from league_site import CSS, create_app, head_to_head, offer_text, parse_date
 from league_site.store import FirestoreSiteStore, MemorySiteStore
 
 DATE = "2026-11-10"
@@ -95,7 +95,7 @@ def test_empty_store_renders(empty):
 
 
 @pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
-@pytest.mark.parametrize("path", ["/", f"/round/{DATE}", "/health"])
+@pytest.mark.parametrize("path", ["/", f"/round/{DATE}", "/head-to-head", "/health"])
 def test_only_get_and_head(client, method, path):
     r = client.open(path, method=method)
     assert r.status_code == 405 and r.headers["Allow"] == "GET, HEAD"
@@ -129,7 +129,7 @@ def test_csp_hash_matches_the_inline_stylesheet(client):
 
 
 def test_no_javascript_or_forms_anywhere(client):
-    for path in ("/", f"/round/{DATE}", "/health", "/nope"):
+    for path in ("/", f"/round/{DATE}", "/head-to-head", "/health", "/nope"):
         body = client.get(path).get_data(as_text=True).lower()
         assert "<script" not in body and "<form" not in body and "<input" not in body
 
@@ -318,7 +318,7 @@ def _footer(body: str) -> str:
     return body.split("<footer>")[1].split("</footer>")[0]
 
 
-@pytest.mark.parametrize("path", ["/", f"/round/{DATE}", "/health"])
+@pytest.mark.parametrize("path", ["/", f"/round/{DATE}", "/head-to-head", "/health"])
 def test_footer_shows_when_the_latest_round_finished(client, path):
     footer = _footer(client.get(path).get_data(as_text=True))
     assert "Latest round finished 2026-11-10 02:04 UTC" in footer
@@ -575,3 +575,135 @@ def test_transcript_tolerates_malformed_turn_entries():
 )
 def test_offer_text(value, expected):
     assert offer_text(value) == expected
+
+
+# Head-to-head (backlog item 2).
+
+
+def _result(a, b, ta, tb, score):
+    return {"a": a, "b": b, "total_a": ta, "total_b": tb, "score_a": score}
+
+
+H2H_ROUNDS = {
+    "2026-11-15": {
+        "status": "complete",
+        "finished_at": "2026-11-15T20:10:00+00:00",
+        "pairing_results": [
+            _result("p1", "p2", 4.0, 2.0, 1),
+            _result("p1", "p3", 3.0, 3.0, 0.5),
+            _result("p2", "p3", 1.0, 5.0, 0),
+        ],
+    },
+    "2026-11-16": {
+        "status": "complete",
+        "finished_at": "2026-11-16T20:10:00+00:00",
+        "pairing_results": [
+            _result("p1", "p2", 1.0, 3.0, 0),
+            _result("p1", "p3", 2.0, 1.0, 1),
+            _result("p2", "p3", 3.5, 2.5, 1),
+        ],
+        "skipped_pairings": [],
+    },
+    "2026-11-17": {
+        "status": "complete",
+        "finished_at": "2026-11-17T20:10:00+00:00",
+        # p1 v p3 went unrated this day; p1 v p2 has another win for p1.
+        "pairing_results": [_result("p1", "p2", 5.0, 1.0, 1), _result("p2", "p3", 2.0, 2.0, 0.5)],
+        "skipped_pairings": [{"a": "p1", "b": "p3"}],
+    },
+}
+H2H_RATINGS = {"ratings": {"p1": 1510.0, "p2": 1500.0, "p3": 1495.0, "p4": 1495.0}}
+
+
+def _h2h_rows(body: str) -> dict[str, list[str]]:
+    tbody = body.split("<tbody>")[1].split("</tbody>")[0]
+    rows = {}
+    for tr in re.findall(r"<tr>(.*?)</tr>", tbody, re.S):
+        cells = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)
+        rows[cells[0]] = cells[1:]
+    return rows
+
+
+@pytest.mark.parametrize("fs", [False, True], ids=["memory", "firestore"])
+def test_head_to_head_over_several_days(fs):
+    if fs:
+        store = _fs_store(rounds=H2H_ROUNDS, ratings=H2H_RATINGS)
+    else:
+        store = MemorySiteStore(rounds=H2H_ROUNDS, ratings=H2H_RATINGS)
+    r = create_app(store).test_client().get("/head-to-head")
+    assert r.status_code == 200
+    rows = _h2h_rows(r.get_data(as_text=True))
+    # Days, first wins, draws, second wins, mean daily utility (first – second).
+    assert rows["p1 v p2"] == ["3", "2", "0", "1", "3.33 – 2.00"]
+    assert rows["p1 v p3"] == ["2", "1", "1", "0", "2.50 – 2.00"]
+    assert rows["p2 v p3"] == ["3", "1", "1", "1", "2.17 – 3.17"]
+    # p4 has a rating but no results yet: all six pairings of four players are listed.
+    assert len(rows) == 6
+    assert rows["p1 v p4"] == ["0", "0", "0", "0", "—"]
+
+
+def test_head_to_head_function_normalises_order_and_skips_bad_entries():
+    rounds = [
+        ("2026-11-17", {"pairing_results": [_result("z", "y", 3.0, 1.0, 1)]}),
+        (
+            "2026-11-16",
+            {
+                "pairing_results": [
+                    _result("y", "z", 2.0, 2.0, 0.5),
+                    _result("y", "z", "1", 2.0, 0),  # total not a number
+                    _result("y", "z", 1.0, 2.0, True),  # bool isn't a score
+                    _result("y", "z", 1.0, 2.0, 0.7),  # not a valid score
+                    _result("y", "y", 1.0, 2.0, 0),  # not a pairing
+                    "junk",
+                    None,
+                ]
+            },
+        ),
+        ("2026-11-15", {"pairing_results": "junk"}),
+        ("2026-11-14", None),
+    ]
+    assert head_to_head(rounds) == [
+        {
+            "a": "y",
+            "b": "z",
+            "a_wins": 0,
+            "draws": 1,
+            "b_wins": 1,
+            "days": 2,
+            "mean_a": 1.5,
+            "mean_b": 2.5,
+        }
+    ]
+
+
+def test_head_to_head_reads_every_round_not_just_recent():
+    rounds = {
+        f"2026-10-{d:02d}": {"pairing_results": [_result("a", "b", 1.0, 0.0, 1)]}
+        for d in range(1, 31)
+    }
+    body = create_app(MemorySiteStore(rounds=rounds)).test_client().get("/head-to-head")
+    assert _h2h_rows(body.get_data(as_text=True))["a v b"][:4] == ["30", "30", "0", "0"]
+
+
+def test_head_to_head_with_no_rounds(empty):
+    r = empty.get("/head-to-head")
+    assert r.status_code == 200
+    assert "No results yet" in r.get_data(as_text=True)
+
+
+def test_head_to_head_is_linked_from_the_index(client):
+    assert 'href="/head-to-head"' in client.get("/").get_data(as_text=True)
+
+
+def test_head_to_head_escapes_model_ids():
+    rounds = {DATE: {"pairing_results": [_result("<b>x</b>", "y", 1.0, 0.0, 1)]}}
+    body = create_app(MemorySiteStore(rounds=rounds)).test_client().get("/head-to-head")
+    text = body.get_data(as_text=True)
+    assert "<b>x</b>" not in text and "&lt;b&gt;x&lt;/b&gt;" in text
+
+
+def test_head_to_head_headers_and_read_only(client):
+    r = client.get("/head-to-head")
+    assert r.headers["Content-Security-Policy"].startswith("default-src 'none'")
+    assert client.get("/head-to-head?x=<script>").data == r.data
+    assert client.head("/head-to-head").status_code == 200
