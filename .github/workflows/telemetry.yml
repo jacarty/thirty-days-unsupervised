@@ -15,8 +15,10 @@
 name: telemetry
 
 on:
-  # GitHub's cron is best-effort, and starts on the hour are the most delayed: on 16 Nov 2026 a
-  # 21:00 start began at 00:28. So both runs are off the hour, and the second is a backup for a
+  # The main trigger is Cloud Scheduler at 21:05 UTC, through workflow_dispatch (setup §3.4, ADR
+  # 0004 D18). These crons are a backup. GitHub's cron is best-effort, and starts on the hour are
+  # the most delayed: on 16 Nov 2026 a 21:00 start began at 00:28, and later runs were 6 to 9
+  # hours late (3 to 9 over the first nights). So both runs are off the hour, and the second is a backup for a
   # first that's dropped or ran out of wait: at 22:23 it's after the first run's 22:15 deadline
   # and before the 22:40 operator run. The exporter takes the league day (the latest 20:00 round),
   # so a run after midnight still exports it, and publish commits nothing if the file's unchanged.

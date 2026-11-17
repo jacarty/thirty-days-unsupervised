@@ -62,7 +62,7 @@ variable "site_access" {
 }
 
 variable "scheduler_paused" {
-  description = "Keep arena-daily paused until go-live (setup §9.2)."
+  description = "Keep arena-daily and telemetry-dispatch paused until go-live (setup §9.2)."
   type        = bool
   default     = true
 }

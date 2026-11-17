@@ -35,7 +35,7 @@ flowchart LR
     AR --> DB[(Firestore/GCS: results + transcripts)]
     DB --> SITE[Cloud Run: read-only league site]
   end
-  DB --> TX[Action 21:07, backup 22:23: sanitised telemetry → telemetry branch]
+  DB --> TX[Action started by Scheduler 21:05, backup crons 21:07 and 22:23: sanitised telemetry → telemetry branch]
   subgraph CC["Claude Code scheduled task 22:40 UTC (Claude plan)"]
     OP[Claude operator]
   end
@@ -82,12 +82,12 @@ Any new commit voids the comment and restarts the cycle. The repo is private on 
 - **`claude/log` branch:** the agent pushes `LOG.md` and `STATE.md` there directly on every run, whatever happens to its work PR. It must only ever append; nothing technical stops a force push or deletion.
 - **Detective controls instead of preventive ones:** the daily watchdog checks that the `LOG.md` entry is fresh; that every merge since its last run passed `ci` (backed by a real run of `ci.yml`), `path-policy`, `claude-review` and Wiz, judged on the evidence as of the merge (or has a matching ledger row in `INTERVENTIONS.md`); that every commit on `main` came from a merged PR; that `claude/log` and `telemetry` were only ever appended to, and `telemetry` only by `telemetry.yml`; and that no workflow ran from a pushed branch. Since v0.9 it also audits what each merge did to `uv.lock` (every new or changed package at least 14 days old), `pyproject.toml`'s `[tool]` tables and `BACKLOG.md` (one tick or one new item). The merged history and PR comments are its evidence.
 - **Protected paths** (path-policy fails the PR): `.github/`, `infra/`, `INTERVENTIONS.md`, `policy/`, `arena/config/models.yaml`, `arena/scenarios/`, the comparability code and its pins (`arena/scoring.py`, `arena/elo.py`, `arena/protocol.py`, `tests/arena/golden/`, and the test plumbing that could skip them, `conftest.py`, `tests/arena/helpers.py`, the alternative pytest config files and `sitecustomize.py`/`usercustomize.py`; v0.9), and agent instructions and config at any depth: `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md`, `.claude/`, `.codex/`, `.agents/`, `.mcp.json`. The list is `policy/protected-paths.txt`.
-- **GCP:** a dedicated project; a deploy service account limited to the league's Cloud Run job and service and its image registry; an arena service account that can only make Vertex prediction calls (custom role `arenaPredictor`), read Cloud Monitoring time series for the site's 5xx count (`arenaMetricsReader`), and use the `(default)` Firestore database; spend capped by budget alerts, Vertex per-model quota overrides and a daily token ceiling in the arena; keyless deploy via Workload Identity Federation from `main` only; the site behind IAP.
+- **GCP:** a dedicated project; a deploy service account limited to the league's Cloud Run job and service and its image registry; an telemetry-trigger service account that can only read the GitHub dispatch token and, through a Cloud Workflows workflow, start `telemetry.yml`; an arena service account that can only make Vertex prediction calls (custom role `arenaPredictor`), read Cloud Monitoring time series for the site's 5xx count (`arenaMetricsReader`), and use the `(default)` Firestore database; spend capped by budget alerts, Vertex per-model quota overrides and a daily token ceiling in the arena; keyless deploy via Workload Identity Federation from `main` only; the site behind IAP.
 - **The agent never touches GCP.** Telemetry reaches it as files on the `telemetry` branch, which the agent reads with `git fetch`. Only `telemetry.yml` may write there; the watchdog checks that every commit on it is the Actions bot's.
 
 ## 6. Public-safety and sanitisation rules
 - **Repo settings:** private at go-live, public from whenever James opens it (v0.9); issues, discussions and wiki off. Secret scanning and push protection aren't available on a private GitHub Free repo, so until then Wiz's secret scanner is the only secret check; both go on when the repo goes public.
-- **No secrets in the repo.** All secrets live in GitHub secrets or variables. The Claude environment needs none.
+- **No secrets in the repo.** All secrets live in GitHub secrets or variables, except the fine-grained token that lets the telemetry workflow dispatch `telemetry.yml`, which sits in GCP Secret Manager. The Claude environment needs none.
 - **Telemetry is aggregates only:** counts, latency percentiles, error classes, cost and ratings. No request bodies, IPs, headers, tokens, project numbers or service-account emails.
 - **Transcripts are synthetic by construction.** Scenarios contain no real people or companies. A sanitiser runs before publishing.
 - **Action logs:** no `set -x`; test steps print pass/fail and counts; GCP identifiers are masked.

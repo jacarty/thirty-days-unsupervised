@@ -43,7 +43,7 @@ else
 fi
 
 keys=0; key_error=0
-for name in arena-runner site-runtime scheduler-invoker gh-deployer gh-telemetry; do
+for name in arena-runner site-runtime scheduler-invoker gh-deployer gh-telemetry telemetry-trigger; do
   if listing="$("${G[@]}" iam service-accounts keys list --managed-by=user \
       --iam-account="$name@$PROJECT_ID.iam.gserviceaccount.com" --format='value(name)' 2>&1)"; then
     keys=$((keys + $(printf '%s' "$listing" | grep -c .)))
