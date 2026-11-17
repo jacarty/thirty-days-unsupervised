@@ -73,3 +73,13 @@
 - **Findings:** none (Codex clean with 👍; all six Wiz checks passed)
 - **Rounds:** 0 · **Time:** ~25
 - **Notes:** `gh api` (REST) works here, but GraphQL-backed `gh` commands (`gh pr list`, `gh pr comment`) don't, so those went through the GitHub MCP tools. The branch delete was denied again, so `claude/2026-11-16-transcript-viewer` is left in place. The match page leaves out each turn's rejected raw replies (`raw_invalid`) and its claims. Next item: backlog 2 (head-to-head page).
+
+## 2026-11-17
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-11-17.json
+- **Health:** ok (36/36 matches complete, 28 deals, 1 attempt, ceiling not hit, no errors, site 5xx 0). The last `deploy.yml` on `main` succeeded. #23 (James's telemetry scheduler trigger) merged since the last run.
+- **Decision:** backlog item 2 (head-to-head page): the first unticked item; no open PRs, health ok
+- **PR:** #24 (merged, squash, 2880e43)
+- **Findings:** none (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~15
+- **Notes:** `/head-to-head` builds on the rounds' stored `pairing_results`. "Mean utility" is the mean of each side's daily summed utility. The match count per pairing isn't stored, so there's no per-match mean. The branch delete was denied again, so `claude/2026-11-17-head-to-head` is left in place. Next item: backlog 3 (ELO-over-time chart).
