@@ -13,6 +13,7 @@ locals {
     "aiplatform", "run", "cloudscheduler", "firestore", "artifactregistry",
     "iam", "iamcredentials", "sts", "billingbudgets", "cloudcommerceconsumerprocurement",
     "monitoring", "logging", "cloudresourcemanager", "cloudbilling", "orgpolicy", "iap",
+    "workflows", "workflowexecutions", "secretmanager",
   ]
 }
 

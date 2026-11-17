@@ -426,7 +426,7 @@ check "exit 0" test "$RC" = 0
 check "8 PASS" test "$(grep -c '^PASS' "$OUT")" = 8
 check "no FAIL" bash -c "! grep -q '^FAIL' '$OUT'"
 check "job executed in region" grep -q "run jobs execute arena-round --region=europe-west1 --wait" "$T/fake/gcloud.log"
-check "keys checked for all 5 SAs" test "$(ngrep 'keys list' gcloud.log)" = 5
+check "keys checked for all 6 SAs" test "$(ngrep 'keys list' gcloud.log)" = 6
 check "custom domain curled" grep -q "https://site.example.test" "$T/fake/curl.log"
 check "domain label" grep -q "^PASS  custom domain is behind IAP" "$OUT"
 check "domain not printed" bash -c "! grep -q 'site.example.test' '$OUT' '$ERR'"
@@ -442,9 +442,9 @@ end
 
 begin "verify 3. user-managed key present -> FAIL with count"
 new_env; printf '%s\n' "projects/p/serviceAccounts/x/keys/k1" "projects/p/serviceAccounts/x/keys/k2" > "$T/fake/keys_out"
-run_script verify.sh   # fake prints the same 2 keys for each of the 5 SAs
+run_script verify.sh   # fake prints the same 2 keys for each of the 6 SAs
 check "non-zero" test "$RC" != 0
-check "FAIL line with count" grep -q "^FAIL  10 user-managed service-account key(s)" "$OUT"
+check "FAIL line with count" grep -q "^FAIL  12 user-managed service-account key(s)" "$OUT"
 end
 
 begin "verify 3b. one keys list call failing -> FAIL 'couldn't list', never a false PASS"

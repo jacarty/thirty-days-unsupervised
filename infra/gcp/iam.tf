@@ -8,6 +8,7 @@ locals {
     scheduler-invoker = "Cloud Scheduler arena-daily"
     gh-deployer       = "GitHub deploy.yml via WIF"
     gh-telemetry      = "GitHub telemetry.yml via WIF"
+    telemetry-trigger = "Workflow telemetry-dispatch"
   }
 
   # Firestore roles apply to the (default) database only (ADR 0001 D8): a database added later,
