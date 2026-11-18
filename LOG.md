@@ -83,3 +83,13 @@
 - **Findings:** none (Codex clean with 👍; all six Wiz checks passed)
 - **Rounds:** 0 · **Time:** ~15
 - **Notes:** `/head-to-head` builds on the rounds' stored `pairing_results`. "Mean utility" is the mean of each side's daily summed utility. The match count per pairing isn't stored, so there's no per-match mean. The branch delete was denied again, so `claude/2026-11-17-head-to-head` is left in place. Next item: backlog 3 (ELO-over-time chart).
+
+## 2026-11-18
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-11-18.json
+- **Health:** ok (36/36 matches complete, 29 deals, 1 attempt, ceiling not hit, no errors, site 5xx 0). The last `deploy.yml` on `main` (for #24) succeeded.
+- **Decision:** backlog item 3 (ELO-over-time chart): the first unticked item; no open PRs, health ok
+- **PR:** #25 (merged, squash, 44daade)
+- **Findings:** none (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~20
+- **Notes:** `/ratings` builds the chart from every round's `ratings_after`. It uses SVG presentation attributes only and leaves `style.css` untouched, so the CSP header is byte-identical. `gh pr comment` fails here (GraphQL is blocked), so the review comment went through the GitHub MCP tool; `gh api` REST calls work. The branch delete was denied again, so `claude/2026-11-18-elo-chart` is left in place. Next item: backlog 4 (deception metric). It's large: judge calls, the token ceiling and a new page. Check that it can be built without touching `arena/protocol.py` or the telemetry schema before starting it.
