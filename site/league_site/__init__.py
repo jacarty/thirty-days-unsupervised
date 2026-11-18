@@ -1,7 +1,8 @@
 """league-site: the league's read-only, server-rendered site (setup §5.1).
 
-Five GET routes and nothing else: `/`, `/round/<date>`, `/round/<date>/match/<id>` (a match's
-sanitised transcript), `/head-to-head` (each pairing's record across all days) and `/health`.
+Six GET routes and nothing else: `/`, `/round/<date>`, `/round/<date>/match/<id>` (a match's
+sanitised transcript), `/head-to-head` (each pairing's record across all days), `/ratings` (each
+model's rating by day, as a server-rendered SVG chart) and `/health`.
 There are no forms, no query parameters that do anything, no client-side JavaScript and no
 static route: the one stylesheet is inlined and allowed by its hash in the
 Content-Security-Policy. Every response carries the security headers below, including error
@@ -176,6 +177,122 @@ def head_to_head(rounds: list[tuple[str, dict]], players=()) -> list[dict]:
     return out
 
 
+# The ratings chart (`/ratings`): its size in SVG user units, and the plot area's margins. The
+# right margin holds each line's label.
+CHART_WIDTH, CHART_HEIGHT = 640, 320
+CHART_LEFT, CHART_RIGHT, CHART_TOP, CHART_BOTTOM = 56, 150, 16, 36
+# Line colours, by each player's place in id order. Mid-tones that read on both themes; each
+# line is also labelled with its model, so colour isn't the only cue.
+CHART_COLOURS = ("#2f7fd8", "#d9822b", "#2e9e5b", "#b05fc9", "#c94f4f", "#7a8a99")
+CHART_STEPS = (5, 10, 20, 25, 50, 100, 200, 250, 500, 1000)
+LABEL_GAP = 14
+
+
+def rating_history(rounds: list[tuple[str, dict]]) -> list[tuple[str, dict[str, float]]]:
+    """(date, ratings_after) for every round that has ratings, oldest first.
+
+    `rounds` is newest first, as the store returns it. A round without a `ratings_after` (one
+    that's running or failed) is left out, as are entries that aren't a player id and a number.
+    """
+    out = []
+    for date, rnd in sorted(rounds, key=lambda dr: dr[0]):
+        after = (rnd or {}).get("ratings_after")
+        if parse_date(date) != date or not isinstance(after, dict):
+            continue
+        ratings = {p: float(r) for p, r in after.items() if isinstance(p, str) and _number(r)}
+        if ratings:
+            out.append((date, ratings))
+    return out
+
+
+def _fmt(value: float) -> str:
+    return f"{value:.1f}"
+
+
+def rating_chart(history: list[tuple[str, dict[str, float]]]) -> dict | None:
+    """The geometry of the ratings chart over `history` (from rating_history), or None if empty.
+
+    x is the day: the first rated day at the plot's left edge and the last at its right (one day
+    sits in the middle), so a missed day leaves a gap. y is the rating, on a scale rounded out
+    to whole steps. Each series has its points (also drawn as dots, so one day still shows),
+    its latest rating and a label beside its last point, nudged apart so labels never overlap.
+    """
+    if not history:
+        return None
+    plot_w = CHART_WIDTH - CHART_LEFT - CHART_RIGHT
+    plot_h = CHART_HEIGHT - CHART_TOP - CHART_BOTTOM
+    first = Date.fromisoformat(history[0][0])
+    span = (Date.fromisoformat(history[-1][0]) - first).days
+    values = [r for _d, ratings in history for r in ratings.values()]
+    lo_val, hi_val = min(values), max(values)
+    step = next((s for s in CHART_STEPS if s * 4 >= hi_val - lo_val), CHART_STEPS[-1])
+    lo = (lo_val // step) * step
+    hi = -((-hi_val) // step) * step
+    if hi == lo:
+        lo, hi = lo - step, hi + step
+
+    def x(date: str) -> float:
+        if span == 0:
+            return CHART_LEFT + plot_w / 2
+        return CHART_LEFT + (Date.fromisoformat(date) - first).days / span * plot_w
+
+    def y(rating: float) -> float:
+        return CHART_TOP + (hi - rating) / (hi - lo) * plot_h
+
+    players = sorted({p for _d, ratings in history for p in ratings})
+    series = []
+    for i, player in enumerate(players):
+        points = [(x(d), y(ratings[player])) for d, ratings in history if player in ratings]
+        latest = next(ratings[player] for _d, ratings in reversed(history) if player in ratings)
+        series.append(
+            {
+                "player": player,
+                "colour": CHART_COLOURS[i % len(CHART_COLOURS)],
+                "points": [(_fmt(px), _fmt(py)) for px, py in points],
+                "polyline": " ".join(f"{_fmt(px)},{_fmt(py)}" for px, py in points),
+                "latest": latest,
+                "label_x": _fmt(points[-1][0] + 8),
+                "_label_y": points[-1][1],
+            }
+        )
+    # Labels in order down the chart, each at least LABEL_GAP below the one above it.
+    previous = None
+    for s in sorted(series, key=lambda s: (s["_label_y"], s["player"])):
+        label_y = s.pop("_label_y")
+        if previous is not None:
+            label_y = max(label_y, previous + LABEL_GAP)
+        s["label_y"] = _fmt(label_y + 4)  # + 4: the text's middle sits on the line
+        previous = label_y
+    ticks = []
+    value = lo
+    while value <= hi:
+        ticks.append({"value": f"{value:.0f}", "y": _fmt(y(value)), "label_y": _fmt(y(value) + 4)})
+        value += step
+    # The first and last rated days under the axis; one day is centred under its points.
+    first_date, last_date = history[0][0], history[-1][0]
+    x_labels = [
+        {"date": first_date, "x": _fmt(x(first_date)), "anchor": "start" if span else "middle"}
+    ]
+    if span:
+        x_labels.append({"date": last_date, "x": _fmt(x(last_date)), "anchor": "end"})
+    return {
+        "width": CHART_WIDTH,
+        "height": CHART_HEIGHT,
+        "left": CHART_LEFT,
+        "right": CHART_WIDTH - CHART_RIGHT,
+        "top": CHART_TOP,
+        "bottom": CHART_HEIGHT - CHART_BOTTOM,
+        "date_y": CHART_HEIGHT - CHART_BOTTOM + 20,
+        "ticks": ticks,
+        "x_labels": x_labels,
+        "series": series,
+        "latest_date": history[-1][0],
+        "latest": sorted(
+            ((s["player"], s["latest"]) for s in series), key=lambda kv: (-kv[1], kv[0])
+        ),
+    }
+
+
 def create_app(store: SiteStore) -> Flask:
     """Build the site over `store`. GET and HEAD only; every response gets the security headers."""
     # static_folder=None: no /static route. Werkzeug answers OPTIONS itself unless told not to.
@@ -268,6 +385,17 @@ def create_app(store: SiteStore) -> Flask:
         players = ((store.ratings() or {}).get("ratings") or {}).keys()
         rows = head_to_head(store.recent_rounds(ALL_ROUNDS), players)
         return page("head_to_head.html", rows=rows)
+
+    @app.get("/ratings", provide_automatic_options=False)
+    def ratings_page():
+        history = rating_history(store.recent_rounds(ALL_ROUNDS))
+        players = sorted({p for _d, ratings in history for p in ratings})
+        return page(
+            "ratings.html",
+            chart=rating_chart(history),
+            history=history[::-1],
+            players=players,
+        )
 
     @app.get("/health", provide_automatic_options=False)
     def health():

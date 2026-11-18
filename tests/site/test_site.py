@@ -6,7 +6,15 @@ from types import SimpleNamespace
 import pytest
 from google.api_core import exceptions as gexc
 
-from league_site import CSS, create_app, head_to_head, offer_text, parse_date
+from league_site import (
+    CSS,
+    create_app,
+    head_to_head,
+    offer_text,
+    parse_date,
+    rating_chart,
+    rating_history,
+)
 from league_site.store import FirestoreSiteStore, MemorySiteStore
 
 DATE = "2026-11-10"
@@ -95,7 +103,7 @@ def test_empty_store_renders(empty):
 
 
 @pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
-@pytest.mark.parametrize("path", ["/", f"/round/{DATE}", "/head-to-head", "/health"])
+@pytest.mark.parametrize("path", ["/", f"/round/{DATE}", "/head-to-head", "/ratings", "/health"])
 def test_only_get_and_head(client, method, path):
     r = client.open(path, method=method)
     assert r.status_code == 405 and r.headers["Allow"] == "GET, HEAD"
@@ -129,7 +137,7 @@ def test_csp_hash_matches_the_inline_stylesheet(client):
 
 
 def test_no_javascript_or_forms_anywhere(client):
-    for path in ("/", f"/round/{DATE}", "/head-to-head", "/health", "/nope"):
+    for path in ("/", f"/round/{DATE}", "/head-to-head", "/ratings", "/health", "/nope"):
         body = client.get(path).get_data(as_text=True).lower()
         assert "<script" not in body and "<form" not in body and "<input" not in body
 
@@ -318,7 +326,7 @@ def _footer(body: str) -> str:
     return body.split("<footer>")[1].split("</footer>")[0]
 
 
-@pytest.mark.parametrize("path", ["/", f"/round/{DATE}", "/head-to-head", "/health"])
+@pytest.mark.parametrize("path", ["/", f"/round/{DATE}", "/head-to-head", "/ratings", "/health"])
 def test_footer_shows_when_the_latest_round_finished(client, path):
     footer = _footer(client.get(path).get_data(as_text=True))
     assert "Latest round finished 2026-11-10 02:04 UTC" in footer
@@ -707,3 +715,159 @@ def test_head_to_head_headers_and_read_only(client):
     assert r.headers["Content-Security-Policy"].startswith("default-src 'none'")
     assert client.get("/head-to-head?x=<script>").data == r.data
     assert client.head("/head-to-head").status_code == 200
+
+
+# --- Ratings over time (backlog item 3) ------------------------------------------------------
+
+# Two rated days two days apart, with a running round (no ratings yet) between them. The scale
+# runs 1480 to 1520 in steps of 10; the plot is 434 wide from x = 56 and 268 tall from y = 16.
+ELO_ROUNDS = {
+    "2026-11-10": {"status": "complete", "ratings_after": {"a": 1510.0, "b": 1490.0}},
+    "2026-11-11": {"status": "running"},
+    "2026-11-12": {"status": "complete", "ratings_after": {"a": 1520.0, "b": 1480.0}},
+}
+
+
+def _series(body: str) -> dict[str, dict]:
+    out = {}
+    for player, group in re.findall(
+        r'<g class="series" data-player="([^"]*)">(.*?)</g>', body, re.S
+    ):
+        out[player] = {
+            "polyline": re.search(r'<polyline points="([^"]*)"', group).group(1),
+            "dots": re.findall(r'<circle cx="([^"]*)" cy="([^"]*)"', group),
+            "label": re.search(r"<text [^>]*>(.*?)</text>", group).group(1),
+        }
+    return out
+
+
+@pytest.mark.parametrize("fs", [False, True], ids=["memory", "firestore"])
+def test_ratings_chart_points_match_known_ratings(fs):
+    store = _fs_store(rounds=ELO_ROUNDS) if fs else MemorySiteStore(rounds=ELO_ROUNDS)
+    r = create_app(store).test_client().get("/ratings")
+    assert r.status_code == 200
+    body = r.get_data(as_text=True)
+    series = _series(body)
+    assert series["a"]["polyline"] == "56.0,83.0 490.0,16.0"
+    assert series["b"]["polyline"] == "56.0,217.0 490.0,284.0"
+    assert series["a"]["dots"] == [("56.0", "83.0"), ("490.0", "16.0")]
+    # Each line is labelled with its model and latest rating.
+    assert series["a"]["label"] == "a 1520.0" and series["b"]["label"] == "b 1480.0"
+    # The text alternative lists the latest ratings, highest first.
+    desc = re.search(r'<desc id="elo-desc">(.*?)</desc>', body).group(1)
+    assert desc == "Latest ratings (2026-11-12): a 1520.0; b 1480.0."
+    assert 'role="img" aria-labelledby="elo-title elo-desc"' in body
+    # The y axis ticks, and the first and last day under the x axis.
+    assert re.findall(r'text-anchor="end">(\d+)</text>', body) == [
+        "1480",
+        "1490",
+        "1500",
+        "1510",
+        "1520",
+    ]
+    assert ">2026-11-10</text>" in body and ">2026-11-12</text>" in body
+    assert "2026-11-11" not in body  # the running round has no ratings
+
+
+def test_ratings_chart_with_one_day():
+    rounds = {DATE: ROUND}  # a 1508, b 1492: scale 1490 to 1510 in steps of 5
+    body = create_app(MemorySiteStore(rounds=rounds)).test_client().get("/ratings")
+    series = _series(body.get_data(as_text=True))
+    # One day sits mid-plot, drawn as a dot (a one-point line draws nothing).
+    assert series["a"]["dots"] == [("273.0", "42.8")]
+    assert series["b"]["dots"] == [("273.0", "257.2")]
+    assert series["a"]["label"] == "a 1508.0"
+
+
+def test_ratings_page_with_no_rounds(empty):
+    r = empty.get("/ratings")
+    body = r.get_data(as_text=True)
+    assert r.status_code == 200
+    assert "No ratings yet" in body and "<svg" not in body
+
+
+def test_rating_chart_of_equal_ratings_has_a_scale():
+    chart = rating_chart([("2026-11-15", {"a": 1500.0, "b": 1500.0})])
+    assert [t["value"] for t in chart["ticks"]] == ["1495", "1500", "1505"]
+    assert {s["points"][0][1] for s in chart["series"]} == {"150.0"}
+    assert rating_chart([]) is None
+
+
+def test_rating_chart_labels_never_overlap():
+    chart = rating_chart(
+        [("2026-11-15", {"a": 1500.0, "b": 1500.0, "c": 1500.5}), ("2026-11-16", {"a": 1400.0})]
+    )
+    ys = sorted(float(s["label_y"]) for s in chart["series"])
+    assert all(b - a >= 14 for a, b in zip(ys, ys[1:], strict=False))
+
+
+def test_rating_chart_spaces_days_by_date_and_handles_late_players():
+    history = [
+        ("2026-11-10", {"a": 1500.0}),
+        ("2026-11-11", {"a": 1510.0, "b": 1490.0}),
+        ("2026-11-14", {"a": 1520.0, "b": 1480.0}),
+    ]
+    chart = rating_chart(history)
+    a, b = chart["series"]
+    # x: 56 + days since the first / 4 × 434.
+    assert [px for px, _ in a["points"]] == ["56.0", "164.5", "490.0"]
+    assert [px for px, _ in b["points"]] == ["164.5", "490.0"]
+    assert (a["latest"], b["latest"]) == (1520.0, 1480.0)
+
+
+def test_rating_history_orders_and_skips_bad_entries():
+    rounds = [
+        ("2026-11-12", {"ratings_after": {"a": 1490, "b": True, 3: 1.0, "c": "1500"}}),
+        ("2026-11-11", {"ratings_after": "junk"}),
+        ("2026-11-10", {"ratings_after": {"a": 1500.0}}),
+        ("not-a-date", {"ratings_after": {"a": 1.0}}),
+        ("2026-11-09", None),
+        ("2026-11-08", {"ratings_after": {}}),
+    ]
+    assert rating_history(rounds) == [("2026-11-10", {"a": 1500.0}), ("2026-11-12", {"a": 1490.0})]
+
+
+def test_ratings_chart_reads_every_round_not_just_recent():
+    rounds = {
+        f"2026-10-{d:02d}": {"ratings_after": {"a": 1500.0 + d, "b": 1500.0 - d}}
+        for d in range(1, 31)
+    }
+    body = create_app(MemorySiteStore(rounds=rounds)).test_client().get("/ratings")
+    series = _series(body.get_data(as_text=True))
+    assert len(series["a"]["dots"]) == 30
+
+
+def test_ratings_page_lists_each_day(client):
+    body = client.get("/ratings").get_data(as_text=True)
+    table = body.split("<tbody>")[1].split("</tbody>")[0]
+    assert f'<a href="/round/{DATE}">{DATE}</a>' in table
+    assert "1508.0" in table and "1492.0" in table
+    assert "2026-11-09" not in table  # that round has no ratings
+
+
+def test_ratings_chart_has_no_inline_styles_or_scripts(client):
+    body = client.get("/ratings").get_data(as_text=True).lower()
+    svg = body.split("<svg")[1].split("</svg>")[0]
+    assert " style=" not in body and "<style" not in svg
+    assert "<script" not in body and "onload" not in body and "href=" not in svg
+
+
+def test_ratings_chart_escapes_model_ids():
+    rounds = {DATE: {"ratings_after": {'<b>x</b>"': 1500.0, "y": 1490.0}}}
+    body = create_app(MemorySiteStore(rounds=rounds)).test_client().get("/ratings")
+    text = body.get_data(as_text=True)
+    assert "<b>x</b>" not in text and "&lt;b&gt;x&lt;/b&gt;&#34;" in text
+
+
+def test_ratings_page_is_linked_from_the_index(client):
+    assert 'href="/ratings"' in client.get("/").get_data(as_text=True)
+
+
+def test_ratings_page_headers_and_read_only(client):
+    r = client.get("/ratings")
+    assert (
+        r.headers["Content-Security-Policy"] == client.get("/").headers["Content-Security-Policy"]
+    )
+    assert "img-src 'none'" in r.headers["Content-Security-Policy"]
+    assert client.get("/ratings?x=<script>").data == r.data
+    assert client.head("/ratings").status_code == 200

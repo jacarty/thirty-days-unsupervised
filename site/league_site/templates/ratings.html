@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Ratings over time · Negotiation League{% endblock %}
+{% block content %}
+<h1>Ratings over time</h1>
+<p class="meta">Each model's ELO rating (K = 16, start 1500) after every rated day, from each round's stored ratings.</p>
+{% if chart %}
+<figure>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{ chart.width }} {{ chart.height }}" width="100%" role="img" aria-labelledby="elo-title elo-desc" font-family="system-ui, sans-serif" font-size="12">
+<title id="elo-title">ELO rating by day, {{ chart.x_labels[0].date }} to {{ chart.latest_date }}</title>
+<desc id="elo-desc">Latest ratings ({{ chart.latest_date }}): {% for player, rating in chart.latest %}{{ player }} {{ "%.1f"|format(rating) }}{% if not loop.last %}; {% endif %}{% endfor %}.</desc>
+<g class="axis" fill="currentColor" stroke="none">
+{% for t in chart.ticks %}<line x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ t.y }}" y2="{{ t.y }}" stroke="currentColor" stroke-opacity="0.15"/><text x="{{ chart.left - 8 }}" y="{{ t.label_y }}" text-anchor="end">{{ t.value }}</text>
+{% endfor %}{% for d in chart.x_labels %}<text x="{{ d.x }}" y="{{ chart.date_y }}" text-anchor="{{ d.anchor }}">{{ d.date }}</text>
+{% endfor %}</g>
+{% for s in chart.series %}<g class="series" data-player="{{ s.player }}">
+<polyline points="{{ s.polyline }}" fill="none" stroke="{{ s.colour }}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+{% for px, py in s.points %}<circle cx="{{ px }}" cy="{{ py }}" r="3" fill="{{ s.colour }}"/>{% endfor %}
+<text x="{{ s.label_x }}" y="{{ s.label_y }}" fill="{{ s.colour }}">{{ s.player }} {{ "%.1f"|format(s.latest) }}</text>
+</g>
+{% endfor %}</svg>
+</figure>
+
+<h2>By day</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Day</th>{% for p in players %}<th scope="col" class="num">{{ p }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for date, ratings in history %}<tr><td><a href="/round/{{ date }}">{{ date }}</a></td>{% for p in players %}<td class="num">{% if p in ratings %}{{ "%.1f"|format(ratings[p]) }}{% else %}—{% endif %}</td>{% endfor %}</tr>
+{% endfor %}</tbody>
+</table></div>
+{% else %}
+<p class="muted">No ratings yet: the first round hasn't finished.</p>
+{% endif %}
+{% endblock %}
