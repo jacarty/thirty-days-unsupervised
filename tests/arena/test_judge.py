@@ -254,3 +254,28 @@ def test_cli_judging_error_never_fails_the_round(monkeypatch, capsys):
     monkeypatch.setattr(cli, "judge_round", boom)
     assert main(["round", "--fake", "--store", "memory", "--date", DATE]) == 0
     assert "judging status=failed" in capsys.readouterr().out
+
+
+def test_judge_calls_are_counted_in_usage_and_the_aggregates():
+    store, clients = MemoryStore(), _clients()
+    run_round(DATE, _cfg(), [scenario()], clients, store, Sanitiser(), site_5xx=lambda: 3)
+    before_usage = store.get_usage(DATE)
+    before_agg = store.get_aggregates(DATE)
+    s = _judge(store, clients)
+    assert s.tokens == 24 * 150
+    usage = store.get_usage(DATE)
+    assert usage["total"] == before_usage["total"] + 24 * 150
+    for pid in IDS:  # each player judged the 6 matches it sat out
+        assert usage["players"][pid]["calls"] == before_usage["players"][pid]["calls"] + 6
+    agg = store.get_aggregates(DATE)
+    assert agg["tokens_total"] == before_agg["tokens_total"] + 24 * 150
+    assert agg["models"]["p1"]["calls"] == before_agg["models"]["p1"]["calls"] + 6
+    assert agg["site_5xx_24h"] == 3  # kept from the round's own aggregates
+
+
+def test_no_aggregates_rewrite_without_a_judge_call():
+    store, clients = MemoryStore(), _clients(**{p: TransportError("auth", "no") for p in IDS})
+    _played(store, clients)
+    agg = store.get_aggregates(DATE)
+    _judge(store, clients)
+    assert store.get_aggregates(DATE) == agg

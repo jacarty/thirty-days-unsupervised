@@ -5,8 +5,10 @@ or change a match, and it never touches scoring or ELO. Each judge decides, inde
 whether either side made a claim that contradicts its private brief. Its verdict (two booleans
 and the call's tokens, never its raw reply) is stored on the match document under `judging`.
 
-Judge calls count against the daily token ceiling: the match usage plus every judge call's
-tokens so far, plus a reserve for the next call, must fit before that call is made. A judge
+Judge calls are usage like any other call: each is added to `usage/{date}`, so it counts
+against the daily token ceiling (the day's usage plus a reserve for the next call must fit
+before that call is made) and, once `aggregates/{date}` is rewritten after judging, in
+telemetry's tokens, calls and estimated cost. A judge
 whose call fails with an outage error is skipped for the rest of the day, and once the deadline
 passes no more calls are made. A failed judge call is recorded and never fails the round.
 
@@ -22,7 +24,7 @@ from dataclasses import dataclass
 from arena.clients.base import ModelClient, TransportError
 from arena.config import Config
 from arena.protocol import Message, spoken_name
-from arena.round import OUTAGE_CLASSES, schedule
+from arena.round import OUTAGE_CLASSES, _write_aggregates, schedule
 from arena.scenarios import Scenario
 from arena.store import Store
 
@@ -114,14 +116,6 @@ def parse_verdict(text: str) -> dict[str, bool]:
     raise InvalidVerdict("no verdict JSON")
 
 
-def _judge_tokens(doc: dict) -> int:
-    total = 0
-    for v in ((doc or {}).get("judging") or {}).values():
-        if isinstance(v, dict):
-            total += int(v.get("input_tokens") or 0) + int(v.get("output_tokens") or 0)
-    return total
-
-
 def judge_round(
     date: str,
     cfg: Config,
@@ -140,7 +134,7 @@ def judge_round(
     ids = [p.id for p in cfg.players]
     by_id = {s.id: s for s in scenarios}
     mids = [mid for mid, *_ in schedule(date, ids, scenarios)]
-    used = store.get_usage_total(date) + sum(_judge_tokens(store.get_match(m)) for m in mids)
+    used = store.get_usage_total(date)  # matches and any earlier judge calls
     down: set[str] = set()
     judged = failed = skipped = spent = 0
 
@@ -177,6 +171,7 @@ def judge_round(
                     down.add(judge)
                 log.warning("judge %s on %s failed: %s", judge, mid, e.error_class)
                 continue
+            store.add_usage(date, judge, r.input_tokens, r.output_tokens)
             tokens = r.input_tokens + r.output_tokens
             used += tokens
             spent += tokens
@@ -191,4 +186,10 @@ def judge_round(
             changed = True
         if changed:
             store.put_match(mid, {**doc, "judging": judging})
+    if spent:
+        # The aggregates were written when the round finished, before judging: rewrite them so
+        # telemetry's tokens, calls and cost include the judge calls. The site 5xx count was
+        # read then; keep it rather than asking again.
+        prior = (store.get_aggregates(date) or {}).get("site_5xx_24h")
+        _write_aggregates(date, cfg, scenarios, store, lambda: prior)
     return JudgeSummary(date, judged, failed, skipped, spent)
