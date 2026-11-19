@@ -34,7 +34,7 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
 - [x] **3. ELO-over-time chart.** Each model's rating by day.
   - Acceptance: a server-rendered SVG (no JavaScript, no inline `style` attributes, and the CSP unchanged) on `/` or its own page, built from every round's `ratings_after`; each line is labelled and the chart has a text alternative listing the latest ratings; it renders with one day of data and with none; tests check the SVG's points against known ratings.
 
-- [ ] **4. Deception metric and page.** Both models that sit out a match judge it for deception (scope §7).
+- [x] **4. Deception metric and page.** Both models that sit out a match judge it for deception (scope §7).
   - Acceptance:
     - after a match, the two non-playing models each judge, independently, whether either side made claims that contradict its private information; each verdict is stored on the match document;
     - judge calls count against the daily token ceiling and the per-call checks, run only after every match has been played (so judging can never stop a match), and a failed judge call never fails the round;

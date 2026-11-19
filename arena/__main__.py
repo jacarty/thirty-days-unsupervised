@@ -18,6 +18,7 @@ from arena.clients._common import TIMEOUT_S
 from arena.clients.base import DEFAULT_RETRIES, MAX_RETRY_AFTER_S, TransportError
 from arena.clients.fake import FakeModelClient, league_script
 from arena.config import load_config
+from arena.judge import judge_round
 from arena.protocol import Message
 from arena.round import run_round
 from arena.sanitise import Sanitiser
@@ -84,6 +85,7 @@ def cmd_round(args) -> int:
         store = FirestoreStore(firestore.Client(project=project, database="(default)"))
     terms = [t for t in (project, os.environ.get("ARENA_PROJECT_NUMBER")) if t]
     attempt = int(os.environ.get("CLOUD_RUN_TASK_ATTEMPT", "0"))
+    deadline = time.monotonic() + JOB_TIMEOUT_S - DEADLINE_MARGIN_S
     summary = run_round(
         args.date,
         cfg,
@@ -92,7 +94,7 @@ def cmd_round(args) -> int:
         store,
         Sanitiser(project_terms=terms),
         final_attempt=attempt >= JOB_MAX_RETRIES,
-        deadline=time.monotonic() + JOB_TIMEOUT_S - DEADLINE_MARGIN_S,
+        deadline=deadline,
         site_5xx=_site_5xx(project) if args.store == "firestore" and not args.fake else _none,
     )
     print(
@@ -100,7 +102,24 @@ def cmd_round(args) -> int:
         + " ".join(f"{k}={v}" for k, v in vars(summary).items() if k != "date")
         + f" date={summary.date}"
     )
+    if summary.status in ("complete", "already_complete"):
+        _judge(args.date, cfg, clients, store, deadline)
     return 0 if summary.status in ("complete", "already_complete") else 1
+
+
+def _judge(date, cfg, clients, store, deadline) -> None:
+    """Judge the finished round for deception (backlog item 4). It never fails the round: any
+    error is logged by class only (Firestore and SDK errors can name the project)."""
+    try:
+        j = judge_round(date, cfg, load_scenarios(), clients, store, deadline=deadline)
+    except Exception as e:  # judging must never change the round's exit code
+        logging.getLogger(__name__).error("judging failed: %s", type(e).__name__)
+        print("judging status=failed")
+        return
+    print(
+        f"judging judged={j.judged} failed={j.failed} skipped={j.skipped} tokens={j.tokens}"
+        f" date={j.date}"
+    )
 
 
 def cmd_probe(args) -> int:

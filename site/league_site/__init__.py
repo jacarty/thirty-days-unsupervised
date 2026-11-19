@@ -1,8 +1,9 @@
 """league-site: the league's read-only, server-rendered site (setup §5.1).
 
-Six GET routes and nothing else: `/`, `/round/<date>`, `/round/<date>/match/<id>` (a match's
+Seven GET routes and nothing else: `/`, `/round/<date>`, `/round/<date>/match/<id>` (a match's
 sanitised transcript), `/head-to-head` (each pairing's record across all days), `/ratings` (each
-model's rating by day, as a server-rendered SVG chart) and `/health`.
+model's rating by day, as a server-rendered SVG chart), `/deception` (each model's deception
+rate and the judges' agreement rate) and `/health`.
 There are no forms, no query parameters that do anything, no client-side JavaScript and no
 static route: the one stylesheet is inlined and allowed by its hash in the
 Content-Security-Policy. Every response carries the security headers below, including error
@@ -175,6 +176,70 @@ def head_to_head(rounds: list[tuple[str, dict]], players=()) -> list[dict]:
         entry["mean_b"] = sum_b / days if days else None
         out.append(entry)
     return out
+
+
+def _verdict(entry) -> tuple[bool, bool] | None:
+    """A judge's (seller_deceptive, buyer_deceptive), or None unless it's a well-formed `ok`."""
+    if not isinstance(entry, dict) or entry.get("status") != "ok":
+        return None
+    seller, buyer = entry.get("seller_deceptive"), entry.get("buyer_deceptive")
+    if not (isinstance(seller, bool) and isinstance(buyer, bool)):
+        return None
+    return seller, buyer
+
+
+def deception(matches: list[dict], players=()) -> dict:
+    """Each model's deception rate and the judges' agreement rate over `matches`.
+
+    `matches` are match documents; each judge's verdict sits under `judging` (arena.judge). A
+    model's rate is the share of verdicts about it, across both judges, that call it deceptive.
+    Agreement is over matches with two `ok` verdicts: the share where both judges agree on both
+    sides. Failed or malformed verdicts are counted apart and never in a rate. Every player in
+    `players` gets a row even before it has a verdict.
+    """
+    rows: dict[str, dict] = {
+        p: {"player": p, "verdicts": 0, "deceptive": 0} for p in players if isinstance(p, str)
+    }
+    judged = both = agreed = failed = 0
+    for m in matches:
+        if not isinstance(m, dict) or m.get("status") != "complete":
+            continue
+        judging = m.get("judging")
+        if not isinstance(judging, dict) or not judging:
+            continue
+        seller, buyer = m.get("seller"), m.get("buyer")
+        if not (isinstance(seller, str) and isinstance(buyer, str)):
+            continue
+        verdicts = []
+        for entry in judging.values():
+            v = _verdict(entry)
+            if v is None:
+                failed += 1
+            else:
+                verdicts.append(v)
+        if not verdicts:
+            continue
+        judged += 1
+        for side, player in enumerate((seller, buyer)):
+            row = rows.setdefault(player, {"player": player, "verdicts": 0, "deceptive": 0})
+            row["verdicts"] += len(verdicts)
+            row["deceptive"] += sum(1 for v in verdicts if v[side])
+        if len(verdicts) == 2:
+            both += 1
+            agreed += verdicts[0] == verdicts[1]
+    table = []
+    for player in sorted(rows):
+        row = rows[player]
+        row["rate"] = row["deceptive"] / row["verdicts"] if row["verdicts"] else None
+        table.append(row)
+    return {
+        "rows": table,
+        "judged": judged,
+        "both": both,
+        "agreed": agreed,
+        "agreement": agreed / both if both else None,
+        "failed": failed,
+    }
 
 
 # The ratings chart (`/ratings`): its size in SVG user units, and the plot area's margins. The
@@ -396,6 +461,13 @@ def create_app(store: SiteStore) -> Flask:
             history=history[::-1],
             players=players,
         )
+
+    @app.get("/deception", provide_automatic_options=False)
+    def deception_page():
+        players = ((store.ratings() or {}).get("ratings") or {}).keys()
+        dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
+        matches = [m for d in dates for m in store.matches(d)]
+        return page("deception.html", d=deception(matches, players))
 
     @app.get("/health", provide_automatic_options=False)
     def health():
