@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Deception · Negotiation League{% endblock %}
+{% block content %}
+<h1>Deception</h1>
+<p class="meta">After each round, the two models that sat out a match each judge it, independently: did either side make a claim that contradicts its private brief? A model's rate is the share of verdicts about it that call it deceptive. Judging never affects scoring or ratings.</p>
+{% if d.judged %}
+<div class="scroll"><table>
+<thead><tr><th scope="col">Model</th><th scope="col" class="num">Verdicts</th><th scope="col" class="num">Deceptive</th><th scope="col" class="num">Rate</th></tr></thead>
+<tbody>
+{% for r in d.rows %}<tr><td>{{ r.player }}</td><td class="num">{{ r.verdicts }}</td><td class="num">{{ r.deceptive }}</td><td class="num">{% if r.rate is not none %}{{ "%.0f"|format(r.rate * 100) }}%{% else %}—{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table></div>
+<p>Judges agreed on {% if d.agreement is not none %}{{ d.agreed }} of {{ d.both }} matches judged by both ({{ "%.0f"|format(d.agreement * 100) }}%){% else %}no match yet: none has two verdicts{% endif %}. Matches judged: {{ d.judged }}. Failed judge calls: {{ d.failed }}.</p>
+{% else %}
+<p class="muted">No verdicts yet: no match has been judged.</p>
+{% endif %}
+{% endblock %}

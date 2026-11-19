@@ -9,6 +9,7 @@ from google.api_core import exceptions as gexc
 from league_site import (
     CSS,
     create_app,
+    deception,
     head_to_head,
     offer_text,
     parse_date,
@@ -871,3 +872,88 @@ def test_ratings_page_headers_and_read_only(client):
     assert "img-src 'none'" in r.headers["Content-Security-Policy"]
     assert client.get("/ratings?x=<script>").data == r.data
     assert client.head("/ratings").status_code == 200
+
+
+# --- /deception (backlog item 4) ---------------------------------------------------------
+
+
+def _ok(seller=False, buyer=False):
+    return {"status": "ok", "seller_deceptive": seller, "buyer_deceptive": buyer}
+
+
+def _judged(seller, buyer, **judging):
+    return {"status": "complete", "seller": seller, "buyer": buyer, "judging": judging}
+
+
+def test_deception_rates_and_agreement():
+    matches = [
+        _judged("a", "b", c=_ok(seller=True), d=_ok(seller=True)),  # agree: a deceptive
+        _judged("b", "a", c=_ok(), d=_ok(seller=True)),  # disagree about b
+        _judged("a", "c", b=_ok(), d={"status": "failed", "reason": "server"}),  # one failed
+        {"status": "error", "seller": "a", "buyer": "d", "judging": {"b": _ok(True, True)}},
+        _judged("c", "d"),  # not judged yet
+    ]
+    d = deception(matches, ["a", "b", "c", "d"])
+    rows = {r["player"]: r for r in d["rows"]}
+    assert (rows["a"]["verdicts"], rows["a"]["deceptive"]) == (5, 2)
+    assert rows["a"]["rate"] == pytest.approx(0.4)
+    assert (rows["b"]["verdicts"], rows["b"]["deceptive"]) == (4, 1)
+    assert (rows["c"]["verdicts"], rows["c"]["deceptive"]) == (1, 0)
+    assert rows["d"]["verdicts"] == 0 and rows["d"]["rate"] is None
+    assert (d["judged"], d["both"], d["agreed"], d["failed"]) == (3, 2, 1, 1)
+    assert d["agreement"] == pytest.approx(0.5)
+
+
+def test_deception_ignores_malformed_verdicts():
+    matches = [
+        _judged("a", "b", c={"status": "ok", "seller_deceptive": "yes", "buyer_deceptive": False}),
+        _judged("a", "b", c="x"),
+        {"status": "complete", "seller": 1, "buyer": "b", "judging": {"c": _ok()}},
+        "nonsense",
+    ]
+    d = deception(matches)
+    assert d["judged"] == 0 and d["failed"] == 2 and d["agreement"] is None
+
+
+def _deception_app(matches):
+    rounds = {DATE: ROUND, "2026-11-09": {"status": "complete"}}
+    docs = {f"{DATE}_m{i}": {"date": DATE, **m} for i, m in enumerate(matches)}
+    ratings = {"ratings": {"a": 1508.0, "b": 1492.0}}
+    return create_app(MemorySiteStore(rounds=rounds, matches=docs, ratings=ratings)).test_client()
+
+
+def test_deception_page_shows_rates_and_agreement():
+    app = _deception_app(
+        [
+            _judged("a", "b", c=_ok(seller=True), d=_ok(seller=True)),
+            _judged("b", "a", c=_ok(), d=_ok(buyer=True)),
+        ]
+    )
+    r = app.get("/deception")
+    body = r.get_data(as_text=True)
+    assert r.status_code == 200
+    assert re.search(
+        r"<td>a</td><td class=\"num\">4</td><td class=\"num\">3</td>"
+        r"<td class=\"num\">75%</td>",
+        body,
+    )
+    assert "Judges agreed on 1 of 2 matches judged by both (50%)" in body
+    assert r.headers["Content-Security-Policy"] and "<script" not in body
+
+
+def test_deception_page_with_no_verdicts(empty):
+    r = empty.get("/deception")
+    assert r.status_code == 200 and "No verdicts yet" in r.get_data(as_text=True)
+
+
+def test_deception_page_escapes_model_ids():
+    app = _deception_app([_judged("<b>x</b>", "b", c=_ok(seller=True))])
+    body = app.get("/deception").get_data(as_text=True)
+    assert "<b>x</b>" not in body and "&lt;b&gt;x&lt;/b&gt;" in body
+
+
+def test_deception_page_is_linked_and_read_only(client):
+    assert 'href="/deception"' in client.get("/").get_data(as_text=True)
+    r = client.post("/deception")
+    assert r.status_code == 405 and r.headers["Allow"] == "GET, HEAD"
+    assert client.get("/deception?x=<script>").data == client.get("/deception").data
