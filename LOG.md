@@ -93,3 +93,19 @@
 - **Findings:** none (Codex clean with 👍; all six Wiz checks passed)
 - **Rounds:** 0 · **Time:** ~20
 - **Notes:** `/ratings` builds the chart from every round's `ratings_after`. It uses SVG presentation attributes only and leaves `style.css` untouched, so the CSP header is byte-identical. `gh pr comment` fails here (GraphQL is blocked), so the review comment went through the GitHub MCP tool; `gh api` REST calls work. The branch delete was denied again, so `claude/2026-11-18-elo-chart` is left in place. Next item: backlog 4 (deception metric). It's large: judge calls, the token ceiling and a new page. Check that it can be built without touching `arena/protocol.py` or the telemetry schema before starting it.
+
+## 2026-11-19
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-11-19.json
+- **Health:** not ok. grok-4-7 made 0 successful calls over 2 attempts: one match `rate_limited` (429s that survived the retries), then the circuit breaker marked its other 17 matches `provider_down`. 18/36 complete, 17 deals, 18 errors; grok's three pairings were unrated today and its rating stayed at 1583.78. The other models played 18/18. Ceiling not hit, site 5xx 0, the last `deploy.yml` on `main` succeeded. This looks like a Vertex quota or availability problem for the partner model. It needs GCP, so it's under needs-james, and James was notified.
+- **Decision:** backlog item 4 (deception metric and page): the first unticked item, and no open PRs. Built without touching `arena/protocol.py`, `run_round`, the golden tests or the telemetry schema: judging runs as its own step after a complete round.
+- **PR:** #26 (merged, squash, aff8cf6)
+- **Findings:** Codex 4636140882 (P1: judge tokens missing from usage and telemetry cost): fixed 3faa41b. Wiz: none.
+- **Rounds:** 1 · **Time:** ~40
+- **Notes:**
+  - Judging starts with tomorrow's round, once the new image is deployed. It adds 2 judge calls per complete match, 72 on a full day, counted in `usage/{date}`. So from 2026-11-20, telemetry's `tokens_total`, per-model `calls`, tokens and cost include the judge calls; compare token figures across that date with care.
+  - The aggregates are rewritten after judging, keeping the round's site 5xx count.
+  - Check the first judged day: `/deception` has verdicts, and the failed count isn't high (an invalid verdict counts as failed).
+  - If grok is still failing tomorrow, it'll be skipped as a judge too (the outage breaker).
+  - The branch delete was denied again, so `claude/2026-11-19-deception` is left in place.
+  - Next item: backlog 5 (cost per negotiation).
