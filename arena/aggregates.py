@@ -33,6 +33,25 @@ def percentile(samples: list[int], q: float) -> int | None:
     return ordered[max(0, math.ceil(q / 100 * len(ordered)) - 1)]
 
 
+def match_costs(cfg: Config, tokens: dict) -> dict[str, dict]:
+    """Each player's estimated cost of one match (backlog item 5), for its match document.
+
+    `tokens` is the match record's per-player counts; output includes reasoning, as the pinned
+    prices assume (arena.config.Price). Only the match's own calls count, not the judge calls
+    made about it later. A player without a price gets None, and `confirmed` carries the rate's
+    flag so the site can label an unconfirmed one.
+    """
+    out: dict[str, dict] = {}
+    for pid, t in sorted(tokens.items()):
+        price = next((p.price for p in cfg.players if p.id == pid), None)
+        tokens_in, tokens_out = int(t.get("input", 0)), int(t.get("output", 0))
+        out[pid] = {
+            "usd": round(price.cost_usd(tokens_in, tokens_out), 6) if price else None,
+            "confirmed": price.confirmed if price else None,
+        }
+    return out
+
+
 def build_aggregates(
     date: str,
     cfg: Config,

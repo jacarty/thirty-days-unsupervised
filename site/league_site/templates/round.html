@@ -25,10 +25,22 @@
 {% endif %}
 {% if rnd.skipped_pairings %}<p class="muted">No rating change for {% for p in rnd.skipped_pairings %}{{ p.a }} v {{ p.b }}{{ ", " if not loop.last }}{% endfor %}: a match didn't finish.</p>{% endif %}
 
+{% if costs %}
+<h2>Cost</h2>
+<p class="muted">Estimated from each match's tokens at the pinned per-model prices; judge calls are not included.{% if any_unconfirmed %} Rates marked * are unconfirmed.{% endif %}</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Model</th><th scope="col" class="num">Matches</th><th scope="col" class="num">Estimated cost (USD)</th></tr></thead>
+<tbody>
+{% for r in costs %}<tr><td>{{ r.player }}</td><td class="num">{{ r.matches }}</td><td class="num">{{ "%.4f"|format(r.usd) }}{% if not r.confirmed %} (unconfirmed rate *){% endif %}</td></tr>
+{% endfor %}<tr><td>All models</td><td class="num"></td><td class="num">{{ "%.4f"|format(cost_total) }}</td></tr>
+</tbody>
+</table></div>
+{% endif %}
+
 <h2>Matches</h2>
 {% if matches %}
 <div class="scroll"><table>
-<thead><tr><th>Scenario</th><th>Seller</th><th>Buyer</th><th>Outcome</th><th class="num">Price</th><th class="num">Seller utility</th><th class="num">Buyer utility</th><th class="num">Turns</th><th>Transcript</th></tr></thead>
+<thead><tr><th>Scenario</th><th>Seller</th><th>Buyer</th><th>Outcome</th><th class="num">Price</th><th class="num">Seller utility</th><th class="num">Buyer utility</th><th class="num">Turns</th><th class="num">Cost (USD)</th><th>Transcript</th></tr></thead>
 <tbody>
 {% for m in matches %}<tr>
 <td>{{ m.scenario_id or "—" }}</td><td>{{ m.seller or "—" }}</td><td>{{ m.buyer or "—" }}</td>
@@ -37,6 +49,7 @@
 <td class="num">{{ "%.2f"|format(m.seller_utility) if m.status == "complete" else "—" }}</td>
 <td class="num">{{ "%.2f"|format(m.buyer_utility) if m.status == "complete" else "—" }}</td>
 <td class="num">{{ m.turns|length if m.turns else "—" }}</td>
+{% set c = match_cost(m) %}<td class="num">{% if c %}{{ "%.4f"|format(c.usd) }}{% if not c.confirmed %} *{% endif %}{% else %}—{% endif %}</td>
 <td>{% if m.id %}<a href="/round/{{ date }}/match/{{ m.id|urlencode }}">view</a>{% else %}—{% endif %}</td>
 </tr>
 {% endfor %}</tbody>

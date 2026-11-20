@@ -1,6 +1,7 @@
 """league-site: the league's read-only, server-rendered site (setup §5.1).
 
-Seven GET routes and nothing else: `/`, `/round/<date>`, `/round/<date>/match/<id>` (a match's
+Seven GET routes and nothing else: `/`, `/round/<date>` (with each match's estimated cost and
+each model's for the day), `/round/<date>/match/<id>` (a match's
 sanitised transcript), `/head-to-head` (each pairing's record across all days), `/ratings` (each
 model's rating by day, as a server-rendered SVG chart), `/deception` (each model's deception
 rate and the judges' agreement rate) and `/health`.
@@ -176,6 +177,51 @@ def head_to_head(rounds: list[tuple[str, dict]], players=()) -> list[dict]:
         entry["mean_b"] = sum_b / days if days else None
         out.append(entry)
     return out
+
+
+def match_cost(m) -> dict | None:
+    """One match's estimated cost from its stored `costs` (arena.aggregates.match_costs).
+
+    {"usd": the players' summed cost, "confirmed": False if any rate is unconfirmed}, or None
+    when the match has no costs (it never ran, it predates them) or any player's cost is missing
+    or not a number, so a partial sum is never shown as the match's cost.
+    """
+    costs = m.get("costs") if isinstance(m, dict) else None
+    if not isinstance(costs, dict) or not costs:
+        return None
+    total, confirmed = 0.0, True
+    for entry in costs.values():
+        usd = entry.get("usd") if isinstance(entry, dict) else None
+        if not _number(usd) or usd < 0:
+            return None
+        total += usd
+        confirmed = confirmed and entry.get("confirmed") is True
+    return {"usd": total, "confirmed": confirmed}
+
+
+def round_costs(matches: list[dict]) -> list[dict]:
+    """Each model's estimated cost for the day, summed over its matches' stored `costs`.
+
+    One row per player with a cost: its total, the number of matches it was costed in, and
+    `confirmed` (False if any of its rates was unconfirmed). Players are in id order; entries
+    that aren't a player id and a non-negative number are skipped.
+    """
+    rows: dict[str, dict] = {}
+    for m in matches:
+        costs = m.get("costs") if isinstance(m, dict) else None
+        if not isinstance(costs, dict):
+            continue
+        for player, entry in costs.items():
+            usd = entry.get("usd") if isinstance(entry, dict) else None
+            if not isinstance(player, str) or not _number(usd) or usd < 0:
+                continue
+            row = rows.setdefault(
+                player, {"player": player, "usd": 0.0, "matches": 0, "confirmed": True}
+            )
+            row["usd"] += usd
+            row["matches"] += 1
+            row["confirmed"] = row["confirmed"] and entry.get("confirmed") is True
+    return [rows[p] for p in sorted(rows)]
 
 
 def _verdict(entry) -> tuple[bool, bool] | None:
@@ -422,7 +468,19 @@ def create_app(store: SiteStore) -> Flask:
             ),
             key=lambda row: (-row[2], row[0]),
         )
-        return page("round.html", date=date, rnd=rnd, matches=store.matches(date), changes=changes)
+        matches = store.matches(date)
+        costs = round_costs(matches)
+        return page(
+            "round.html",
+            date=date,
+            rnd=rnd,
+            matches=matches,
+            changes=changes,
+            costs=costs,
+            cost_total=sum(r["usd"] for r in costs),
+            any_unconfirmed=not all(r["confirmed"] for r in costs),
+            match_cost=match_cost,
+        )
 
     @app.get("/round/<day>/match/<mid>", provide_automatic_options=False)
     def match_page(day: str, mid: str):
