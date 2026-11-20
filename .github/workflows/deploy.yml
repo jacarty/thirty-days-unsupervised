@@ -22,6 +22,7 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/deploy.yml"
+      - ".github/scripts/smoke.sh"
   workflow_dispatch:
 
 permissions: {}
@@ -57,21 +58,9 @@ jobs:
           docker build --quiet --target site -t site:"$GITHUB_SHA" . > /dev/null
           echo "built arena and site at ${GITHUB_SHA::12}"
 
+      # The same check ci runs on every PR (ADR 0004 D19); run again on the images being pushed.
       - name: Smoke test (fake players, memory store; no model calls)
-        run: |
-          out="$(docker run --rm arena:"$GITHUB_SHA" round --fake --store memory | tail -1)"
-          echo "$out"
-          [[ "$out" == "round status=complete played=36 "* ]] || { echo "FAIL  fake round" >&2; exit 1; }
-          # The site's routes in the built image, against an in-memory store.
-          docker run --rm --entrypoint python site:"$GITHUB_SHA" -c '
-          import gunicorn  # noqa: F401
-          from league_site import create_app
-          from league_site.store import FirestoreSiteStore, MemorySiteStore  # noqa: F401
-          c = create_app(MemorySiteStore()).test_client()
-          codes = {p: c.get(p).status_code for p in ("/", "/health", "/round/2026-01-01")}
-          assert codes == {"/": 200, "/health": 200, "/round/2026-01-01": 404}, codes
-          assert c.post("/").status_code == 405
-          print("PASS  site routes in the image")'
+        run: bash .github/scripts/smoke.sh arena:"$GITHUB_SHA" site:"$GITHUB_SHA"
 
       - id: auth
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0

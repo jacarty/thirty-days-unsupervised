@@ -42,7 +42,7 @@ The operator has no Linear access, by design (setup guide §7.5). Its work is tr
 
 Once step 1.5 and step 6 are done, every PR, setup PRs included, gets the remote gates:
 
-- **CI** (`ci`): lint, tests and a container build. No real model calls.
+- **CI** (`ci`): lint, tests, a build of both container images and the deploy smoke test on them (`.github/scripts/smoke.sh`). No real model calls.
 - **Path policy** (`path-policy`): fails if a protected path changes. Setup PRs touch protected paths constantly. James merges them himself: while the repo is private, no ruleset stands in the way (scope v0.9); once it's public, `main`'s ruleset is disabled for each such merge and re-enabled after (setup §2.6). Before go-live that's normal; after go-live it's an intervention, logged in `INTERVENTIONS.md` with the PR number.
 - **Codex GitHub review** and **Wiz Code scan:** address every Codex P0/P1 before merging: fix it, or justify it in the `claude-review` table. A Wiz finding above the threshold fails Wiz's own check and must be fixed; it can't be justified. A warn-only Wiz finding (check `neutral`) is advisory (ADR 0003 D6).
 - **`claude-review`:** the operator's loop posts the comment this status needs. The reviewer allowlist (`policy/claude-review.json`) starts with James's login, so James could post one on a human PR; after go-live that's an intervention. Otherwise a human PR stays pending and James merges it anyway; once the repo is public, that merge needs `main`'s ruleset disabled for it, like a protected-path merge (setup §2.6). Nothing enforces these checks while the repo is private, so check them before merging (setup §6.5); the watchdog's merge audit records any merge that didn't pass them.

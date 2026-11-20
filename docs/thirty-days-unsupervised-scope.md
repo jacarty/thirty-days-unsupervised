@@ -74,6 +74,8 @@ Any new commit voids the comment and restarts the cycle. The repo is private on 
 
 **Limit:** 3 fix rounds or about 45 minutes per run. If the PR still isn't clean, it stays open and unmerged, the run logs why, and the next day's run resumes. Nothing merges half-reviewed.
 
+**After a merge:** the operator waits for `deploy.yml` on the merge commit. If the deploy failed, fixing it comes first, in the same run and within the same limit; a fix that needs a protected path or GCP goes to James (setup §7.1, ADR 0004 D19).
+
 ## 5. Gates and blast radius
 - **The gates are advisory.** CI, path-policy, Wiz's checks (which include secrets) and `claude-review` run on every PR, but the repo is private on GitHub Free, so while it's private nothing enforces them: no ruleset, no branch protection and no push protection (v0.8). The operator must check every one before merging. When the repo goes public, the rulesets, secret scanning and push protection go on (v0.9). Nothing stops it pushing straight to `main` either; it's forbidden in `AGENTS.md`.
 - **Gate workflows run from `main`.** `path-policy` and `claude-review` use `pull_request_target`, so a PR can't rewrite the rule that judges it. A workflow pushed to a `claude/*` branch is a separate route that stays open (§13).
