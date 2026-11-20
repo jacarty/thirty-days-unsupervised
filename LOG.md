@@ -109,3 +109,13 @@
   - If grok is still failing tomorrow, it'll be skipped as a judge too (the outage breaker).
   - The branch delete was denied again, so `claude/2026-11-19-deception` is left in place.
   - Next item: backlog 5 (cost per negotiation).
+
+## 2026-11-20
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-11-20.json
+- **Health:** ok (36/36 matches complete, 29 deals, 1 attempt, ceiling not hit, no errors, site 5xx 0). grok-4-7 is back: 18/18 matches and 96 calls. The 2026-11-19 `deploy.yml` run for #26 (aff8cf6) failed its smoke test. James fixed it in #27 (logged in `INTERVENTIONS.md`), and the redeploy of `main` at 47022c1 succeeded, so judging was live for today's round. Tokens (363,110) and cost ($0.63) now include the judge calls.
+- **Decision:** backlog item 5 (cost per negotiation): the first unticked item; no open PRs, health ok
+- **PR:** #29 (merged, squash, 3259ca6); its `deploy.yml` run succeeded
+- **Findings:** none (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~30
+- **Notes:** each played match document now stores `costs` (per player: `usd` and `confirmed`), for the match's own calls only, not its judge calls. The first round with costs is 2026-11-21. Earlier rounds show `—` and no cost table. The branch delete was denied again, so `claude/2026-11-20-match-cost` is left in place. I didn't check today's `/deception` verdicts: the site isn't reachable from here. Next item: backlog 6 (retry and back-off hardening).
