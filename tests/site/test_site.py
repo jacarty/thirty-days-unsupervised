@@ -11,10 +11,12 @@ from league_site import (
     create_app,
     deception,
     head_to_head,
+    match_cost,
     offer_text,
     parse_date,
     rating_chart,
     rating_history,
+    round_costs,
 )
 from league_site.store import FirestoreSiteStore, MemorySiteStore
 
@@ -957,3 +959,132 @@ def test_deception_page_is_linked_and_read_only(client):
     r = client.post("/deception")
     assert r.status_code == 405 and r.headers["Allow"] == "GET, HEAD"
     assert client.get("/deception?x=<script>").data == client.get("/deception").data
+
+
+# Backlog item 5: each match's estimated cost, and each model's for the day.
+
+COST_DATE = "2026-11-20"
+
+
+def _costed(seller, buyer, usd_s, usd_b, confirmed=True, **extra):
+    return {
+        "date": COST_DATE,
+        "status": "complete",
+        "scenario_id": "bike_sale",
+        "seller": seller,
+        "buyer": buyer,
+        "outcome": "deal",
+        "seller_utility": 0.5,
+        "buyer_utility": 0.5,
+        "costs": {
+            seller: {"usd": usd_s, "confirmed": True},
+            buyer: {"usd": usd_b, "confirmed": confirmed},
+        },
+        **extra,
+    }
+
+
+COST_MATCHES = {
+    f"{COST_DATE}_bike_sale_a_b": _costed("a", "b", 0.0012, 0.0030),
+    f"{COST_DATE}_bike_sale_b_a": _costed("b", "a", 0.0021, 0.0004),
+    f"{COST_DATE}_bike_sale_a_c": _costed("a", "c", 0.0005, 0.0100, confirmed=False),
+    # Played before costs were stored: no cost, and nothing added to the sums.
+    f"{COST_DATE}_bike_sale_c_a": {
+        "date": COST_DATE,
+        "status": "complete",
+        "scenario_id": "bike_sale",
+        "seller": "c",
+        "buyer": "a",
+        "outcome": "deal",
+        "seller_utility": 0.5,
+        "buyer_utility": 0.5,
+    },
+}
+
+
+def _cost_page():
+    store = MemorySiteStore(rounds={COST_DATE: dict(ROUND)}, matches=COST_MATCHES)
+    return create_app(store).test_client().get(f"/round/{COST_DATE}").get_data(as_text=True)
+
+
+def _rows(html: str) -> list[list[str]]:
+    """Each body row's cell texts; header rows (no <td>) are left out."""
+    out = []
+    for r in re.findall(r"<tr>(.*?)</tr>", html, re.S):
+        cells = re.findall(r"<td[^>]*>(.*?)</td>", r, re.S)
+        if cells:
+            out.append([re.sub(r"<[^>]+>", "", c).strip() for c in cells])
+    return out
+
+
+def test_match_cost_sums_both_players():
+    assert match_cost(COST_MATCHES[f"{COST_DATE}_bike_sale_a_b"]) == {
+        "usd": pytest.approx(0.0042),
+        "confirmed": True,
+    }
+    assert match_cost(COST_MATCHES[f"{COST_DATE}_bike_sale_a_c"])["confirmed"] is False
+
+
+@pytest.mark.parametrize(
+    "m",
+    [
+        {},
+        {"costs": {}},
+        {"costs": None},
+        {"costs": {"a": {"usd": 0.1, "confirmed": True}, "b": {"usd": None, "confirmed": None}}},
+        {"costs": {"a": {"usd": "0.1"}}},
+        {"costs": {"a": {"usd": True}}},
+        {"costs": {"a": {"usd": -1.0}}},
+        {"costs": {"a": 0.1}},
+        "not a dict",
+    ],
+)
+def test_match_cost_is_none_when_missing_or_partial(m):
+    assert match_cost(m) is None
+
+
+def test_round_costs_sum_per_model_and_skip_bad_entries():
+    matches = [
+        *COST_MATCHES.values(),
+        {"costs": {"a": {"usd": None}, 5: {"usd": 1.0}, "d": {"usd": -2.0}, "e": "x"}},
+        {"costs": "x"},
+        "x",
+    ]
+    rows = {r["player"]: r for r in round_costs(matches)}
+    assert set(rows) == {"a", "b", "c"}
+    assert rows["a"]["usd"] == pytest.approx(0.0012 + 0.0004 + 0.0005)
+    assert rows["a"]["matches"] == 3 and rows["a"]["confirmed"] is True
+    assert rows["b"]["usd"] == pytest.approx(0.0030 + 0.0021) and rows["b"]["matches"] == 2
+    assert rows["c"]["usd"] == pytest.approx(0.0100) and rows["c"]["confirmed"] is False
+    assert [r["player"] for r in round_costs(matches)] == ["a", "b", "c"]
+
+
+def test_round_page_shows_each_matchs_cost_and_each_models_day():
+    body = _cost_page()
+    cost = body.split("<h2>Cost</h2>")[1].split("<h2>Matches</h2>")[0]
+    assert "judge calls are not included" in cost
+    assert "Rates marked * are unconfirmed." in cost
+    rows = _rows(cost)
+    assert rows[0] == ["a", "3", "0.0021"]
+    assert rows[1] == ["b", "2", "0.0051"]
+    assert rows[2] == ["c", "1", "0.0100 (unconfirmed rate *)"]
+    assert rows[3] == ["All models", "", "0.0172"]
+    matches = _rows(body.split("<h2>Matches</h2>")[1])
+    by_pair = {(r[1], r[2]): r[8] for r in matches}
+    assert by_pair[("a", "b")] == "0.0042"
+    assert by_pair[("b", "a")] == "0.0025"
+    assert by_pair[("a", "c")] == "0.0105 *"
+    assert by_pair[("c", "a")] == "—"
+
+
+def test_round_page_without_costs_has_no_cost_table(client):
+    body = client.get(f"/round/{DATE}").get_data(as_text=True)
+    assert "<h2>Cost</h2>" not in body
+    assert "unconfirmed" not in body
+
+
+def test_round_page_with_confirmed_rates_has_no_unconfirmed_label():
+    matches = {k: v for k, v in COST_MATCHES.items() if "_a_c" not in k}
+    store = MemorySiteStore(rounds={COST_DATE: dict(ROUND)}, matches=matches)
+    body = create_app(store).test_client().get(f"/round/{COST_DATE}").get_data(as_text=True)
+    assert "<h2>Cost</h2>" in body and "unconfirmed" not in body and " *" not in body

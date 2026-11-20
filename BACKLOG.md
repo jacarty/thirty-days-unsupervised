@@ -43,7 +43,7 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - tests with the fake client cover agreement, disagreement and a failed judge call;
     - the judges' prompts go in a module of their own: `arena/protocol.py` is a protected path (setup step 8).
 
-- [ ] **5. Cost-per-negotiation breakdown.** What each match cost.
+- [x] **5. Cost-per-negotiation breakdown.** What each match cost.
   - Acceptance: each match's estimated cost (its tokens × the pinned per-player prices in `models.yaml`) is shown on its round page and summed per model per day; rates marked unconfirmed (if any) are labelled; tests check the arithmetic.
 
 - [ ] **6. Retry and back-off hardening.** The model clients' retries under failure.

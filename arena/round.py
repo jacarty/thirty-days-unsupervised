@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from itertools import combinations
 
-from arena.aggregates import build_aggregates
+from arena.aggregates import build_aggregates, match_costs
 from arena.clients.base import ModelClient, TurnResult
 from arena.config import Config
 from arena.elo import apply_day
@@ -164,6 +164,7 @@ def run_round(
         )
         doc = {**rec.to_doc(), "date": date, "seed": seed, "values": asdict(values[s.id])}
         doc["redactions"] = dict(Counter(sanitiser.counts) - before)
+        doc["costs"] = match_costs(cfg, rec.tokens)
         if rec.error_class == "ceiling":
             ceiling_hit = True
             doc.update(status="not_played", reason="ceiling")

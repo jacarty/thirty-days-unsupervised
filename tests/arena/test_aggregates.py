@@ -4,7 +4,7 @@ from pathlib import Path
 import jsonschema
 import pytest
 
-from arena.aggregates import ERROR_CLASSES, build_aggregates, percentile
+from arena.aggregates import ERROR_CLASSES, build_aggregates, match_costs, percentile
 from arena.clients.base import TransportError
 from arena.clients.fake import FakeModelClient, league_script
 from arena.config import load_config
@@ -338,3 +338,67 @@ def test_rating_is_rounded_to_two_places(raw, expected):
     pid = cfg.players[0].id
     agg = build_aggregates(DATE, cfg, {"ratings_after": {pid: raw}}, 12, [], None, None, "t")
     assert agg["models"][pid]["rating"] == expected
+
+
+# Backlog item 5: each match's estimated cost, stored on its match document.
+
+
+def test_match_costs_are_tokens_times_the_pinned_rates():
+    cfg = load_config()
+    tokens = {
+        "gemini-3-8-flash": {"input": 2000, "output": 300, "reasoning": 0, "calls": 3},
+        "grok-4-7": {"input": 1_000_000, "output": 500_000, "reasoning": 400_000, "calls": 2},
+    }
+    costs = match_costs(cfg, tokens)
+    # Output already includes reasoning, so reasoning isn't added again.
+    assert costs["gemini-3-8-flash"] == {"usd": 0.00525, "confirmed": True}
+    assert costs["grok-4-7"] == {"usd": 5.0, "confirmed": True}
+
+
+def test_match_costs_mark_unpriced_and_unconfirmed_players():
+    cfg = load_config()
+    a, b = cfg.players[0], cfg.players[1]
+    unconfirmed = b.price.model_copy(update={"confirmed": False})
+    players = [a.model_copy(update={"price": None}), b.model_copy(update={"price": unconfirmed})]
+    cfg = cfg.model_copy(update={"players": players + list(cfg.players[2:])})
+    zero = {"input": 0, "output": 0, "reasoning": 0, "calls": 0}
+    costs = match_costs(cfg, {a.id: zero, b.id: {**zero, "input": 1_000_000}})
+    assert costs[a.id] == {"usd": None, "confirmed": None}
+    assert costs[b.id] == {"usd": b.price.input_per_mtok, "confirmed": False}
+
+
+def test_every_played_match_stores_its_cost_and_they_sum_to_the_days_usage():
+    store = MemoryStore()
+    _league_round(store)
+    cfg = load_config()
+    docs = [d for d in store.matches.values() if d.get("date") == DATE]
+    assert docs and all(set(d["costs"]) == {d["seller"], d["buyer"]} for d in docs)
+    for d in docs:
+        for pid, c in d["costs"].items():
+            t = d["tokens"][pid]
+            expected = cfg.player(pid).price.cost_usd(t["input"], t["output"])
+            assert c["usd"] == pytest.approx(expected) and c["confirmed"] is True
+    # With no judging, the matches' costs add up to telemetry's per-model cost.
+    models = store.get_aggregates(DATE)["models"]
+    for p in cfg.players:
+        summed = sum(d["costs"][p.id]["usd"] for d in docs if p.id in d["costs"])
+        assert summed == pytest.approx(models[p.id]["estimated_cost_usd"], abs=1e-5)
+
+
+def test_unplayed_matches_store_no_cost():
+    cfg = load_config()
+    down = cfg.players[0].id
+
+    def fail(system, messages):
+        raise TransportError("server", "down")
+
+    clients = {
+        p.id: FakeModelClient(p.id, fail if p.id == down else league_script()) for p in cfg.players
+    }
+    store = MemoryStore()
+    _league_round(store, clients=clients, final_attempt=True)
+    skipped = [d for d in store.matches.values() if d.get("error_class") == "provider_down"]
+    assert skipped and all("costs" not in d for d in skipped)
+    # The match whose call failed made no successful call, so it costs nothing.
+    failed = [d for d in store.matches.values() if d.get("error_class") == "server"]
+    assert failed and all(c["usd"] == 0 for d in failed for c in d["costs"].values())
