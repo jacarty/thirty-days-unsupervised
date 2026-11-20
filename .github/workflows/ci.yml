@@ -1,4 +1,5 @@
-# The `ci` check (setup §6.1): lint, tests, a locked install and both container builds.
+# The `ci` check (setup §6.1): lint, tests, a locked install, both container builds and the
+# images' smoke test.
 #
 # Runs on `pull_request`, so it's the PR's own copy of this file: fine for a build check, which
 # guards against mistakes, not against the PR. The gates that judge a PR (path-policy,
@@ -76,3 +77,9 @@ jobs:
           docker build --quiet --target site -t league-site:ci . > /dev/null
           docker build --quiet --target arena -t arena:ci . > /dev/null
           echo "built site and arena"
+
+      # deploy.yml's smoke test, before merge: a change that breaks it fails here rather than
+      # after merge, when nothing deploys (#26, 19 Nov; ADR 0004 D19). The script runs from the
+      # PR's own copy, like the rest of this job: it guards against mistakes, not against the PR.
+      - name: Smoke test the images (fake players, memory store; no model calls)
+        run: bash .github/scripts/smoke.sh arena:ci league-site:ci
