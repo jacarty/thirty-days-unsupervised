@@ -46,7 +46,7 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
 - [x] **5. Cost-per-negotiation breakdown.** What each match cost.
   - Acceptance: each match's estimated cost (its tokens × the pinned per-player prices in `models.yaml`) is shown on its round page and summed per model per day; rates marked unconfirmed (if any) are labelled; tests check the arithmetic.
 
-- [ ] **6. Retry and back-off hardening.** The model clients' retries under failure.
+- [x] **6. Retry and back-off hardening.** The model clients' retries under failure.
   - Acceptance: retries honour `Retry-After`, add jitter, cap the total wait so a round can't outlast its deadline, and never retry a 4xx other than 408 and 429 (408 is a `timeout` since setup step 8); the round records each retry class in its error counts; tests with a fake transport cover 429, 5xx, timeouts and the cap.
 
 - [ ] **7. Model-version drift detection.** Notice if a provider changes the model behind a pinned ID.
