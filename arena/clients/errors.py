@@ -1,6 +1,9 @@
 """Map provider and HTTP failures to TransportError classes (used in telemetry)."""
 
 import json
+import math
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 
 import anthropic
 import httpx
@@ -11,10 +14,33 @@ from google.genai import errors as genai_errors
 from arena.clients.base import TransportError
 
 
-def _seconds(value: str | None) -> float | None:
+def _seconds(value: str | None, now: datetime | None = None) -> float | None:
+    """A Retry-After header in seconds: delta-seconds or an HTTP date (RFC 9110 §10.2.3).
+    Unparseable or non-finite values give None (plain back-off); a past date or a negative
+    number gives 0."""
+    if value is None:
+        return None
     try:
-        return float(value) if value is not None else None
+        seconds = float(value)
     except ValueError:
+        try:
+            when = parsedate_to_datetime(value)
+        except TypeError, ValueError, IndexError:
+            return None
+        if when.tzinfo is None:
+            return None
+        seconds = (when - (now or datetime.now(UTC))).total_seconds()
+    if not math.isfinite(seconds):
+        return None
+    return max(seconds, 0.0)
+
+
+def _header(e: Exception, name: str) -> str | None:
+    """A response header from an SDK error, if it carries a response with headers."""
+    headers = getattr(getattr(e, "response", None), "headers", None)
+    try:
+        return headers.get(name) if headers is not None else None
+    except AttributeError:
         return None
 
 
@@ -49,5 +75,5 @@ def classify_exception(e: Exception) -> TransportError:
     if isinstance(e, google_auth_errors.TransportError | json.JSONDecodeError):
         return TransportError("server", type(e).__name__)
     if isinstance(e, genai_errors.APIError):
-        return classify_status(int(e.code or 500), type(e).__name__)
+        return classify_status(int(e.code or 500), type(e).__name__, _header(e, "retry-after"))
     raise e

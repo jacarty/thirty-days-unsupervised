@@ -2,6 +2,7 @@
 
 import logging
 import time
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
@@ -24,6 +25,13 @@ class VertexClient:
         self.limits = limits
         self.project = project
         self.credentials = credentials
+        # The round's deadline (`time.monotonic()` seconds), set by the CLI once it's known:
+        # retries never sleep past it. `retries` counts the retries taken, by error class, for
+        # the round's error counts; `sleep` and `clock` are swapped in tests.
+        self.deadline: float | None = None
+        self.retries: Counter[str] = Counter()
+        self.sleep: Callable[[float], None] = time.sleep
+        self.clock: Callable[[], float] = time.monotonic
 
     def build_request(self, system: str, messages: list[Message]) -> dict: ...
 
@@ -38,6 +46,9 @@ class VertexClient:
         except Exception as e:  # mapped to TransportError, or re-raised if unknown
             raise classify_exception(e) from e
 
+    def _count_retry(self, error_class: str) -> None:
+        self.retries[error_class] += 1
+
     def turn(self, system: str, messages: list[Message]) -> TurnResult:
         request = self.build_request(system, messages)
         timing: dict[str, float] = {}
@@ -50,7 +61,13 @@ class VertexClient:
             timing["end"] = time.monotonic()
             return raw
 
-        raw = with_retries(attempt)
+        raw = with_retries(
+            attempt,
+            sleep=self.sleep,
+            deadline=self.deadline,
+            clock=self.clock,
+            on_retry=self._count_retry,
+        )
         result = replace(
             self.parse_response(raw),
             latency_ms=int((timing["end"] - timing["start"]) * 1000),

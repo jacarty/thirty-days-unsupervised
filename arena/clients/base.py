@@ -12,6 +12,9 @@ ErrorClass = Literal["rate_limited", "server", "timeout", "bad_request", "auth"]
 RETRYABLE: frozenset[str] = frozenset({"rate_limited", "server", "timeout"})
 DEFAULT_RETRIES = 3
 MAX_RETRY_AFTER_S = 60.0  # a huge Retry-After must not eat the job's 30-minute timeout
+# The most one call may sleep across all its retries, so stacked Retry-Afters can't hold a round
+# (3 x 60 s would be 180 s). arena/__main__.py's deadline margin covers it.
+MAX_TOTAL_WAIT_S = 120.0
 
 
 @dataclass(frozen=True)
@@ -49,8 +52,21 @@ def with_retries[T](
     attempts: int = DEFAULT_RETRIES,
     base: float = 1.0,
     sleep: Callable[[float], None] = time.sleep,
+    max_wait: float = MAX_TOTAL_WAIT_S,
+    deadline: float | None = None,
+    clock: Callable[[], float] = time.monotonic,
+    on_retry: Callable[[str], None] | None = None,
 ) -> T:
-    """Call fn; retry rate limits, server errors and timeouts up to `attempts` more times."""
+    """Call fn; retry rate limits, server errors and timeouts up to `attempts` more times.
+
+    A 4xx other than 408 and 429 (`bad_request`, `auth`) is never retried. The wait is the
+    server's Retry-After when it sends one (capped at `MAX_RETRY_AFTER_S`), otherwise exponential
+    back-off plus up to one `base` of jitter. The last error is raised instead of sleeping when
+    the sleep would take the call's total wait past `max_wait`, or end at or after `deadline`
+    (on `clock`), so retries can't make a round outlast its deadline. `on_retry` gets the error
+    class of each retry actually taken.
+    """
+    waited = 0.0
     for i in range(attempts + 1):
         try:
             return fn()
@@ -58,8 +74,15 @@ def with_retries[T](
             if e.error_class not in RETRYABLE or i == attempts:
                 raise
             if e.retry_after is not None:
-                delay = min(e.retry_after, MAX_RETRY_AFTER_S)
+                delay = min(max(e.retry_after, 0.0), MAX_RETRY_AFTER_S)
             else:
-                delay = base * 2**i
-            sleep(delay + (0 if e.retry_after is not None else random.random() * base))  # noqa: S311
+                delay = base * 2**i + random.random() * base  # noqa: S311
+            if waited + delay > max_wait:
+                raise
+            if deadline is not None and clock() + delay >= deadline:
+                raise
+            if on_retry is not None:
+                on_retry(e.error_class)
+            sleep(delay)
+            waited += delay
     raise AssertionError("unreachable")

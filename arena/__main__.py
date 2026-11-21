@@ -52,6 +52,14 @@ def _real_clients(cfg, project):
     return {p.id: make_client(p, cfg, project, creds) for p in cfg.players}
 
 
+def bind_deadline(clients: dict, deadline: float) -> None:
+    """Give each client that takes one the round's deadline, so its retries never sleep past
+    it (backlog item 6). Fake clients don't retry, so they have nothing to bind."""
+    for c in clients.values():
+        if hasattr(c, "deadline"):
+            c.deadline = deadline
+
+
 def _none() -> None:
     return None  # memory and fake rounds have no site to ask about
 
@@ -86,6 +94,7 @@ def cmd_round(args) -> int:
     terms = [t for t in (project, os.environ.get("ARENA_PROJECT_NUMBER")) if t]
     attempt = int(os.environ.get("CLOUD_RUN_TASK_ATTEMPT", "0"))
     deadline = time.monotonic() + JOB_TIMEOUT_S - DEADLINE_MARGIN_S
+    bind_deadline(clients, deadline)
     summary = run_round(
         args.date,
         cfg,

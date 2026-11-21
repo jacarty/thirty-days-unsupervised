@@ -38,6 +38,14 @@ class RoundSummary:
     total_tokens: int = 0
 
 
+def _client_retries(*clients: ModelClient) -> Counter[str]:
+    """Retries taken so far, by error class, by clients that count them (the real ones do)."""
+    total: Counter[str] = Counter()
+    for c in clients:
+        total.update(getattr(c, "retries", None) or {})
+    return total
+
+
 def match_id(date: str, scenario_id: str, seller: str, buyer: str) -> str:
     return f"{date}_{scenario_id}_{seller}_{buyer}"
 
@@ -124,10 +132,12 @@ def run_round(
             return "ceiling"
         return "deadline" if past_deadline() else None
 
-    def put_unplayed(mid: str, s: Scenario, seller: str, buyer: str, **fields) -> None:
+    def put_unplayed(
+        mid: str, s: Scenario, seller: str, buyer: str, carried: Counter[str], **fields
+    ) -> None:
         # Who and what, so the site and telemetry can attribute a match that never ran.
         who = {"date": date, "scenario_id": s.id, "seller": seller, "buyer": buyer}
-        store.put_match(mid, {**who, **fields})
+        store.put_match(mid, {**who, **fields, "retries": dict(carried)})
 
     played = skipped = not_played = errors = 0
     ceiling_hit = False
@@ -138,20 +148,26 @@ def run_round(
         if prior and prior.get("status") == "complete":
             skipped += 1
             continue
+        # A failed match's retries are kept when it's replayed or marked unplayed, so the
+        # round's retry counts include every attempt's.
+        carried = Counter((prior or {}).get("retries") or {})
         if ceiling_hit or used + limits.match_reserve > limits.daily_token_ceiling:
             ceiling_hit = True
-            put_unplayed(mid, s, seller, buyer, status="not_played", reason="ceiling")
+            put_unplayed(mid, s, seller, buyer, carried, status="not_played", reason="ceiling")
             not_played += 1
             continue
         if seller in down or buyer in down:
-            put_unplayed(mid, s, seller, buyer, status="error", error_class="provider_down")
+            put_unplayed(
+                mid, s, seller, buyer, carried, status="error", error_class="provider_down"
+            )
             errors += 1
             continue
         if past_deadline():
-            put_unplayed(mid, s, seller, buyer, status="error", error_class="deadline")
+            put_unplayed(mid, s, seller, buyer, carried, status="error", error_class="deadline")
             errors += 1
             continue
         before = Counter(sanitiser.counts)
+        retries_before = _client_retries(clients[seller], clients[buyer])
         rec = play_match(
             clients[seller],
             clients[buyer],
@@ -165,6 +181,8 @@ def run_round(
         doc = {**rec.to_doc(), "date": date, "seed": seed, "values": asdict(values[s.id])}
         doc["redactions"] = dict(Counter(sanitiser.counts) - before)
         doc["costs"] = match_costs(cfg, rec.tokens)
+        taken = _client_retries(clients[seller], clients[buyer]) - retries_before
+        doc["retries"] = dict(carried + taken)
         if rec.error_class == "ceiling":
             ceiling_hit = True
             doc.update(status="not_played", reason="ceiling")
@@ -198,6 +216,7 @@ def run_round(
                 "skipped": skipped,
                 "not_played": not_played,
                 "errors": errors,
+                "retries": _retries(date, ids, scenarios, store),
             },
         },
     )
@@ -238,6 +257,14 @@ def _redactions(date, ids, scenarios, store) -> dict[str, int]:
     for mid, _s, _seller, _buyer in schedule(date, ids, scenarios):
         total.update((store.get_match(mid) or {}).get("redactions") or {})
     return dict(total)
+
+
+def _retries(date, ids, scenarios, store) -> dict[str, int]:
+    """Client retries by error class, summed over the day's stored matches and every attempt."""
+    total: Counter[str] = Counter()
+    for mid, _s, _seller, _buyer in schedule(date, ids, scenarios):
+        total.update((store.get_match(mid) or {}).get("retries") or {})
+    return dict(sorted(total.items()))
 
 
 def _write_aggregates(date, cfg, scenarios, store, site_5xx) -> None:
