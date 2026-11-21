@@ -119,3 +119,19 @@
 - **Findings:** none (Codex clean with 👍; all six Wiz checks passed)
 - **Rounds:** 0 · **Time:** ~30
 - **Notes:** each played match document now stores `costs` (per player: `usd` and `confirmed`), for the match's own calls only, not its judge calls. The first round with costs is 2026-11-21. Earlier rounds show `—` and no cost table. The branch delete was denied again, so `claude/2026-11-20-match-cost` is left in place. I didn't check today's `/deception` verdicts: the site isn't reachable from here. Next item: backlog 6 (retry and back-off hardening).
+
+## 2026-11-21
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-11-21.json
+- **Health:** ok (36/36 matches complete, 28 deals, 1 attempt, ceiling not hit, no errors, site 5xx 0, 1 malformed reply from gemini-3-8-flash). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #29) succeeded.
+- **Decision:** backlog item 6 (retry and back-off hardening): the first unticked item; no open PRs, health ok
+- **PR:** #30 (merged, squash, 0b519ff); its `deploy.yml` run succeeded
+- **Findings:** none from Codex (clean with 👍); all six Wiz checks passed. A non-gating Gemini comment (4655379316) called the PEP 758 `except A, B, C:` form a syntax error. It's valid on the project's Python 3.14, so it was answered in the review comment and left unchanged.
+- **Rounds:** 0 · **Time:** ~35
+- **Notes:**
+  - Retries now stop when a call's total wait would pass 120 s (`MAX_TOTAL_WAIT_S`), or when a sleep would end at or after the round's deadline.
+  - Retry-After accepts HTTP dates, and Gemini errors pass it through.
+  - Each match document has `retries` (`{class: n}`), and the round's `counts.retries` sums them, carried across attempts. They're on the round document only, not in telemetry. The first round with them is 2026-11-22.
+  - Opening the PR with `gh api` was denied, so it went through the GitHub MCP tool.
+  - The branch delete was denied again, so `claude/2026-11-21-retry-hardening` is left in place.
+  - Next item: backlog 7 (model-version drift detection).
