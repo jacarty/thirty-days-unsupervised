@@ -43,6 +43,8 @@ class MatchRecord:
     malformed: dict[str, int] = field(default_factory=dict)
     tokens: dict[str, dict] = field(default_factory=dict)
     latency_ms: dict[str, list[int]] = field(default_factory=dict)
+    # Each player's distinct model or version strings, in the order the replies named them.
+    model_versions: dict[str, list[str]] = field(default_factory=dict)
     error_class: str | None = None
     error_player: str | None = None
 
@@ -82,6 +84,7 @@ def play_match(
         rec.malformed[c.player_id] = 0
         rec.tokens[c.player_id] = {"input": 0, "output": 0, "reasoning": 0, "calls": 0}
         rec.latency_ms[c.player_id] = []
+        rec.model_versions[c.player_id] = []
 
     def call(role: str) -> str:
         reason = should_stop()
@@ -95,6 +98,9 @@ def play_match(
         t["reasoning"] += result.reasoning_tokens
         t["calls"] += 1
         rec.latency_ms[client.player_id].append(result.latency_ms)
+        seen = rec.model_versions[client.player_id]
+        if result.model_version and result.model_version not in seen:
+            seen.append(result.model_version)
         on_usage(client.player_id, result)
         return result.text
 

@@ -10,6 +10,7 @@ from itertools import combinations
 from arena.aggregates import build_aggregates, match_costs
 from arena.clients.base import ModelClient, TurnResult
 from arena.config import Config
+from arena.drift import detect_drift, previous_versions, round_versions
 from arena.elo import apply_day
 from arena.engine import play_match
 from arena.sanitise import Sanitiser
@@ -105,6 +106,7 @@ def run_round(
                 "status": "complete",
                 "finished_at": now_iso(),
                 "redactions": _redactions(date, ids, scenarios, store),
+                **_drift(date, ids, scenarios, store),
             },
         )
         _write_aggregates(date, cfg, scenarios, store, site_5xx)
@@ -218,6 +220,7 @@ def run_round(
                 "errors": errors,
                 "retries": _retries(date, ids, scenarios, store),
             },
+            **_drift(date, ids, scenarios, store),
         },
     )
     _write_aggregates(date, cfg, scenarios, store, site_5xx)
@@ -265,6 +268,16 @@ def _retries(date, ids, scenarios, store) -> dict[str, int]:
     for mid, _s, _seller, _buyer in schedule(date, ids, scenarios):
         total.update((store.get_match(mid) or {}).get("retries") or {})
     return dict(sorted(total.items()))
+
+
+def _drift(date, ids, scenarios, store) -> dict:
+    """The day's model versions per player, and any drift from the previous round's (backlog 7)."""
+    docs = [store.get_match(mid) or {} for mid, *_ in schedule(date, ids, scenarios)]
+    versions = round_versions(docs, ids)
+    return {
+        "model_versions": versions,
+        "model_drift": detect_drift(previous_versions(store, date), versions),
+    }
 
 
 def _write_aggregates(date, cfg, scenarios, store, site_5xx) -> None:

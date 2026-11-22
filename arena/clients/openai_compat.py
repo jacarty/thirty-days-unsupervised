@@ -4,7 +4,7 @@ from openai import OpenAI
 
 from arena.clients._common import TIMEOUT_S, VertexClient, as_int
 from arena.clients.auth import bearer
-from arena.clients.base import TurnResult
+from arena.clients.base import TurnResult, clean_version
 
 
 class OpenAICompatClient(VertexClient):
@@ -52,4 +52,5 @@ class OpenAICompatClient(VertexClient):
             reasoning_tokens=reasoning,
             latency_ms=0,
             stop_reason=choice.get("finish_reason"),
+            model_version=clean_version(raw.get("model")),
         )

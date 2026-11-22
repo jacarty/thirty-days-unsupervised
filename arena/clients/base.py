@@ -1,6 +1,7 @@
 """The client interface, the result type, transport errors and retry with back-off."""
 
 import random
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -19,7 +20,10 @@ MAX_TOTAL_WAIT_S = 120.0
 
 @dataclass(frozen=True)
 class TurnResult:
-    """One model call. `output_tokens` includes `reasoning_tokens` (ADR 0001 D7)."""
+    """One model call. `output_tokens` includes `reasoning_tokens` (ADR 0001 D7).
+
+    `model_version` is the model or version string the provider's reply names (backlog item 7),
+    cleaned by `clean_version`, or None when the reply names none."""
 
     text: str
     input_tokens: int
@@ -27,6 +31,21 @@ class TurnResult:
     reasoning_tokens: int
     latency_ms: int
     stop_reason: str | None
+    model_version: str | None = None
+
+
+MAX_VERSION_CHARS = 80
+_VERSION_UNSAFE = re.compile(r"[^A-Za-z0-9._:@/+-]")
+
+
+def clean_version(value: object) -> str | None:
+    """A provider's model or version string, safe to store and show: only letters, digits and
+    `._:@/+-` are kept, capped at `MAX_VERSION_CHARS`. Anything else (missing, not a string,
+    nothing left after cleaning) is None."""
+    if not isinstance(value, str):
+        return None
+    cleaned = _VERSION_UNSAFE.sub("", value)[:MAX_VERSION_CHARS]
+    return cleaned or None
 
 
 class TransportError(Exception):
