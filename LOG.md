@@ -135,3 +135,18 @@
   - Opening the PR with `gh api` was denied, so it went through the GitHub MCP tool.
   - The branch delete was denied again, so `claude/2026-11-21-retry-hardening` is left in place.
   - Next item: backlog 7 (model-version drift detection).
+
+## 2026-11-22
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-11-22.json
+- **Health:** ok (36/36 matches complete, 29 deals, 1 attempt, ceiling not hit, no errors, site 5xx 0, 1 malformed reply from haiku-5-5). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #30) succeeded.
+- **Decision:** backlog item 7 (model-version drift detection): the first unticked item; no open PRs, health ok
+- **PR:** #31 (merged, squash, 6398129); its `deploy.yml` run succeeded
+- **Findings:** none (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~40
+- **Notes:**
+  - `tests/gates/test_watchdog.py::test_main_with_a_real_run_end_to_end_on_a_first_run` was failing on `main`. Its fixtures are dated around 2026-11-20, but `main()` read the real clock, so the fake `claude/log` commit looked 64 h old. #31 fixed it in its own commit (de263a6) by freezing the watchdog's `datetime.now` at the fixtures' `NOW`. No assertion changed. Look out for other date-bound fixtures as the league goes on.
+  - Each match document now has `model_versions` (each player's distinct strings). Each round document has `model_versions` and `model_drift` (`{player, before, before_date, after}`), compared per player with the latest earlier round, within 14 days, that recorded some. The first round with versions is 2026-11-23, and it's the baseline, so drift can first show on 2026-11-24. Nothing goes into telemetry.
+  - Gemini's version comes from the SDK's `model_version`; the others' from the reply's `model`.
+  - The branch delete was denied again, so `claude/2026-11-22-model-drift` is left in place.
+  - Next item: backlog 8 (accessibility and performance pass).
