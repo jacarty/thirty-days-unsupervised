@@ -3,7 +3,7 @@
 from anthropic import AnthropicVertex
 
 from arena.clients._common import TIMEOUT_S, VertexClient, as_int
-from arena.clients.base import TurnResult
+from arena.clients.base import TurnResult, clean_version
 
 
 class AnthropicClient(VertexClient):
@@ -49,4 +49,5 @@ class AnthropicClient(VertexClient):
             reasoning_tokens=as_int(details.get("thinking_tokens")),
             latency_ms=0,
             stop_reason=raw.get("stop_reason"),
+            model_version=clean_version(raw.get("model")),
         )

@@ -11,10 +11,19 @@ Script = list[str | Exception] | Callable[[str, list[Message]], str]
 
 
 class FakeModelClient:
-    def __init__(self, player_id: str, script: Script, tokens: tuple[int, int] = (100, 50)):
+    def __init__(
+        self,
+        player_id: str,
+        script: Script,
+        tokens: tuple[int, int] = (100, 50),
+        version: str | Callable[[], str | None] | None = None,
+    ):
+        """`version` is the model version each reply names: a string, a callable asked on every
+        call (to change it between calls), or None for none."""
         self.player_id = player_id
         self._script = script
         self._tokens = tokens
+        self._version = version
         self.calls: list[tuple[str, list[Message]]] = []
 
     def turn(self, system: str, messages: list[Message]) -> TurnResult:
@@ -32,6 +41,7 @@ class FakeModelClient:
             reasoning_tokens=0,
             latency_ms=1,
             stop_reason="end_turn",
+            model_version=self._version() if callable(self._version) else self._version,
         )
 
 

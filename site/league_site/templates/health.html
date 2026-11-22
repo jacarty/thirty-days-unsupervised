@@ -5,6 +5,8 @@
 <div class="scroll"><table>
 <tbody>
 <tr><th>Last arena run</th><td>{% if last %}{% set date, rnd = last %}<a href="/round/{{ date }}">{{ date }}</a> · {{ rnd.status }}{% if rnd.finished_at %} · finished {{ rnd.finished_at }}{% endif %}{% else %}<span class="muted">none yet</span>{% endif %}</td></tr>
+<tr><th>Model drift</th><td>{% if not drift or not drift.recorded %}<span class="muted">not recorded yet</span>{% elif drift.drift %}<strong>drift detected</strong><ul>{% for d in drift.drift %}<li>{{ d.player }}: {{ d.before | join(", ") or "none" }}{% if d.before_date %} ({{ d.before_date }}){% endif %} → {{ d.after | join(", ") or "none" }}</li>{% endfor %}</ul>{% else %}none since the previous round{% endif %}</td></tr>
+{% if drift and drift.recorded %}<tr><th>Model versions</th><td>{% for player, versions in drift.versions %}{{ player }}: {% if versions %}{{ versions | join(", ") }}{% else %}<span class="muted">none named</span>{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</td></tr>{% endif %}
 <tr><th>Last agent run</th><td class="muted">not tracked yet</td></tr>
 <tr><th>Open PRs</th><td class="muted">not tracked yet</td></tr>
 </tbody>

@@ -4,7 +4,7 @@ from google import genai
 from google.genai import types
 
 from arena.clients._common import TIMEOUT_S, VertexClient, as_int
-from arena.clients.base import TurnResult
+from arena.clients.base import TurnResult, clean_version
 
 
 class GeminiClient(VertexClient):
@@ -62,4 +62,5 @@ class GeminiClient(VertexClient):
             reasoning_tokens=thoughts,
             latency_ms=0,
             stop_reason=candidates[0].get("finish_reason"),
+            model_version=clean_version(raw.get("model_version")),
         )

@@ -1145,9 +1145,17 @@ def test_run_saves_the_merged_prs_and_the_new_heads_for_the_next_run(monkeypatch
     }
 
 
+class _FrozenDatetime(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return NOW if tz is None else NOW.astimezone(tz)
+
+
 def _main_real_run(monkeypatch, routes):
-    """main() with the real run(), against a fake API."""
+    """main() with the real run(), against a fake API, at the fixtures' NOW: the routes are dated
+    around it, so the real clock would make their claude/log commit look stale."""
     monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.setattr(wd, "datetime", _FrozenDatetime)
     gh = FakeGH(routes)
     monkeypatch.setattr(gh_api, "from_env", lambda: (gh, {}))
     return gh

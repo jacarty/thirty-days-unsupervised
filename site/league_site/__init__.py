@@ -404,6 +404,40 @@ def rating_chart(history: list[tuple[str, dict[str, float]]]) -> dict | None:
     }
 
 
+def _strings(value) -> list[str]:
+    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+
+
+def model_drift(rnd) -> dict:
+    """What `/health` shows about model-version drift for round document `rnd` (backlog 7).
+
+    `recorded` is False for a round from before versions were recorded. `drift` lists each
+    player whose versions changed: {player, before, before_date, after}. `versions` is each
+    player's versions that day."""
+    rnd = rnd if isinstance(rnd, dict) else {}
+    versions = rnd.get("model_versions")
+    if not isinstance(versions, dict):
+        return {"recorded": False, "drift": [], "versions": []}
+    drift = []
+    for entry in rnd.get("model_drift") or []:
+        if isinstance(entry, dict) and isinstance(entry.get("player"), str):
+            before_date = entry.get("before_date")
+            before_date = parse_date(before_date) if isinstance(before_date, str) else None
+            drift.append(
+                {
+                    "player": entry["player"],
+                    "before": _strings(entry.get("before")),
+                    "before_date": before_date,
+                    "after": _strings(entry.get("after")),
+                }
+            )
+    return {
+        "recorded": True,
+        "drift": drift,
+        "versions": sorted((str(p), _strings(v)) for p, v in versions.items()),
+    }
+
+
 def create_app(store: SiteStore) -> Flask:
     """Build the site over `store`. GET and HEAD only; every response gets the security headers."""
     # static_folder=None: no /static route. Werkzeug answers OPTIONS itself unless told not to.
@@ -530,7 +564,8 @@ def create_app(store: SiteStore) -> Flask:
     @app.get("/health", provide_automatic_options=False)
     def health():
         recent = store.recent_rounds(1)
-        return page("health.html", last=recent[0] if recent else None)
+        last = recent[0] if recent else None
+        return page("health.html", last=last, drift=model_drift(last[1]) if last else None)
 
     return app
 
