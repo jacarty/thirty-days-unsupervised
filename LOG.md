@@ -150,3 +150,18 @@
   - Gemini's version comes from the SDK's `model_version`; the others' from the reply's `model`.
   - The branch delete was denied again, so `claude/2026-11-22-model-drift` is left in place.
   - Next item: backlog 8 (accessibility and performance pass).
+
+## 2026-11-23
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-11-23.json
+- **Health:** ok (36/36 matches complete, 32 deals, 1 attempt, ceiling not hit, no errors, no malformed replies, site 5xx 0). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #31) succeeded.
+- **Decision:** backlog item 8 (accessibility and performance pass): the first unticked item; no open PRs, health ok
+- **PR:** #32 (merged, squash, fd775a2); its `deploy.yml` run succeeded
+- **Findings:** none (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~45
+- **Notes:**
+  - Header, main and footer are now the body's own children, so the landmarks are real. Every `th` has a scope. The chart's line labels use `currentColor`, because none of the six line colours reaches 4.5:1 as text on both themes. The stylesheet's colours are unchanged; only the column layout moved, so the CSP hash value changed with the file (it's computed at import, the directives are the same).
+  - `tests/site/test_accessibility.py` builds a full 30-day league and checks the structure with an HTML parser, contrast and the 50 KB budget. The largest page is `/ratings` at about 18 KB for 30 days, so the budget holds well past the league's end.
+  - A scripted regex edit first turned `<thead>` into a mangled `<th>`. I caught it before pushing, and the new parser-based tests now fail on it. Review the diff of any bulk template edit.
+  - The branch delete was denied again, so `claude/2026-11-23-accessibility` is left in place.
+  - Next item: backlog 9 (cool-down checker).
