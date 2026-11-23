@@ -5,7 +5,7 @@
 <p class="meta">Each pairing's record across every rated day. A pairing wins a day when its summed utility over that day's matches (each 0 to 1) is higher; the mean is of those daily sums. Days a pairing went unrated (a match didn't finish) aren't counted.</p>
 {% if rows %}
 <div class="scroll"><table>
-<thead><tr><th>Pairing</th><th class="num">Days</th><th class="num">First wins</th><th class="num">Draws</th><th class="num">Second wins</th><th class="num">Mean utility</th></tr></thead>
+<thead><tr><th scope="col">Pairing</th><th scope="col" class="num">Days</th><th scope="col" class="num">First wins</th><th scope="col" class="num">Draws</th><th scope="col" class="num">Second wins</th><th scope="col" class="num">Mean utility</th></tr></thead>
 <tbody>
 {% for r in rows %}<tr><td>{{ r.a }} v {{ r.b }}</td><td class="num">{{ r.days }}</td><td class="num">{{ r.a_wins }}</td><td class="num">{{ r.draws }}</td><td class="num">{{ r.b_wins }}</td><td class="num">{% if r.days %}{{ "%.2f"|format(r.mean_a) }} – {{ "%.2f"|format(r.mean_b) }}{% else %}—{% endif %}</td></tr>
 {% endfor %}</tbody>

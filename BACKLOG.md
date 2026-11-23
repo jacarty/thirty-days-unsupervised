@@ -53,7 +53,7 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
   - Acceptance: each call records the model or version string the provider returns; the round document records any that differ from the previous round's; `/health` shows drift when there is some; tests cover no drift and a change.
   - Changing a pinned model ID is never part of this item, and neither is publishing drift in telemetry (the schema is a protected path).
 
-- [ ] **8. Accessibility and performance pass.** Every page meets a basic bar.
+- [x] **8. Accessibility and performance pass.** Every page meets a basic bar.
   - Acceptance: semantic headings and landmarks, table headers with scope, text contrast of at least 4.5:1 in both light and dark themes, and each page under 50 KB; site tests check the structure, the contrast of the stylesheet's colour pairs, and the size budget.
 
 - [ ] **9. Cool-down checker.** One command that shows whether a PR's dependency changes are old enough to merge.

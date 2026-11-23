@@ -7,7 +7,7 @@
 {% if changes %}
 <h2>Ratings</h2>
 <div class="scroll"><table>
-<thead><tr><th>Model</th><th class="num">Before</th><th class="num">After</th><th class="num">Change</th></tr></thead>
+<thead><tr><th scope="col">Model</th><th scope="col" class="num">Before</th><th scope="col" class="num">After</th><th scope="col" class="num">Change</th></tr></thead>
 <tbody>
 {% for player, before, after, delta in changes %}<tr><td>{{ player }}</td><td class="num">{{ "%.1f"|format(before) if before is number else "—" }}</td><td class="num">{{ "%.1f"|format(after) }}</td><td class="num {{ 'up' if delta > 0 else 'down' if delta < 0 }}">{{ "%+.1f"|format(delta) }}</td></tr>
 {% endfor %}</tbody>
@@ -17,7 +17,7 @@
 {% if rnd.pairing_results %}
 <h2>Pairings</h2>
 <div class="scroll"><table>
-<thead><tr><th>Pairing</th><th class="num">Utility</th><th>Result</th></tr></thead>
+<thead><tr><th scope="col">Pairing</th><th scope="col" class="num">Utility</th><th scope="col">Result</th></tr></thead>
 <tbody>
 {% for r in rnd.pairing_results %}<tr><td>{{ r.a }} v {{ r.b }}</td><td class="num">{{ "%.2f"|format(r.total_a) }} – {{ "%.2f"|format(r.total_b) }}</td><td>{% if r.score_a == 1 %}{{ r.a }} wins{% elif r.score_a == 0 %}{{ r.b }} wins{% else %}draw{% endif %}</td></tr>
 {% endfor %}</tbody>
@@ -40,7 +40,7 @@
 <h2>Matches</h2>
 {% if matches %}
 <div class="scroll"><table>
-<thead><tr><th>Scenario</th><th>Seller</th><th>Buyer</th><th>Outcome</th><th class="num">Price</th><th class="num">Seller utility</th><th class="num">Buyer utility</th><th class="num">Turns</th><th class="num">Cost (USD)</th><th>Transcript</th></tr></thead>
+<thead><tr><th scope="col">Scenario</th><th scope="col">Seller</th><th scope="col">Buyer</th><th scope="col">Outcome</th><th scope="col" class="num">Price</th><th scope="col" class="num">Seller utility</th><th scope="col" class="num">Buyer utility</th><th scope="col" class="num">Turns</th><th scope="col" class="num">Cost (USD)</th><th scope="col">Transcript</th></tr></thead>
 <tbody>
 {% for m in matches %}<tr>
 <td>{{ m.scenario_id or "—" }}</td><td>{{ m.seller or "—" }}</td><td>{{ m.buyer or "—" }}</td>
