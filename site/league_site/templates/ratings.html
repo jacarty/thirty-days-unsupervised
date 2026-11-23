@@ -15,7 +15,7 @@
 {% for s in chart.series %}<g class="series" data-player="{{ s.player }}">
 <polyline points="{{ s.polyline }}" fill="none" stroke="{{ s.colour }}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 {% for px, py in s.points %}<circle cx="{{ px }}" cy="{{ py }}" r="3" fill="{{ s.colour }}"/>{% endfor %}
-<text x="{{ s.label_x }}" y="{{ s.label_y }}" fill="{{ s.colour }}">{{ s.player }} {{ "%.1f"|format(s.latest) }}</text>
+<text x="{{ s.label_x }}" y="{{ s.label_y }}" fill="currentColor">{{ s.player }} {{ "%.1f"|format(s.latest) }}</text>
 </g>
 {% endfor %}</svg>
 </figure>

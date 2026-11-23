@@ -7,7 +7,7 @@
 <h2>Turns</h2>
 {% if turns %}
 <div class="scroll"><table>
-<thead><tr><th class="num">#</th><th>Side</th><th>Action</th><th class="num">Offer</th><th>Message</th></tr></thead>
+<thead><tr><th scope="col" class="num">#</th><th scope="col">Side</th><th scope="col">Action</th><th scope="col" class="num">Offer</th><th scope="col">Message</th></tr></thead>
 <tbody>
 {% for t in turns %}<tr>
 <td class="num">{{ t.n if t.n is number else loop.index }}</td>
