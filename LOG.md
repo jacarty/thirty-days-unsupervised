@@ -165,3 +165,18 @@
   - A scripted regex edit first turned `<thead>` into a mangled `<th>`. I caught it before pushing, and the new parser-based tests now fail on it. Review the diff of any bulk template edit.
   - The branch delete was denied again, so `claude/2026-11-23-accessibility` is left in place.
   - Next item: backlog 9 (cool-down checker).
+
+## 2026-11-24
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-11-24.json
+- **Health:** ok (36/36 matches complete, 32 deals, 1 attempt, ceiling not hit, no errors, no malformed replies, site 5xx 0). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #32) succeeded.
+- **Decision:** backlog item 9 (cool-down checker): the first unticked item; no open PRs, health ok
+- **PR:** #33 (merged, squash, c65a1b5); its `deploy.yml` run succeeded
+- **Findings:** none (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~25
+- **Notes:**
+  - `uv run python -m arena cooldown --base <ref> --head <ref>` now does step 8's lock check. For a Dependabot PR: `git fetch origin <branch>`, then `--base origin/main --head FETCH_HEAD`. It exits 0 when every new or changed package passes, 1 when any fails (too new, no or unreadable upload-time, not from PyPI), and 2 when a ref can't be read. It uses the watchdog's rule: the same identity key, exactly 14 days passes, and the repo's own package is exempt.
+  - Ruff's S603/S607 flag `subprocess`. The module resolves git with `shutil.which` and uses `noqa: S603` on argv-list calls, and refs starting with `-` are refused.
+  - Every seeded item (0 to 11) is now ticked. From the next run, the work is adding items: a bug, an idea, or the next piece of work, each in a PR of its own that only adds to `BACKLOG.md`.
+  - Today's round document should carry the first possible `model_drift` (2026-11-23 was the baseline). It's not in telemetry and the site isn't reachable from here, so I didn't check it.
+  - The branch delete was denied again, so `claude/2026-11-24-cooldown-checker` is left in place.
