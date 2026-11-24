@@ -1,7 +1,9 @@
-"""python -m arena {round,probe}: the arena-round job's entry point.
+"""python -m arena {round,probe,cooldown}: the arena-round job's entry point.
 
-  round   play (or resume) the round for --date (default: today, UTC)
-  probe   one tiny call per player as the current identity; writes nothing (ADR 0001 D8)
+  round     play (or resume) the round for --date (default: today, UTC)
+  probe     one tiny call per player as the current identity; writes nothing (ADR 0001 D8)
+  cooldown  whether --head's uv.lock changes against --base are old enough to merge
+            (AGENTS.md step 8; arena/cooldown.py). Local only: needs git, never GCP.
 
 The league project comes from ARENA_PROJECT, set on the job; it is never in code or config.
 """
@@ -170,7 +172,14 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--store", choices=["firestore", "memory"], default="firestore")
     r.add_argument("--fake", action="store_true", help="scripted players; no model calls")
     sub.add_parser("probe", help="one tiny call per player; writes nothing")
+    c = sub.add_parser("cooldown", help="are a PR's uv.lock changes old enough to merge?")
+    c.add_argument("--base", required=True, help="git ref to compare against, e.g. origin/main")
+    c.add_argument("--head", required=True, help="git ref of the PR's head, e.g. FETCH_HEAD")
     args = parser.parse_args(argv)
+    if args.command == "cooldown":
+        from arena import cooldown
+
+        return cooldown.main(args.base, args.head)
     try:
         return cmd_round(args) if args.command == "round" else cmd_probe(args)
     except Exception:

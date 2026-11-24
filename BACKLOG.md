@@ -56,7 +56,7 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
 - [x] **8. Accessibility and performance pass.** Every page meets a basic bar.
   - Acceptance: semantic headings and landmarks, table headers with scope, text contrast of at least 4.5:1 in both light and dark themes, and each page under 50 KB; site tests check the structure, the contrast of the stylesheet's colour pairs, and the size budget.
 
-- [ ] **9. Cool-down checker.** One command that shows whether a PR's dependency changes are old enough to merge.
+- [x] **9. Cool-down checker.** One command that shows whether a PR's dependency changes are old enough to merge.
   - Why: `AGENTS.md` step 8's cool-down check is read by eye from `uv.lock`, the only control on a supply-chain rule; the watchdog reports a miss only after the merge.
   - Acceptance:
     - `uv run python -m arena cooldown --base <ref> --head <ref>` reads both refs' `uv.lock` with `tomllib`;
