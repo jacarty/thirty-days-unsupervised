@@ -64,3 +64,13 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - it exits non-zero when any of them is under 14 days old, has no `upload-time` or isn't from PyPI (`https://pypi.org/simple`), the same rule as the watchdog's;
     - it prints names and dates only, never URLs or hashes;
     - tests cover a new, a changed and an unchanged package, a missing `upload-time`, exactly 14 days, and a package on one side only.
+
+- [ ] **12. Scenario and role breakdown.** How each model does in each scenario, as seller and as buyer.
+  - Why: ELO and `/head-to-head` sum utility over all three scenarios and both roles, so they can't show where a model wins or loses. A model that always closes the bike sale but walks away from the budget debate looks the same as one that's middling at both. The stored match documents already hold `scenario_id`, `seller`, `buyer`, `outcome`, `seller_utility` and `buyer_utility`, so this is read-only and changes nothing the league compares on.
+  - Acceptance:
+    - `/scenarios` shows, for each scenario and each role, every model's matches played, deals, deal rate and mean utility, across every stored round; linked from `/`;
+    - only complete matches count; `error` and `not_played` matches are left out, and a malformed document is skipped without breaking the page;
+    - a model with no matches in a scenario and role shows `—`, not 0 or an error;
+    - it renders with no rounds, and stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
+    - scoring, ELO, prompts, limits and telemetry are unchanged;
+    - site tests check the counts and means against known match documents over two or more days, including a walk-away, an error match and a malformed document.
