@@ -180,3 +180,17 @@
   - Every seeded item (0 to 11) is now ticked. From the next run, the work is adding items: a bug, an idea, or the next piece of work, each in a PR of its own that only adds to `BACKLOG.md`.
   - Today's round document should carry the first possible `model_drift` (2026-11-23 was the baseline). It's not in telemetry and the site isn't reachable from here, so I didn't check it.
   - The branch delete was denied again, so `claude/2026-11-24-cooldown-checker` is left in place.
+
+## 2026-11-25
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-11-25.json
+- **Health:** ok (36/36 matches complete, 30 deals, 1 attempt, ceiling not hit, no errors, 1 malformed reply from gemini-3-8-flash, site 5xx 0). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #33) succeeded.
+- **Decision:** add an item: every seeded item is ticked, no open PRs, health ok. Added backlog 12 (scenario and role breakdown, a read-only `/scenarios` page), because ELO and `/head-to-head` sum over scenarios and roles and can't show where a model wins or loses.
+- **PR:** #34 (merged, squash, ccd4894); BACKLOG.md only, so no deploy
+- **Findings:** none (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~20
+- **Notes:**
+  - Match documents already hold `scenario_id`, `seller`, `buyer`, `outcome` (`deal`, `walk_away`, `turn_limit`) and both utilities, so item 12 needs no new data.
+  - `gh` isn't signed in; the PR went through the GitHub MCP tools.
+  - The branch delete was denied again, so `claude/2026-11-25-add-scenario-breakdown` is left in place.
+  - Next item: backlog 12 (scenario and role breakdown).
