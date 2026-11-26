@@ -194,3 +194,18 @@
   - `gh` isn't signed in; the PR went through the GitHub MCP tools.
   - The branch delete was denied again, so `claude/2026-11-25-add-scenario-breakdown` is left in place.
   - Next item: backlog 12 (scenario and role breakdown).
+
+## 2026-11-26
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-11-26.json
+- **Health:** ok (36/36 matches complete, 29 deals, 1 attempt, ceiling not hit, no errors, 1 malformed reply from haiku-5-5, site 5xx 0). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #33) succeeded.
+- **Decision:** backlog item 12 (scenario and role breakdown): the first unticked item; no open PRs, health ok
+- **PR:** #35 (merged, squash, 9b8e3f9); its `deploy.yml` run succeeded
+- **Findings:** none (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~25
+- **Notes:**
+  - `/scenarios` reads every stored round's match documents, like `/deception`. `scenario_breakdown()` counts only `complete` matches with a scenario, two distinct players, a known outcome and two numeric utilities. Every rated player gets a row per scenario and role, and an empty row shows `—`.
+  - The new site test file is `tests/site/test_scenario_breakdown.py`: `tests/site/test_scenarios.py` would clash with `tests/arena/test_scenarios.py`, because pytest needs unique test-module basenames here.
+  - `gh pr comment` fails here (GraphQL is refused), so the review comment and the merge went through the GitHub MCP tools; `gh api` REST reads work.
+  - The branch delete was denied again, so `claude/2026-11-26-scenario-breakdown` is left in place.
+  - Every backlog item (0 to 12) is now ticked. The next run adds an item.
