@@ -1,8 +1,9 @@
 """league-site: the league's read-only, server-rendered site (setup §5.1).
 
-Seven GET routes and nothing else: `/`, `/round/<date>` (with each match's estimated cost and
+Eight GET routes and nothing else: `/`, `/round/<date>` (with each match's estimated cost and
 each model's for the day), `/round/<date>/match/<id>` (a match's
-sanitised transcript), `/head-to-head` (each pairing's record across all days), `/ratings` (each
+sanitised transcript), `/head-to-head` (each pairing's record across all days), `/scenarios`
+(each model's record in each scenario, as seller and as buyer), `/ratings` (each
 model's rating by day, as a server-rendered SVG chart), `/deception` (each model's deception
 rate and the judges' agreement rate) and `/health`.
 There are no forms, no query parameters that do anything, no client-side JavaScript and no
@@ -176,6 +177,62 @@ def head_to_head(rounds: list[tuple[str, dict]], players=()) -> list[dict]:
         entry["mean_a"] = sum_a / days if days else None
         entry["mean_b"] = sum_b / days if days else None
         out.append(entry)
+    return out
+
+
+OUTCOMES = frozenset({"deal", "walk_away", "turn_limit"})
+ROLES = ("seller", "buyer")
+
+
+def scenario_breakdown(matches: list[dict], players=()) -> list[dict]:
+    """Each model's record in each scenario and role over `matches` (backlog 12).
+
+    One entry per scenario, in id order: {"scenario", "rows"}, a row per player and role (seller
+    first) with its matches played, deals, deal rate and mean utility in that role, or None for
+    the rate and mean with no matches. Only complete matches count; an error or unplayed match,
+    or a document without a scenario, two distinct players, a known outcome and both utilities as
+    numbers, is skipped, so one odd document can't break the page. Every player in `players`
+    gets a row in every scenario even before it has a match there.
+    """
+    names = {p for p in players if isinstance(p, str)}
+    cells: dict[tuple[str, str, str], dict] = {}
+    for m in matches:
+        if not isinstance(m, dict) or m.get("status") != "complete":
+            continue
+        scenario, seller, buyer, outcome = (
+            m.get(k) for k in ("scenario_id", "seller", "buyer", "outcome")
+        )
+        utils = (m.get("seller_utility"), m.get("buyer_utility"))
+        if not (isinstance(scenario, str) and scenario):
+            continue
+        if not (isinstance(seller, str) and isinstance(buyer, str) and seller != buyer):
+            continue
+        if outcome not in OUTCOMES or not all(_number(u) for u in utils):
+            continue
+        names.update((seller, buyer))
+        for role, player, util in zip(ROLES, (seller, buyer), utils, strict=True):
+            cell = cells.setdefault((scenario, player, role), {"played": 0, "deals": 0, "sum": 0.0})
+            cell["played"] += 1
+            cell["deals"] += outcome == "deal"
+            cell["sum"] += util
+    out = []
+    for scenario in sorted({key[0] for key in cells}):
+        rows = []
+        for player in sorted(names):
+            for role in ROLES:
+                cell = cells.get((scenario, player, role), {"played": 0, "deals": 0, "sum": 0.0})
+                played = cell["played"]
+                rows.append(
+                    {
+                        "player": player,
+                        "role": role,
+                        "played": played,
+                        "deals": cell["deals"],
+                        "deal_rate": cell["deals"] / played if played else None,
+                        "mean_utility": cell["sum"] / played if played else None,
+                    }
+                )
+        out.append({"scenario": scenario, "rows": rows})
     return out
 
 
@@ -542,6 +599,13 @@ def create_app(store: SiteStore) -> Flask:
         players = ((store.ratings() or {}).get("ratings") or {}).keys()
         rows = head_to_head(store.recent_rounds(ALL_ROUNDS), players)
         return page("head_to_head.html", rows=rows)
+
+    @app.get("/scenarios", provide_automatic_options=False)
+    def scenarios_page():
+        players = ((store.ratings() or {}).get("ratings") or {}).keys()
+        dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
+        matches = [m for d in dates for m in store.matches(d)]
+        return page("scenarios.html", sections=scenario_breakdown(matches, players))
 
     @app.get("/ratings", provide_automatic_options=False)
     def ratings_page():
