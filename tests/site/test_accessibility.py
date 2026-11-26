@@ -92,7 +92,16 @@ def _full_league(message: str = "x" * MESSAGE_CHARS) -> MemorySiteStore:
 
 
 MATCH = f"/round/{LAST}/match/{LAST}_bike_sale_{PLAYERS[0]}_{PLAYERS[1]}"
-PAGES = ["/", f"/round/{LAST}", MATCH, "/head-to-head", "/ratings", "/deception", "/health"]
+PAGES = [
+    "/",
+    f"/round/{LAST}",
+    MATCH,
+    "/head-to-head",
+    "/scenarios",
+    "/ratings",
+    "/deception",
+    "/health",
+]
 
 
 @pytest.fixture(scope="module")

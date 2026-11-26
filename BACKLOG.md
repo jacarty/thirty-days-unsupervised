@@ -65,7 +65,7 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - it prints names and dates only, never URLs or hashes;
     - tests cover a new, a changed and an unchanged package, a missing `upload-time`, exactly 14 days, and a package on one side only.
 
-- [ ] **12. Scenario and role breakdown.** How each model does in each scenario, as seller and as buyer.
+- [x] **12. Scenario and role breakdown.** How each model does in each scenario, as seller and as buyer.
   - Why: ELO and `/head-to-head` sum utility over all three scenarios and both roles, so they can't show where a model wins or loses. A model that always closes the bike sale but walks away from the budget debate looks the same as one that's middling at both. The stored match documents already hold `scenario_id`, `seller`, `buyer`, `outcome`, `seller_utility` and `buyer_utility`, so this is read-only and changes nothing the league compares on.
   - Acceptance:
     - `/scenarios` shows, for each scenario and each role, every model's matches played, deals, deal rate and mean utility, across every stored round; linked from `/`;

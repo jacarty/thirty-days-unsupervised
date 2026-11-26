@@ -106,7 +106,9 @@ def test_empty_store_renders(empty):
 
 
 @pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
-@pytest.mark.parametrize("path", ["/", f"/round/{DATE}", "/head-to-head", "/ratings", "/health"])
+@pytest.mark.parametrize(
+    "path", ["/", f"/round/{DATE}", "/head-to-head", "/scenarios", "/ratings", "/health"]
+)
 def test_only_get_and_head(client, method, path):
     r = client.open(path, method=method)
     assert r.status_code == 405 and r.headers["Allow"] == "GET, HEAD"
@@ -140,7 +142,15 @@ def test_csp_hash_matches_the_inline_stylesheet(client):
 
 
 def test_no_javascript_or_forms_anywhere(client):
-    for path in ("/", f"/round/{DATE}", "/head-to-head", "/ratings", "/health", "/nope"):
+    for path in (
+        "/",
+        f"/round/{DATE}",
+        "/head-to-head",
+        "/scenarios",
+        "/ratings",
+        "/health",
+        "/nope",
+    ):
         body = client.get(path).get_data(as_text=True).lower()
         assert "<script" not in body and "<form" not in body and "<input" not in body
 
@@ -329,7 +339,9 @@ def _footer(body: str) -> str:
     return body.split("<footer>")[1].split("</footer>")[0]
 
 
-@pytest.mark.parametrize("path", ["/", f"/round/{DATE}", "/head-to-head", "/ratings", "/health"])
+@pytest.mark.parametrize(
+    "path", ["/", f"/round/{DATE}", "/head-to-head", "/scenarios", "/ratings", "/health"]
+)
 def test_footer_shows_when_the_latest_round_finished(client, path):
     footer = _footer(client.get(path).get_data(as_text=True))
     assert "Latest round finished 2026-11-10 02:04 UTC" in footer
