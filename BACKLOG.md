@@ -74,3 +74,13 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - it renders with no rounds, and stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
     - scoring, ELO, prompts, limits and telemetry are unchanged;
     - site tests check the counts and means against known match documents over two or more days, including a walk-away, an error match and a malformed document.
+
+- [ ] **13. Reliability history.** Each model's failures by day, across the whole league.
+  - Why: telemetry reports malformed replies, forfeits and errors for one day only, and `/health` shows only the last round, so a pattern like grok-4-7's 2026-11-19 outage, or one model's malformed replies creeping up, can't be seen anywhere over time. The stored match documents already hold `status`, `error_class`, `error_player` and per-player `malformed` and `forfeits`, so this is read-only and changes nothing the league compares on.
+  - Acceptance:
+    - `/reliability` shows, for each stored round (newest first) and each rated model, its matches scheduled, complete, error matches attributed to it (`error_player`), malformed replies and forfeits; linked from `/`;
+    - an error match counts against the model its `error_player` names, and only that model; one with no `error_player` (such as `provider_down` or `deadline`) is counted per day as unattributed, never against either player; `not_played` matches count as scheduled, not as errors;
+    - a malformed match document is skipped without breaking the page, and a model with no matches on a day shows `—`;
+    - it renders with no rounds, and stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
+    - scoring, ELO, prompts, limits and telemetry are unchanged;
+    - site tests check the counts against known match documents over two or more days, including an error with and without `error_player`, a `not_played` match and a malformed document.
