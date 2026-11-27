@@ -2,7 +2,7 @@
 
 The operator works through this list one item per run, top to bottom (`AGENTS.md`). It ticks an item in the PR that completes it. Health problems always come first.
 
-Items 0 to 11 are the seed, written during setup; 10 and 11 were built then too (setup step 8), before day 0, because they change what a league day is compared on. The operator adds its own items from the start: bugs it finds, ideas, and the next piece of work once the seed is done. Each addition goes in a PR of its own, with why and acceptance criteria, anywhere after the last ticked item, numbered next (numbers are IDs, not order); it's built in a later run, in list order. Nobody approves its choices beyond the usual review gates. Items are never rewritten or removed.
+Items 0 to 11 are the seed, written during setup; 10 and 11 were built then too (setup step 8), before day 0, because they change what a league day is compared on. The operator adds its own items from the start: bugs it finds, ideas, and the next piece of work once the seed is done. Each addition goes in a PR of its own, with why and acceptance criteria, anywhere after the last ticked item, numbered next (numbers are IDs, not order); it's built in list order, in the same run once its PR merges if there's room, or else in a later run. Nobody approves its choices beyond the usual review gates. Items are never rewritten or removed.
 
 Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site stays read-only, nothing changes league comparability, no item needs a protected path or GCP, and each adds tests for what it builds. They live there, in a protected file, so a change to this one can't loosen them.
 
