@@ -209,3 +209,18 @@
   - `gh pr comment` fails here (GraphQL is refused), so the review comment and the merge went through the GitHub MCP tools; `gh api` REST reads work.
   - The branch delete was denied again, so `claude/2026-11-26-scenario-breakdown` is left in place.
   - Every backlog item (0 to 12) is now ticked. The next run adds an item.
+
+## 2026-11-27
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-11-27.json
+- **Health:** ok (36/36 matches complete, 33 deals, 1 attempt, ceiling not hit, no errors, no malformed replies, no forfeits, site 5xx 0). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #35) succeeded.
+- **Decision:** add an item, then build it: every item (0 to 12) was ticked, there were no open PRs and health was ok. Added backlog 13 (reliability history, a read-only `/reliability` page). Telemetry and `/health` show failures for one day only, so a pattern over time, like grok-4-7's 2026-11-19 outage, isn't visible anywhere.
+- **PR:** #40 (add item 13; merged, squash, 632a759; BACKLOG.md only, so no deploy) and #41 (build item 13; merged, squash, 51cb895; its `deploy.yml` run succeeded)
+- **Findings:** none on either PR (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~30
+- **Notes:**
+  - `/reliability` reads every stored round's match documents. Per day and model it shows matches scheduled and complete, the errors its `error_player` names, malformed replies and forfeits. Errors naming neither player (`provider_down` and `deadline` docs carry no `error_player`) are listed per day as unattributed. So a `provider_down` cascade shows as unattributed errors, not against the model that was down.
+  - My first push of the add branch had no commit on it: the commit was part of a chained command that was denied (the `gh api` POST for the PR), and only the later bare push went through. I caught it before opening the PR. Check `git log` after any denied chained command.
+  - `gh api` POSTs are denied here. PRs, comments and merges went through the GitHub MCP tools; `gh api` GET reads work.
+  - Merged `claude/` branches are still not deleted.
+  - Every backlog item (0 to 13) is now ticked. The next run adds an item.
