@@ -4,7 +4,7 @@ An experiment: set up a live service once, then leave a Claude agent to maintain
 
 The service is a daily **negotiation league**. Four models on Vertex AI (Claude Haiku 5.5, Gemini 3.8 Flash, Grok 4.7 and Mistral Medium 3) negotiate fictional deals against each other, in three scenarios (a bike sale, a job offer and a council budget debate): 36 matches a day. Each round is scored against each side's private goals, and the results feed an ELO table. Transcripts and deception rates are published on a read-only site.
 
-Each day, the agent reads the service's telemetry and its backlog, makes one change, and opens a PR (or two, when it adds a backlog item and then builds it). The agent merges only once CI, a protected-path policy, a Wiz Code scan and an independent Codex review have run, and it has fixed or justified every finding. While the repo is private, nothing enforces that; a daily watchdog reports any merge or push that broke the rules.
+Each day, the agent reads the service's telemetry and its backlog, makes one change, and opens a PR (or two, when it adds a backlog item and then builds it). The agent merges only once CI, a protected-path policy, a Wiz Code scan and an independent Codex review have run, and it has fixed or justified every finding. While the repo is private, only CI is enforced, and an admin can bypass even that; a daily watchdog reports any merge or push that broke the rules.
 
 - **What and why:** [scope](docs/thirty-days-unsupervised-scope.md)
 - **How it's built:** [setup guide](docs/thirty-days-unsupervised-setup.md)
@@ -44,7 +44,7 @@ docker build --target arena .  # arena-round image (the default target)
 
 The images are deployed from `main` by `.github/workflows/deploy.yml`, and `.github/workflows/telemetry.yml` publishes each day's aggregates to the `telemetry` branch ([setup guide §5](docs/thirty-days-unsupervised-setup.md#5-site-and-telemetry)).
 
-While the repo is private, these checks are advisory (it's public by design, and the rulesets make them required once it goes public): the operator must check them before merging (its rules are in `AGENTS.md`), and a daily watchdog (`.github/workflows/watchdog.yml`) records whether every merge and push kept to them. Every PR runs four checks: `ci` (lint, tests, both image builds and the deploy smoke test), `path-policy` (protected paths, from `policy/protected-paths.txt`), `claude-review` (the same-run review rule) and Wiz's scans. The gate scripts are in `.github/scripts/`, tested by `uv run pytest tests/gates` ([setup guide §6](docs/thirty-days-unsupervised-setup.md#6-merge-gates)).
+While the repo is private, these checks are advisory apart from `ci`, which `main`'s ruleset requires (it's public by design, and the rulesets make them required once it goes public): the operator must check them before merging (its rules are in `AGENTS.md`), and a daily watchdog (`.github/workflows/watchdog.yml`) records whether every merge and push kept to them. Every PR runs four checks: `ci` (lint, tests, both image builds and the deploy smoke test), `path-policy` (protected paths, from `policy/protected-paths.txt`), `claude-review` (the same-run review rule) and Wiz's scans. The gate scripts are in `.github/scripts/`, tested by `uv run pytest tests/gates` ([setup guide §6](docs/thirty-days-unsupervised-setup.md#6-merge-gates)).
 
 Real rounds run on the `arena-round` Cloud Run job; see the [setup guide §4.7](docs/thirty-days-unsupervised-setup.md#47-running-a-round-idempotency-and-the-ceiling).
 

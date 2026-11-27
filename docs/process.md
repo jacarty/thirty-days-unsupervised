@@ -15,7 +15,7 @@
 
 - **One branch and one PR per setup step.** Don't split a step across PRs. Run every gate below, and fold all of their fixes into that branch, before opening the PR.
 - Squash-merge it to `main`, and delete the branch on merge.
-- **Nothing commits directly to `main`, including docs-only changes.** Nothing enforces this while the repo is private (scope v0.9); the watchdog flags any direct push. Docs go on a `docs/<slug>` branch and through a PR. Small ones usually qualify for the trivial-change fast path.
+- **Nothing commits directly to `main`, including docs-only changes.** Nothing enforces this while the repo is private (`main`'s ruleset requires `ci`, not a PR; scope v0.11); the watchdog flags any direct push. Docs go on a `docs/<slug>` branch and through a PR. Small ones usually qualify for the trivial-change fast path.
 
 Branch naming:
 `<type>/<slug>`, where `<type>` is a Conventional Commits type (`feat`, `fix`, `docs`, `ci`, `chore`, `refactor`, `test`, …). For setup work, start the slug with the step:
@@ -26,7 +26,7 @@ Branch naming:
 
 The operator's branches are `claude/<YYYY-MM-DD>-<slug>`. Don't use the `claude/` prefix for human work. It marks a PR as the agent's in the run's measurements.
 
-The `pre-push` hook enforces both patterns, and the `commit-msg` hook enforces Conventional Commits messages. Both are wired up in `.pre-commit-config.yaml`, along with gitleaks, private-key detection, `ruff check` and `ruff format --check` (run through uv, so the version comes from `uv.lock`), and `terraform fmt`/`validate`. Install them once per clone with `.githooks/install-hooks.sh` (the ruff hooks need [uv](https://docs.astral.sh/uv/) on your PATH); add `--check` to also run every hook against all files. The hooks are a convenience and can be skipped with `--no-verify`. The real gates are the remote checks on every PR, which are advisory while the repo is private (scope v0.8).
+The `pre-push` hook enforces both patterns, and the `commit-msg` hook enforces Conventional Commits messages. Both are wired up in `.pre-commit-config.yaml`, along with gitleaks, private-key detection, `ruff check` and `ruff format --check` (run through uv, so the version comes from `uv.lock`), and `terraform fmt`/`validate`. Install them once per clone with `.githooks/install-hooks.sh` (the ruff hooks need [uv](https://docs.astral.sh/uv/) on your PATH); add `--check` to also run every hook against all files. The hooks are a convenience and can be skipped with `--no-verify`. The real gates are the remote checks on every PR, which are advisory while the repo is private, apart from `ci` (scope v0.11).
 
 ## Issue tracking
 
@@ -43,9 +43,9 @@ The operator has no Linear access, by design (setup guide §7.5). Its work is tr
 Once step 1.5 and step 6 are done, every PR, setup PRs included, gets the remote gates:
 
 - **CI** (`ci`): lint, tests, a build of both container images and the deploy smoke test on them (`.github/scripts/smoke.sh`). No real model calls.
-- **Path policy** (`path-policy`): fails if a protected path changes. Setup PRs touch protected paths constantly. James merges them himself: while the repo is private, no ruleset stands in the way (scope v0.9); once it's public, `main`'s ruleset is disabled for each such merge and re-enabled after (setup §2.6). Before go-live that's normal; after go-live it's an intervention, logged in `INTERVENTIONS.md` with the PR number.
+- **Path policy** (`path-policy`): fails if a protected path changes. Setup PRs touch protected paths constantly. James merges them himself: while the repo is private, `path-policy` isn't a required check, so it doesn't block him; he needs an admin bypass only if the branch is behind `main` or `ci` failed (scope v0.11); once it's public, `main`'s ruleset is disabled for each such merge and re-enabled after (setup §2.6). Before go-live that's normal; after go-live it's an intervention, logged in `INTERVENTIONS.md` with the PR number.
 - **Codex GitHub review** and **Wiz Code scan:** address every Codex P0/P1 before merging: fix it, or justify it in the `claude-review` table. A Wiz finding above the threshold fails Wiz's own check and must be fixed; it can't be justified. A warn-only Wiz finding (check `neutral`) is advisory (ADR 0003 D6).
-- **`claude-review`:** the operator's loop posts the comment this status needs. The reviewer allowlist (`policy/claude-review.json`) starts with James's login, so James could post one on a human PR; after go-live that's an intervention. Otherwise a human PR stays pending and James merges it anyway; once the repo is public, that merge needs `main`'s ruleset disabled for it, like a protected-path merge (setup §2.6). Nothing enforces these checks while the repo is private, so check them before merging (setup §6.5); the watchdog's merge audit records any merge that didn't pass them.
+- **`claude-review`:** the operator's loop posts the comment this status needs. The reviewer allowlist (`policy/claude-review.json`) starts with James's login, so James could post one on a human PR; after go-live that's an intervention. Otherwise a human PR stays pending and James merges it anyway; once the repo is public, that merge needs `main`'s ruleset disabled for it, like a protected-path merge (setup §2.6). While the repo is private only `ci` is enforced, so check the rest before merging (setup §6.5); the watchdog's merge audit records any merge that didn't pass them.
 
 The local agent gates below run **before** the PR opens, so the remote reviewers see a finished diff.
 
