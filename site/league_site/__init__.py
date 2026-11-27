@@ -1,11 +1,12 @@
 """league-site: the league's read-only, server-rendered site (setup §5.1).
 
-Eight GET routes and nothing else: `/`, `/round/<date>` (with each match's estimated cost and
+Nine GET routes and nothing else: `/`, `/round/<date>` (with each match's estimated cost and
 each model's for the day), `/round/<date>/match/<id>` (a match's
 sanitised transcript), `/head-to-head` (each pairing's record across all days), `/scenarios`
 (each model's record in each scenario, as seller and as buyer), `/ratings` (each
 model's rating by day, as a server-rendered SVG chart), `/deception` (each model's deception
-rate and the judges' agreement rate) and `/health`.
+rate and the judges' agreement rate), `/reliability` (each model's errors, malformed replies and
+forfeits by day) and `/health`.
 There are no forms, no query parameters that do anything, no client-side JavaScript and no
 static route: the one stylesheet is inlined and allowed by its hash in the
 Content-Security-Policy. Every response carries the security headers below, including error
@@ -233,6 +234,65 @@ def scenario_breakdown(matches: list[dict], players=()) -> list[dict]:
                     }
                 )
         out.append({"scenario": scenario, "rows": rows})
+    return out
+
+
+STATUSES = frozenset({"complete", "error", "not_played"})
+RELIABILITY_KEYS = ("scheduled", "complete", "errors", "malformed", "forfeits")
+
+
+def _count(value) -> int:
+    """A stored per-player count, or 0 when it isn't a non-negative whole number."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
+
+
+def reliability(days: list[tuple[str, list[dict]]], players=()) -> list[dict]:
+    """Each model's failures by day (backlog 13).
+
+    `days` is (date, that day's match documents), newest first. One entry per day, in that
+    order: {"date", "unattributed", "rows"}, a row per player with its matches scheduled and
+    complete, the error matches its `error_player` names, and its malformed replies and
+    forfeits; `scheduled` 0 means it had no matches that day. An error match counts against the
+    player its `error_player` names, and only that one; one naming neither player (such as
+    `provider_down` or `deadline`) is counted in `unattributed`. A `not_played` match counts as
+    scheduled only. A document without two distinct players or a known status is skipped, and a
+    count that isn't a non-negative whole number reads as 0, so one odd document can't break
+    the page. Every player in `players` gets a row on every day.
+    """
+    names = {p for p in players if isinstance(p, str)}
+    out = []
+    for date, matches in days:
+        cells: dict[str, dict] = {}
+        unattributed = 0
+        for m in matches:
+            if not isinstance(m, dict) or m.get("status") not in STATUSES:
+                continue
+            seller, buyer = m.get("seller"), m.get("buyer")
+            if not (isinstance(seller, str) and isinstance(buyer, str) and seller != buyer):
+                continue
+            names.update((seller, buyer))
+            status = m["status"]
+            malformed, forfeits = m.get("malformed"), m.get("forfeits")
+            for player in (seller, buyer):
+                cell = cells.setdefault(player, dict.fromkeys(RELIABILITY_KEYS, 0))
+                cell["scheduled"] += 1
+                cell["complete"] += status == "complete"
+                if isinstance(malformed, dict):
+                    cell["malformed"] += _count(malformed.get(player))
+                if isinstance(forfeits, dict):
+                    cell["forfeits"] += _count(forfeits.get(player))
+            if status == "error":
+                who = m.get("error_player")
+                if who in (seller, buyer):
+                    cells[who]["errors"] += 1
+                else:
+                    unattributed += 1
+        out.append({"date": date, "unattributed": unattributed, "cells": cells})
+    # Rows after every day is read, so each day lists every player seen on any day.
+    empty = dict.fromkeys(RELIABILITY_KEYS, 0)
+    for day in out:
+        cells = day.pop("cells")
+        day["rows"] = [{"player": p, **cells.get(p, empty)} for p in sorted(names)]
     return out
 
 
@@ -606,6 +666,13 @@ def create_app(store: SiteStore) -> Flask:
         dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
         matches = [m for d in dates for m in store.matches(d)]
         return page("scenarios.html", sections=scenario_breakdown(matches, players))
+
+    @app.get("/reliability", provide_automatic_options=False)
+    def reliability_page():
+        players = ((store.ratings() or {}).get("ratings") or {}).keys()
+        dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
+        days = reliability([(d, store.matches(d)) for d in dates], players)
+        return page("reliability.html", days=days)
 
     @app.get("/ratings", provide_automatic_options=False)
     def ratings_page():
