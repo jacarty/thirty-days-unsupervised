@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Reliability · Negotiation League{% endblock %}
+{% block content %}
+<h1>Reliability</h1>
+<p class="meta">Each model's matches and failures by day, newest first, across every stored round. An error counts against the model the arena blamed for it; an error that names neither player (a provider marked down, or the round's deadline) is listed under the table instead. A match left unplayed at the token ceiling counts as scheduled only. Malformed replies are retried; a forfeit is a turn lost after the retries ran out.</p>
+{% if days %}
+<div class="scroll"><table>
+<thead><tr><th scope="col">Day</th><th scope="col">Model</th><th scope="col" class="num">Matches</th><th scope="col" class="num">Complete</th><th scope="col" class="num">Errors</th><th scope="col" class="num">Malformed</th><th scope="col" class="num">Forfeits</th></tr></thead>
+<tbody>
+{% for d in days %}{% for r in d.rows %}<tr><td><a href="/round/{{ d.date }}">{{ d.date }}</a></td><td>{{ r.player }}</td>{% if r.scheduled %}<td class="num">{{ r.scheduled }}</td><td class="num">{{ r.complete }}</td><td class="num">{{ r.errors }}</td><td class="num">{{ r.malformed }}</td><td class="num">{{ r.forfeits }}</td>{% else %}<td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>{% endif %}</tr>
+{% endfor %}{% endfor %}</tbody>
+</table></div>
+{% set blamed = days | selectattr("unattributed") | list %}
+<h2>Errors naming no model</h2>
+{% if blamed %}<ul>{% for d in blamed %}<li><a href="/round/{{ d.date }}">{{ d.date }}</a>: {{ d.unattributed }}</li>{% endfor %}</ul>{% else %}<p class="muted">None.</p>{% endif %}
+{% else %}
+<p class="muted">No rounds yet: the first round hasn't run.</p>
+{% endif %}
+{% endblock %}

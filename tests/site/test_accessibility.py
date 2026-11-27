@@ -100,6 +100,7 @@ PAGES = [
     "/scenarios",
     "/ratings",
     "/deception",
+    "/reliability",
     "/health",
 ]
 

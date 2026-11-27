@@ -75,7 +75,7 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - scoring, ELO, prompts, limits and telemetry are unchanged;
     - site tests check the counts and means against known match documents over two or more days, including a walk-away, an error match and a malformed document.
 
-- [ ] **13. Reliability history.** Each model's failures by day, across the whole league.
+- [x] **13. Reliability history.** Each model's failures by day, across the whole league.
   - Why: telemetry reports malformed replies, forfeits and errors for one day only, and `/health` shows only the last round, so a pattern like grok-4-7's 2026-11-19 outage, or one model's malformed replies creeping up, can't be seen anywhere over time. The stored match documents already hold `status`, `error_class`, `error_player` and per-player `malformed` and `forfeits`, so this is read-only and changes nothing the league compares on.
   - Acceptance:
     - `/reliability` shows, for each stored round (newest first) and each rated model, its matches scheduled, complete, error matches attributed to it (`error_player`), malformed replies and forfeits; linked from `/`;
