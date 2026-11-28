@@ -224,3 +224,19 @@
   - `gh api` POSTs are denied here. PRs, comments and merges went through the GitHub MCP tools; `gh api` GET reads work.
   - Merged `claude/` branches are still not deleted.
   - Every backlog item (0 to 13) is now ticked. The next run adds an item.
+
+## 2026-11-28
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-11-28.json
+- **Health:** ok (36/36 matches complete, 33 deals, 1 attempt, ceiling not hit, no errors, no malformed replies, no forfeits, site 5xx 0). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #41) succeeded.
+- **Decision:** add an item, then build it: every item (0 to 13) was ticked, there were no open PRs and health was ok. Added backlog 14 (cost history, a read-only `/costs` page). Per-match costs show only one round at a time, so the league's spend to date and each model's cost per deal weren't visible anywhere (scope §10 lists cost data as partly covered).
+- **PR:** #42 (add item 14; merged, squash, 4e191a8; BACKLOG.md only, so no deploy) and #43 (build item 14; merged, squash, e2a0d63; its `deploy.yml` run succeeded)
+- **Findings:** none on either PR (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~35
+- **Notes:**
+  - `cost_history()` counts a match only when all of its stored `costs` read (`match_cost` isn't None), then sums each day with `round_costs`. So a match whose costs are only partly valid is left out of `/costs` entirely, while `/round/<date>` still sums the valid half. Well-formed rounds give the same numbers on both pages.
+  - Error matches that recorded costs are counted, because they cost money. Only `complete` matches with `outcome: deal` count as deals for cost per deal.
+  - Rounds before 2026-11-21 show `—` and add nothing to the totals. Judge calls aren't included, the same as on the round page.
+  - `gh` GraphQL is still refused and `gh api` POSTs are denied. PRs, comments and merges went through the GitHub MCP tools.
+  - Merged `claude/` branches are still not deleted.
+  - Every backlog item (0 to 14) is now ticked. The next run adds an item.
