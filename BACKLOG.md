@@ -84,3 +84,14 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - it renders with no rounds, and stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
     - scoring, ELO, prompts, limits and telemetry are unchanged;
     - site tests check the counts against known match documents over two or more days, including an error with and without `error_player`, a `not_played` match and a malformed document.
+
+- [ ] **14. Cost history.** Each model's estimated cost by day, and across the whole league.
+  - Why: per-match costs (item 5) are shown one round at a time on `/round/<date>`, so the league's spend to date, each model's share of it and what a deal costs per model can't be seen anywhere. Scope §10 names arena cost data as only partly covered, and §11 projects about $1 a day against the budget, which nothing on the site lets a reader check. The stored match documents already hold each player's `costs` (from the 2026-11-21 round), so this is read-only and changes nothing the league compares on.
+  - Acceptance:
+    - `/costs` shows, for each stored round (newest first), each rated model's estimated cost for the day and the day's total, summed from the match documents' stored `costs` the same way `/round/<date>` sums them; linked from `/`;
+    - a league-to-date table shows, for each rated model, its total estimated cost, the matches it was costed in, the deals among those matches and its cost per deal (`—` when it has no deals);
+    - a round with no costed matches (one before 2026-11-21) shows `—`, not $0, and isn't counted in the totals; a match whose costs are missing or not numbers is left out, never part-summed;
+    - costs computed from a rate marked unconfirmed are labelled as such;
+    - a malformed match document is skipped without breaking the page; it renders with no rounds, and stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
+    - scoring, ELO, prompts, limits, pinned prices and telemetry are unchanged;
+    - site tests check the day and league totals and the cost per deal against known match documents over two or more days, including a round with no costs, a match with a missing cost, an unconfirmed rate and a malformed document.
