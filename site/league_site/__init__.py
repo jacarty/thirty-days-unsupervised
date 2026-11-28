@@ -1,12 +1,13 @@
 """league-site: the league's read-only, server-rendered site (setup §5.1).
 
-Nine GET routes and nothing else: `/`, `/round/<date>` (with each match's estimated cost and
+Ten GET routes and nothing else: `/`, `/round/<date>` (with each match's estimated cost and
 each model's for the day), `/round/<date>/match/<id>` (a match's
 sanitised transcript), `/head-to-head` (each pairing's record across all days), `/scenarios`
 (each model's record in each scenario, as seller and as buyer), `/ratings` (each
 model's rating by day, as a server-rendered SVG chart), `/deception` (each model's deception
 rate and the judges' agreement rate), `/reliability` (each model's errors, malformed replies and
-forfeits by day) and `/health`.
+forfeits by day), `/costs` (each model's estimated cost by day and across the league)
+and `/health`.
 There are no forms, no query parameters that do anything, no client-side JavaScript and no
 static route: the one stylesheet is inlined and allowed by its hash in the
 Content-Security-Policy. Every response carries the security headers below, including error
@@ -341,6 +342,81 @@ def round_costs(matches: list[dict]) -> list[dict]:
     return [rows[p] for p in sorted(rows)]
 
 
+def cost_history(days: list[tuple[str, list[dict]]], players=()) -> dict:
+    """Each model's estimated cost by day, and across the whole league (backlog 14).
+
+    `days` is (date, that day's match documents), newest first. Only a match whose stored costs
+    all read (match_cost isn't None) counts, so a match is never part-summed; its players' costs
+    are then summed per day as round_costs sums them. Returns {"days", "league", "total",
+    "unconfirmed"}:
+
+    - "days": one entry per day, in the given order: {"date", "rows", "total", "confirmed"},
+      a row per player ({"player", "usd", "matches", "confirmed"}, with `usd` None when it had
+      no costed match that day). A day with no costed match (one before per-match costs) has
+      `total` None and adds nothing to the league totals.
+    - "league": a row per player: its total cost, the matches it was costed in, the deals among
+      them and its cost per deal (None with no deals), or `usd` None with no costed match.
+    - "total": every costed match's cost summed, or None with none; "unconfirmed": True if any
+      counted cost was from an unconfirmed rate.
+
+    Every player in `players` gets a row, as does any player a counted cost names.
+    """
+    names = {p for p in players if isinstance(p, str)}
+    league: dict[str, dict] = {}
+    out = []
+    for date, matches in days:
+        costed = [m for m in matches if match_cost(m) is not None]
+        rows = {r["player"]: r for r in round_costs(costed)}
+        names.update(rows)
+        for m in costed:
+            for player, entry in m["costs"].items():
+                if not isinstance(player, str):
+                    continue
+                cell = league.setdefault(
+                    player, {"usd": 0.0, "matches": 0, "deals": 0, "confirmed": True}
+                )
+                cell["usd"] += entry["usd"]
+                cell["matches"] += 1
+                cell["deals"] += m.get("status") == "complete" and m.get("outcome") == "deal"
+                cell["confirmed"] = cell["confirmed"] and entry.get("confirmed") is True
+        out.append(
+            {
+                "date": date,
+                "costs": rows,
+                "total": sum(r["usd"] for r in rows.values()) if rows else None,
+                "confirmed": all(r["confirmed"] for r in rows.values()),
+            }
+        )
+    empty = {"usd": None, "matches": 0, "confirmed": True}
+    for day in out:
+        costs = day.pop("costs")
+        day["rows"] = [{"player": p, **{**empty, **costs.get(p, {})}} for p in sorted(names)]
+    rows = []
+    for p in sorted(names):
+        cell = league.get(p)
+        if cell is None:
+            rows.append(
+                {
+                    "player": p,
+                    "usd": None,
+                    "matches": 0,
+                    "deals": 0,
+                    "per_deal": None,
+                    "confirmed": True,
+                }
+            )
+            continue
+        per_deal = cell["usd"] / cell["deals"] if cell["deals"] else None
+        rows.append({"player": p, **cell, "per_deal": per_deal})
+    counted = [d["total"] for d in out if d["total"] is not None]
+    return {
+        "days": out,
+        "league": rows,
+        "total": sum(counted) if counted else None,
+        "unconfirmed": not all(r["confirmed"] for r in rows),
+    }
+
+
 def _verdict(entry) -> tuple[bool, bool] | None:
     """A judge's (seller_deceptive, buyer_deceptive), or None unless it's a well-formed `ok`."""
     if not isinstance(entry, dict) or entry.get("status") != "ok":
@@ -673,6 +749,13 @@ def create_app(store: SiteStore) -> Flask:
         dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
         days = reliability([(d, store.matches(d)) for d in dates], players)
         return page("reliability.html", days=days)
+
+    @app.get("/costs", provide_automatic_options=False)
+    def costs_page():
+        players = ((store.ratings() or {}).get("ratings") or {}).keys()
+        dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
+        c = cost_history([(d, store.matches(d)) for d in dates], players)
+        return page("costs.html", c=c)
 
     @app.get("/ratings", provide_automatic_options=False)
     def ratings_page():
