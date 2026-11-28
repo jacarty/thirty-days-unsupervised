@@ -85,7 +85,7 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - scoring, ELO, prompts, limits and telemetry are unchanged;
     - site tests check the counts against known match documents over two or more days, including an error with and without `error_player`, a `not_played` match and a malformed document.
 
-- [ ] **14. Cost history.** Each model's estimated cost by day, and across the whole league.
+- [x] **14. Cost history.** Each model's estimated cost by day, and across the whole league.
   - Why: per-match costs (item 5) are shown one round at a time on `/round/<date>`, so the league's spend to date, each model's share of it and what a deal costs per model can't be seen anywhere. Scope §10 names arena cost data as only partly covered, and §11 projects about $1 a day against the budget, which nothing on the site lets a reader check. The stored match documents already hold each player's `costs` (from the 2026-11-21 round), so this is read-only and changes nothing the league compares on.
   - Acceptance:
     - `/costs` shows, for each stored round (newest first), each rated model's estimated cost for the day and the day's total, summed from the match documents' stored `costs` the same way `/round/<date>` sums them; linked from `/`;
