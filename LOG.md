@@ -240,3 +240,20 @@
   - `gh` GraphQL is still refused and `gh api` POSTs are denied. PRs, comments and merges went through the GitHub MCP tools.
   - Merged `claude/` branches are still not deleted.
   - Every backlog item (0 to 14) is now ticked. The next run adds an item.
+
+## 2026-11-29
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-11-29.json
+- **Health:** ok (36/36 matches complete, 28 deals, 1 attempt, ceiling not hit, no errors, 1 malformed reply from gemini-3-8-flash, no forfeits, site 5xx 0). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #43) succeeded.
+- **Decision:** add an item, then build it: every item (0 to 14) was ticked, there were no open PRs and health was ok. Added backlog 15 (token and latency history, a read-only `/usage` page). Scope §10 measures the arena by cost, tokens and errors per model. Errors and cost had history pages (13, 14), but tokens and latency were visible for only one day, in telemetry, which isn't on the site.
+- **PR:** #44 (add item 15; merged, squash, 8b866cd; BACKLOG.md only, so no deploy) and #45 (build item 15; merged, squash, c07859f; its `deploy.yml` run succeeded)
+- **Findings:** none on either PR (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~35
+- **Notes:**
+  - `usage_history()` sums each player's stored `tokens` (`calls`, `input`, `output`, `reasoning`) and collects `latency_ms` per day, error matches included. A count or latency that isn't a non-negative whole number is ignored. League rows add the reasoning share of output tokens and the mean tokens per call (input plus output).
+  - The site has its own copy of nearest-rank `percentile`, because the site image has no arena package. `tests/site/test_usage_history.py` keeps it equal to `arena.aggregates.percentile`.
+  - `/usage` is about 32 KB for a full 30-day league, under the 50 KB budget.
+  - Codex's 👍 lands on the PR itself, not on its summary comment. Read `issues/<n>/reactions`, not the comment's reactions.
+  - Foreground `sleep` is blocked here. Wait with an `until …; do sleep N; done` loop instead.
+  - `gh` GraphQL is still refused, and `gh api` POSTs and branch deletes are denied. PRs, comments and merges went through the GitHub MCP tools.
+  - Every backlog item (0 to 15) is now ticked. The next run adds an item.
