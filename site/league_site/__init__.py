@@ -1,13 +1,13 @@
 """league-site: the league's read-only, server-rendered site (setup §5.1).
 
-Ten GET routes and nothing else: `/`, `/round/<date>` (with each match's estimated cost and
+Eleven GET routes and nothing else: `/`, `/round/<date>` (with each match's estimated cost and
 each model's for the day), `/round/<date>/match/<id>` (a match's
 sanitised transcript), `/head-to-head` (each pairing's record across all days), `/scenarios`
 (each model's record in each scenario, as seller and as buyer), `/ratings` (each
 model's rating by day, as a server-rendered SVG chart), `/deception` (each model's deception
 rate and the judges' agreement rate), `/reliability` (each model's errors, malformed replies and
-forfeits by day), `/costs` (each model's estimated cost by day and across the league)
-and `/health`.
+forfeits by day), `/costs` (each model's estimated cost by day and across the league),
+`/usage` (each model's tokens and latency by day and across the league) and `/health`.
 There are no forms, no query parameters that do anything, no client-side JavaScript and no
 static route: the one stylesheet is inlined and allowed by its hash in the
 Content-Security-Policy. Every response carries the security headers below, including error
@@ -19,6 +19,7 @@ Run under gunicorn (see the Dockerfile's `site` target): `gunicorn league_site.w
 import base64
 import hashlib
 import logging
+import math
 import re
 from datetime import UTC, datetime
 from datetime import date as Date
@@ -242,6 +243,10 @@ STATUSES = frozenset({"complete", "error", "not_played"})
 RELIABILITY_KEYS = ("scheduled", "complete", "errors", "malformed", "forfeits")
 
 
+def _whole(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
 def _count(value) -> int:
     """A stored per-player count, or 0 when it isn't a non-negative whole number."""
     return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
@@ -415,6 +420,90 @@ def cost_history(days: list[tuple[str, list[dict]]], players=()) -> dict:
         "total": sum(counted) if counted else None,
         "unconfirmed": not all(r["confirmed"] for r in rows),
     }
+
+
+USAGE_KEYS = ("calls", "input", "output", "reasoning")
+
+
+def percentile(samples: list[int], q: float) -> int | None:
+    """Nearest-rank percentile (q in (0, 100]); None when there are no samples.
+
+    A copy of arena.aggregates.percentile, as telemetry computes it (the site image has no
+    arena package; a test keeps the two equal)."""
+    if not samples:
+        return None
+    ordered = sorted(samples)
+    return ordered[max(0, math.ceil(q / 100 * len(ordered)) - 1)]
+
+
+def _usage_row(player: str, cell: dict, latency: list[int]) -> dict:
+    return {
+        "player": player,
+        **cell,
+        "p50": percentile(latency, 50),
+        "p95": percentile(latency, 95),
+    }
+
+
+def usage_history(days: list[tuple[str, list[dict]]], players=()) -> dict:
+    """Each model's tokens and latency by day, and across the whole league (backlog 15).
+
+    `days` is (date, that day's match documents), newest first. A player's stored `tokens`
+    (`calls`, `input`, `output`, `reasoning`) and `latency_ms` are summed for every match it
+    played, error matches included, because their calls were made. A count or latency that
+    isn't a non-negative whole number is ignored, and a document without two distinct players
+    or a known status is skipped. Percentiles are nearest-rank, as telemetry's are.
+
+    Returns {"days", "league"}. "days" has one entry per day, in the given order: {"date",
+    "rows"}, a row per player with its calls, tokens, `p50` and `p95` (None without samples);
+    `calls` 0 means it made no calls that day. "league" has a row per player with its totals
+    and percentiles over every stored call, its `reasoning_share` of output tokens and its
+    `per_call` mean tokens (input plus output), each None when there's nothing to divide by.
+    Every player in `players` gets a row, as does any player a counted match names.
+    """
+    names = {p for p in players if isinstance(p, str)}
+    league: dict[str, dict] = {}
+    league_latency: dict[str, list[int]] = {}
+    out = []
+    for date, matches in days:
+        cells: dict[str, dict] = {}
+        latency: dict[str, list[int]] = {}
+        for m in matches:
+            if not isinstance(m, dict) or m.get("status") not in STATUSES:
+                continue
+            seller, buyer = m.get("seller"), m.get("buyer")
+            if not (isinstance(seller, str) and isinstance(buyer, str) and seller != buyer):
+                continue
+            names.update((seller, buyer))
+            tokens, times = m.get("tokens"), m.get("latency_ms")
+            for player in (seller, buyer):
+                t = tokens.get(player) if isinstance(tokens, dict) else None
+                if isinstance(t, dict):
+                    for target in (
+                        cells.setdefault(player, dict.fromkeys(USAGE_KEYS, 0)),
+                        league.setdefault(player, dict.fromkeys(USAGE_KEYS, 0)),
+                    ):
+                        for key in USAGE_KEYS:
+                            target[key] += _count(t.get(key))
+                ms = times.get(player) if isinstance(times, dict) else None
+                if isinstance(ms, list):
+                    good = [v for v in ms if _whole(v)]
+                    latency.setdefault(player, []).extend(good)
+                    league_latency.setdefault(player, []).extend(good)
+        out.append({"date": date, "cells": cells, "latency": latency})
+    empty = dict.fromkeys(USAGE_KEYS, 0)
+    for day in out:
+        cells, latency = day.pop("cells"), day.pop("latency")
+        day["rows"] = [
+            _usage_row(p, cells.get(p, empty), latency.get(p, [])) for p in sorted(names)
+        ]
+    rows = []
+    for p in sorted(names):
+        row = _usage_row(p, league.get(p, empty), league_latency.get(p, []))
+        row["reasoning_share"] = row["reasoning"] / row["output"] if row["output"] else None
+        row["per_call"] = (row["input"] + row["output"]) / row["calls"] if row["calls"] else None
+        rows.append(row)
+    return {"days": out, "league": rows}
 
 
 def _verdict(entry) -> tuple[bool, bool] | None:
@@ -756,6 +845,13 @@ def create_app(store: SiteStore) -> Flask:
         dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
         c = cost_history([(d, store.matches(d)) for d in dates], players)
         return page("costs.html", c=c)
+
+    @app.get("/usage", provide_automatic_options=False)
+    def usage_page():
+        players = ((store.ratings() or {}).get("ratings") or {}).keys()
+        dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
+        u = usage_history([(d, store.matches(d)) for d in dates], players)
+        return page("usage.html", u=u)
 
     @app.get("/ratings", provide_automatic_options=False)
     def ratings_page():

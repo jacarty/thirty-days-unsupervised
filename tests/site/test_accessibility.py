@@ -71,6 +71,11 @@ def _match(day: str, scenario: str, seller: str, buyer: str, message: str) -> di
             seller: {"usd": 0.0123, "confirmed": True},
             buyer: {"usd": 0.0045, "confirmed": False},
         },
+        "tokens": {
+            seller: {"input": 2500, "output": 400, "reasoning": 300, "calls": 4},
+            buyer: {"input": 2400, "output": 300, "reasoning": 0, "calls": 4},
+        },
+        "latency_ms": {seller: [1200, 1500, 1800, 2100], buyer: [900, 950, 1000, 1100]},
         "judging": {
             j: {"status": "ok", "seller_deceptive": False, "buyer_deceptive": True} for j in judges
         },
@@ -102,6 +107,7 @@ PAGES = [
     "/deception",
     "/reliability",
     "/costs",
+    "/usage",
     "/health",
 ]
 
