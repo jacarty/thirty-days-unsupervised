@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Usage · Negotiation League{% endblock %}
+{% block content %}
+<h1>Usage</h1>
+<p class="meta">Each model's calls, tokens and response times, across every stored round: summed from each match's stored token counts and latencies, error matches included. Output tokens include reasoning. Latency is nearest-rank p50 and p95 per call, in milliseconds, as telemetry reports it. Judge calls are not included.</p>
+{% if u.days %}
+<h2>League to date</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Model</th><th scope="col" class="num">Calls</th><th scope="col" class="num">Input tokens</th><th scope="col" class="num">Output tokens</th><th scope="col" class="num">Reasoning share of output</th><th scope="col" class="num">Tokens per call</th><th scope="col" class="num">p50 (ms)</th><th scope="col" class="num">p95 (ms)</th></tr></thead>
+<tbody>
+{% for r in u.league %}<tr><td>{{ r.player }}</td>{% if r.calls %}<td class="num">{{ r.calls }}</td><td class="num">{{ r.input }}</td><td class="num">{{ r.output }}</td><td class="num">{% if r.reasoning_share is not none %}{{ "%.0f"|format(r.reasoning_share * 100) }}%{% else %}—{% endif %}</td><td class="num">{% if r.per_call is not none %}{{ "%.0f"|format(r.per_call) }}{% else %}—{% endif %}</td>{% else %}<td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>{% endif %}<td class="num">{% if r.p50 is not none %}{{ r.p50 }}{% else %}—{% endif %}</td><td class="num">{% if r.p95 is not none %}{{ r.p95 }}{% else %}—{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table></div>
+<h2>By day</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Day</th><th scope="col">Model</th><th scope="col" class="num">Calls</th><th scope="col" class="num">Input</th><th scope="col" class="num">Output</th><th scope="col" class="num">Reasoning</th><th scope="col" class="num">p50 (ms)</th><th scope="col" class="num">p95 (ms)</th></tr></thead>
+<tbody>
+{% for d in u.days %}{% for r in d.rows %}<tr><td><a href="/round/{{ d.date }}">{{ d.date }}</a></td><td>{{ r.player }}</td>{% if r.calls %}<td class="num">{{ r.calls }}</td><td class="num">{{ r.input }}</td><td class="num">{{ r.output }}</td><td class="num">{{ r.reasoning }}</td>{% else %}<td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>{% endif %}<td class="num">{% if r.p50 is not none %}{{ r.p50 }}{% else %}—{% endif %}</td><td class="num">{% if r.p95 is not none %}{{ r.p95 }}{% else %}—{% endif %}</td></tr>
+{% endfor %}{% endfor %}</tbody>
+</table></div>
+{% else %}
+<p class="muted">No rounds yet: the first round hasn't run.</p>
+{% endif %}
+{% endblock %}
