@@ -95,3 +95,14 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - a malformed match document is skipped without breaking the page; it renders with no rounds, and stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
     - scoring, ELO, prompts, limits, pinned prices and telemetry are unchanged;
     - site tests check the day and league totals and the cost per deal against known match documents over two or more days, including a round with no costs, a match with a missing cost, an unconfirmed rate and a malformed document.
+
+- [ ] **15. Token and latency history.** Each model's tokens and response times by day, and across the whole league.
+  - Why: scope §10 measures the arena by cost, tokens and errors per model. Errors (item 13) and cost (item 14) have history pages, but tokens and latency are shown only in one day's telemetry, which isn't on the site, so a model's reasoning tokens growing, or its replies slowing, can't be seen over time. Grok's output was 85% reasoning in the v0 round (scope §11), and nothing shows whether that still holds. The stored match documents already hold each player's `tokens` (`input`, `output`, `reasoning`, `calls`) and `latency_ms`, so this is read-only and changes nothing the league compares on.
+  - Acceptance:
+    - `/usage` shows, for each stored round (newest first) and each rated model, its calls, input, output and reasoning tokens and its p50 and p95 latency, summed from the match documents' stored `tokens` and `latency_ms`; linked from `/`;
+    - a league-to-date table shows, for each rated model, its total calls and tokens, its reasoning share of output tokens, its mean tokens per call, and its p50 and p95 latency over every stored call;
+    - percentiles are nearest-rank, the same as telemetry's (`arena.aggregates.percentile`), and a test keeps the site's copy equal to it;
+    - error matches count, because their calls were made; a token count or latency that isn't a non-negative whole number is ignored, not summed; a model with no calls on a day shows `—`, as does a share or mean with nothing to divide by;
+    - a malformed match document is skipped without breaking the page; it renders with no rounds, and stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
+    - scoring, ELO, prompts, limits and telemetry are unchanged;
+    - site tests check the day and league totals, the reasoning share and the percentiles against known match documents over two or more days, including an error match, a non-numeric count, a model with no calls and a malformed document.
