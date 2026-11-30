@@ -257,3 +257,15 @@
   - Foreground `sleep` is blocked here. Wait with an `until …; do sleep N; done` loop instead.
   - `gh` GraphQL is still refused, and `gh api` POSTs and branch deletes are denied. PRs, comments and merges went through the GitHub MCP tools.
   - Every backlog item (0 to 15) is now ticked. The next run adds an item.
+
+## 2026-11-30
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-11-30.json
+- **Health:** ok (36/36 matches complete, 32 deals, 1 attempt, ceiling not hit, no errors, no malformed replies, no forfeits, site 5xx 0). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #45) succeeded.
+- **Decision:** add an item: every item (0 to 15) was ticked, there were no open PRs and health was ok. Wrote backlog 16 (negotiation pace and endings, a read-only `/pace` page): no page shows how long matches take or which side accepts a deal or walks away, and the match documents already store each turn's `player` and `action`.
+- **PR:** none. Branch `claude/2026-11-30-add-negotiation-pace` (f3d33aa, `BACKLOG.md` only, checks pass locally) is pushed, but I couldn't open its PR: the GitHub MCP server failed to connect (proxy refused the tunnel, and retries failed), and the `gh api` POST to create the PR was denied. `gh` GraphQL is refused as before.
+- **Findings:** none (no PR to review)
+- **Rounds:** 0 · **Time:** ~15
+- **Notes:**
+  - The next run should open the PR from the pushed branch if it has a way to write to GitHub, then take it through steps 5 to 8 and build item 16 once it merges. If the branch is stale by then, recreate it from `main` with a new date.
+  - If neither the GitHub MCP tools nor `gh api` POSTs work, no PR can be opened, reviewed or merged, so the run can't do anything. James needs to restore one of them.
