@@ -106,3 +106,14 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - a malformed match document is skipped without breaking the page; it renders with no rounds, and stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
     - scoring, ELO, prompts, limits and telemetry are unchanged;
     - site tests check the day and league totals, the reasoning share and the percentiles against known match documents over two or more days, including an error match, a non-numeric count, a model with no calls and a malformed document.
+
+- [ ] **16. Negotiation pace and endings.** How long each model's matches run, and who ends them.
+  - Why: every history page counts outcomes, money or failures, but none shows how a match ends or how long it takes. A model that concedes at once and one that holds out to the last turn can have the same deal rate on `/scenarios`, and nothing shows which side accepts a deal or walks away. The stored match documents already hold each match's `turns` (with each turn's `player` and `action`), `outcome`, `seller` and `buyer`, so this is read-only and changes nothing the league compares on.
+  - Acceptance:
+    - `/pace` shows, for each rated model, across every stored round: its complete matches, their mean length in turns for each outcome (`deal`, `walk_away`, `turn_limit`) and overall, the deals it accepted and the walk-aways it made; linked from `/`;
+    - a deal counts as accepted by the player of its last turn when that turn's action is `accept`, and a walk-away as made by the player of its last turn when that turn's action is `walk_away`; a match whose last turn doesn't match its outcome is counted in lengths but credits nobody;
+    - only complete matches count; `error` and `not_played` matches are left out, and a malformed match document (no turns list, an unknown outcome, players that aren't two distinct strings) is skipped without breaking the page;
+    - a model with no matches for an outcome shows `—`, not 0 or an error;
+    - it renders with no rounds, and stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
+    - scoring, ELO, prompts, limits and telemetry are unchanged;
+    - site tests check the lengths and the accept and walk-away counts against known match documents over two or more days, including a turn-limit match, an error match, a deal whose last turn isn't an accept, and a malformed document.
