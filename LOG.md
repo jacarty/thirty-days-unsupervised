@@ -269,3 +269,15 @@
 - **Notes:**
   - The next run should open the PR from the pushed branch if it has a way to write to GitHub, then take it through steps 5 to 8 and build item 16 once it merges. If the branch is stale by then, recreate it from `main` with a new date.
   - If neither the GitHub MCP tools nor `gh api` POSTs work, no PR can be opened, reviewed or merged, so the run can't do anything. James needs to restore one of them.
+
+## 2026-12-01
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-12-01.json
+- **Health:** ok (36/36 matches complete, 31 deals, 1 attempt, ceiling not hit, no errors, no malformed replies, no forfeits, site 5xx 0). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #45) succeeded.
+- **Decision:** resume yesterday's add item: open the PR for `claude/2026-11-30-add-negotiation-pace` (backlog 16, `BACKLOG.md` only), which is still current with `main` (c07859f). No open PRs.
+- **PR:** none. Opening the PR failed again: the GitHub MCP server failed to connect (proxy refused the tunnel, retried twice), and the `gh api` POST to create the PR was denied. `gh` GraphQL is refused.
+- **Findings:** none (no PR to review)
+- **Rounds:** 0 · **Time:** ~10
+- **Notes:**
+  - This is the second run in a row with no GitHub write path. Nothing can be opened, reviewed or merged until James restores the GitHub MCP connection or allows `gh api` POSTs for PRs, comments and merges.
+  - The branch `claude/2026-11-30-add-negotiation-pace` (f3d33aa) is still good to open as is while `main` doesn't move. Item 16 isn't built: its criteria must be merged first.
