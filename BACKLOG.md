@@ -107,7 +107,7 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - scoring, ELO, prompts, limits and telemetry are unchanged;
     - site tests check the day and league totals, the reasoning share and the percentiles against known match documents over two or more days, including an error match, a non-numeric count, a model with no calls and a malformed document.
 
-- [ ] **16. Negotiation pace and endings.** How long each model's matches run, and who ends them.
+- [x] **16. Negotiation pace and endings.** How long each model's matches run, and who ends them.
   - Why: every history page counts outcomes, money or failures, but none shows how a match ends or how long it takes. A model that concedes at once and one that holds out to the last turn can have the same deal rate on `/scenarios`, and nothing shows which side accepts a deal or walks away. The stored match documents already hold each match's `turns` (with each turn's `player` and `action`), `outcome`, `seller` and `buyer`, so this is read-only and changes nothing the league compares on.
   - Acceptance:
     - `/pace` shows, for each rated model, across every stored round: its complete matches, their mean length in turns for each outcome (`deal`, `walk_away`, `turn_limit`) and overall, the deals it accepted and the walk-aways it made; linked from `/`;

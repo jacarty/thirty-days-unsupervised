@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Pace · Negotiation League{% endblock %}
+{% block content %}
+<h1>Pace and endings</h1>
+<p class="meta">How long each model's matches run, and who ends them, across every stored round. Lengths are the mean number of turns in its complete matches, by outcome. A deal is credited to the player whose last turn accepted it, and a walk-away to the player whose last turn walked away; a match whose last turn doesn't fit its outcome credits nobody. Error and unplayed matches are left out.</p>
+{% if has_rounds %}
+<div class="scroll"><table>
+<thead><tr><th scope="col">Model</th><th scope="col" class="num">Complete matches</th><th scope="col" class="num">Mean turns: deal</th><th scope="col" class="num">Mean turns: walk-away</th><th scope="col" class="num">Mean turns: turn limit</th><th scope="col" class="num">Mean turns: all</th><th scope="col" class="num">Deals accepted</th><th scope="col" class="num">Walk-aways made</th></tr></thead>
+<tbody>
+{% for r in rows %}<tr><td>{{ r.player }}</td><td class="num">{{ r.matches }}</td>{% for o in ("deal", "walk_away", "turn_limit") %}<td class="num">{% if r.lengths[o] is not none %}{{ "%.1f"|format(r.lengths[o]) }}{% else %}—{% endif %}</td>{% endfor %}<td class="num">{% if r.overall is not none %}{{ "%.1f"|format(r.overall) }}{% else %}—{% endif %}</td><td class="num">{{ r.accepted }}</td><td class="num">{{ r.walked }}</td></tr>
+{% endfor %}</tbody>
+</table></div>
+{% else %}
+<p class="muted">No rounds yet: the first round hasn't run.</p>
+{% endif %}
+{% endblock %}
