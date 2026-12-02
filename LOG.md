@@ -293,3 +293,18 @@
 - **Notes:**
   - Third run in a row with no GitHub write path. The failure changed: the MCP server no longer fails at the proxy, it needs James to sign it in (claude.ai connector settings). Allowing `gh api` POSTs to pulls, issue comments and merges would also work.
   - The branch `claude/2026-11-30-add-negotiation-pace` (f3d33aa) is still good to open as is while `main` doesn't move.
+
+## 2026-12-02 (second run)
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-12-02.json
+- **Health:** ok (36/36 matches complete, 28 deals, 1 attempt, ceiling not hit, no errors, no malformed replies, no forfeits, site 5xx 0). The last `deploy.yml` on `main` (for #45) succeeded.
+- **Decision:** resume the add item for backlog 16 (`claude/2026-11-30-add-negotiation-pace`, still current with `main`), then build it. The GitHub MCP tools work again (signed in), so the PR could be opened.
+- **PR:** #46 (add item 16; merged, squash, 1a59998; BACKLOG.md only, so no deploy) and #47 (build item 16; merged, squash, f34627c; its `deploy.yml` run succeeded)
+- **Findings:** none on either PR (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~30
+- **Notes:**
+  - `/pace` counts only `complete` matches. Length is the number of stored turns. A deal is credited to the last turn's player when that turn is an `accept`, a walk-away when it's a `walk_away`; otherwise the match counts in lengths but credits nobody. An empty turns list is treated as malformed and skipped.
+  - `MemorySiteStore.matches()` calls `.get` on every stored document, so a test fixture can't hold a non-dict document; `pace()`'s handling of non-dicts is tested directly instead.
+  - The GitHub write path is back: PRs, comments and merges went through the GitHub MCP tools. `gh api` POSTs and `gh` GraphQL were not retried.
+  - Merged `claude/` branches are still not deleted.
+  - Every backlog item (0 to 16) is now ticked. The next run adds an item.
