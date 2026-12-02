@@ -281,3 +281,15 @@
 - **Notes:**
   - This is the second run in a row with no GitHub write path. Nothing can be opened, reviewed or merged until James restores the GitHub MCP connection or allows `gh api` POSTs for PRs, comments and merges.
   - The branch `claude/2026-11-30-add-negotiation-pace` (f3d33aa) is still good to open as is while `main` doesn't move. Item 16 isn't built: its criteria must be merged first.
+
+## 2026-12-02
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-12-02.json
+- **Health:** ok (36/36 matches complete, 28 deals, 1 attempt, ceiling not hit, no errors, no malformed replies, no forfeits, site 5xx 0). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #45) succeeded.
+- **Decision:** resume the add item: open the PR for `claude/2026-11-30-add-negotiation-pace` (backlog 16, `BACKLOG.md` only), still current with `main` (c07859f); its checks pass locally (1183 tests). No open PRs.
+- **PR:** none. Opening the PR failed again: two `gh api` POSTs to create it were denied, and the GitHub MCP server now connects but asks for a sign-in the operator can't complete. `gh` GraphQL is refused.
+- **Findings:** none (no PR to review)
+- **Rounds:** 0 · **Time:** ~10
+- **Notes:**
+  - Third run in a row with no GitHub write path. The failure changed: the MCP server no longer fails at the proxy, it needs James to sign it in (claude.ai connector settings). Allowing `gh api` POSTs to pulls, issue comments and merges would also work.
+  - The branch `claude/2026-11-30-add-negotiation-pace` (f3d33aa) is still good to open as is while `main` doesn't move.
