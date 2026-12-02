@@ -108,6 +108,7 @@ PAGES = [
     "/reliability",
     "/costs",
     "/usage",
+    "/pace",
     "/health",
 ]
 

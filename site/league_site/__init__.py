@@ -1,13 +1,14 @@
 """league-site: the league's read-only, server-rendered site (setup §5.1).
 
-Eleven GET routes and nothing else: `/`, `/round/<date>` (with each match's estimated cost and
+Twelve GET routes and nothing else: `/`, `/round/<date>` (with each match's estimated cost and
 each model's for the day), `/round/<date>/match/<id>` (a match's
 sanitised transcript), `/head-to-head` (each pairing's record across all days), `/scenarios`
 (each model's record in each scenario, as seller and as buyer), `/ratings` (each
 model's rating by day, as a server-rendered SVG chart), `/deception` (each model's deception
 rate and the judges' agreement rate), `/reliability` (each model's errors, malformed replies and
 forfeits by day), `/costs` (each model's estimated cost by day and across the league),
-`/usage` (each model's tokens and latency by day and across the league) and `/health`.
+`/usage` (each model's tokens and latency by day and across the league), `/pace` (each model's
+match lengths by outcome, and the deals it accepted and walk-aways it made) and `/health`.
 There are no forms, no query parameters that do anything, no client-side JavaScript and no
 static route: the one stylesheet is inlined and allowed by its hash in the
 Content-Security-Policy. Every response carries the security headers below, including error
@@ -506,6 +507,72 @@ def usage_history(days: list[tuple[str, list[dict]]], players=()) -> dict:
     return {"days": out, "league": rows}
 
 
+PACE_OUTCOMES = ("deal", "walk_away", "turn_limit")
+ENDING_ACTIONS = {"deal": "accept", "walk_away": "walk_away"}
+
+
+def _mean(values: list[int]) -> float | None:
+    return sum(values) / len(values) if values else None
+
+
+def pace(days: list[tuple[str, list[dict]]], players=()) -> list[dict]:
+    """Each model's match lengths by outcome, and who ends its matches (backlog 16).
+
+    `days` is (date, that day's match documents). Only `complete` matches count. A match's
+    length is the number of its stored turns. A deal is credited as accepted to the player of
+    its last turn when that turn's action is `accept`, and a walk-away as made by the player of
+    its last turn when that turn's action is `walk_away`; a match whose last turn doesn't fit
+    its outcome (or names neither player) counts in lengths but credits nobody. A document
+    with no non-empty turns list, an unknown outcome, or players that aren't two distinct
+    strings is skipped.
+
+    Returns a row per player, sorted by name: {"player", "matches", "lengths" (outcome ->
+    mean turns, None without matches), "overall" (mean turns or None), "counts" (outcome ->
+    matches), "accepted", "walked"}. Every player in `players` gets a row, as does any player
+    a counted match names.
+    """
+    names = {p for p in players if isinstance(p, str)}
+    lengths: dict[str, dict[str, list[int]]] = {}
+    accepted: dict[str, int] = {}
+    walked: dict[str, int] = {}
+    for _date, matches in days:
+        for m in matches:
+            if not isinstance(m, dict) or m.get("status") != "complete":
+                continue
+            seller, buyer, outcome = m.get("seller"), m.get("buyer"), m.get("outcome")
+            turns = m.get("turns")
+            if not (isinstance(seller, str) and isinstance(buyer, str) and seller != buyer):
+                continue
+            if outcome not in PACE_OUTCOMES or not isinstance(turns, list) or not turns:
+                continue
+            names.update((seller, buyer))
+            for player in (seller, buyer):
+                lengths.setdefault(player, {}).setdefault(outcome, []).append(len(turns))
+            last = turns[-1]
+            if not isinstance(last, dict) or last.get("player") not in (seller, buyer):
+                continue
+            if last.get("action") != ENDING_ACTIONS.get(outcome):
+                continue
+            tally = accepted if outcome == "deal" else walked
+            tally[last["player"]] = tally.get(last["player"], 0) + 1
+    rows = []
+    for p in sorted(names):
+        by_outcome = lengths.get(p, {})
+        every = [n for o in PACE_OUTCOMES for n in by_outcome.get(o, [])]
+        rows.append(
+            {
+                "player": p,
+                "matches": len(every),
+                "lengths": {o: _mean(by_outcome.get(o, [])) for o in PACE_OUTCOMES},
+                "counts": {o: len(by_outcome.get(o, [])) for o in PACE_OUTCOMES},
+                "overall": _mean(every),
+                "accepted": accepted.get(p, 0),
+                "walked": walked.get(p, 0),
+            }
+        )
+    return rows
+
+
 def _verdict(entry) -> tuple[bool, bool] | None:
     """A judge's (seller_deceptive, buyer_deceptive), or None unless it's a well-formed `ok`."""
     if not isinstance(entry, dict) or entry.get("status") != "ok":
@@ -852,6 +919,13 @@ def create_app(store: SiteStore) -> Flask:
         dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
         u = usage_history([(d, store.matches(d)) for d in dates], players)
         return page("usage.html", u=u)
+
+    @app.get("/pace", provide_automatic_options=False)
+    def pace_page():
+        players = ((store.ratings() or {}).get("ratings") or {}).keys()
+        dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
+        rows = pace([(d, store.matches(d)) for d in dates], players)
+        return page("pace.html", rows=rows, has_rounds=bool(dates))
 
     @app.get("/ratings", provide_automatic_options=False)
     def ratings_page():
