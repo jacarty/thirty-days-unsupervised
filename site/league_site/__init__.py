@@ -1,6 +1,6 @@
 """league-site: the league's read-only, server-rendered site (setup §5.1).
 
-Twelve GET routes and nothing else: `/`, `/round/<date>` (with each match's estimated cost and
+Thirteen GET routes and nothing else: `/`, `/round/<date>` (with each match's estimated cost and
 each model's for the day), `/round/<date>/match/<id>` (a match's
 sanitised transcript), `/head-to-head` (each pairing's record across all days), `/scenarios`
 (each model's record in each scenario, as seller and as buyer), `/ratings` (each
@@ -8,7 +8,8 @@ model's rating by day, as a server-rendered SVG chart), `/deception` (each model
 rate and the judges' agreement rate), `/reliability` (each model's errors, malformed replies and
 forfeits by day), `/costs` (each model's estimated cost by day and across the league),
 `/usage` (each model's tokens and latency by day and across the league), `/pace` (each model's
-match lengths by outcome, and the deals it accepted and walk-aways it made) and `/health`.
+match lengths by outcome, and the deals it accepted and walk-aways it made), `/model/<name>`
+(one model's rating, record, totals and recent matches) and `/health`.
 There are no forms, no query parameters that do anything, no client-side JavaScript and no
 static route: the one stylesheet is inlined and allowed by its hash in the
 Content-Security-Policy. Every response carries the security headers below, including error
@@ -573,6 +574,128 @@ def pace(days: list[tuple[str, list[dict]]], players=()) -> list[dict]:
     return rows
 
 
+RECENT_MATCHES = 20
+
+
+def model_profile(
+    name: str,
+    rounds: list[tuple[str, dict]],
+    days: list[tuple[str, list[dict]]],
+    ratings: dict,
+) -> dict:
+    """One rated model's own record (backlog 17), for `/model/<name>`.
+
+    `rounds` are (date, round document) and `days` (date, that day's match documents), both
+    newest first; `ratings` maps each rated model to its rating. Returns {"name", "rating",
+    "rank", "of", "record", "totals", "recent"}:
+
+    - `rank` is the model's place in the league table, ordered as `/` orders it (rating
+      descending, then name), out of `of` models;
+    - `record` is a row per other model, by name: {"opponent", "days", "wins", "draws",
+      "losses", "rated"}, from the stored `pairing_results` exactly as `head_to_head` counts them;
+    - `totals` is a row per role and overall: {"role", "played", "deals", "deal_rate",
+      "mean_utility"}, over complete matches only, validated as `scenario_breakdown` validates
+      them, so the counts are `/scenarios`' summed over scenarios; the rate and mean are None
+      with no matches;
+    - `recent` is the model's latest RECENT_MATCHES matches of any status, newest first:
+      {"date", "id", "scenario", "role", "opponent", "outcome", "utility"}, with `id` None
+      unless it's a match ID for that date, and `utility` None unless the match is complete
+      and its utility is a number.
+
+    A match document that isn't a dict, or doesn't name two distinct string players, is
+    skipped, so one odd document can't break the page.
+    """
+    table = sorted(
+        ((p, r) for p, r in ratings.items() if isinstance(p, str) and _number(r)),
+        key=lambda kv: (-kv[1], kv[0]),
+    )
+    rank = next((i + 1 for i, (p, _r) in enumerate(table) if p == name), None)
+    record = []
+    for row in head_to_head(rounds, ratings.keys()):
+        if name not in (row["a"], row["b"]):
+            continue
+        mine = row["a"] == name
+        record.append(
+            {
+                "opponent": row["b"] if mine else row["a"],
+                "days": row["days"],
+                "wins": row["a_wins"] if mine else row["b_wins"],
+                "draws": row["draws"],
+                "losses": row["b_wins"] if mine else row["a_wins"],
+                "rated": (row["b"] if mine else row["a"]) in ratings,
+            }
+        )
+    record.sort(key=lambda r: r["opponent"])
+    cells = {role: {"played": 0, "deals": 0, "sum": 0.0} for role in ROLES}
+    recent: list[dict] = []
+    for date, matches in days:
+        for m in matches:
+            if not isinstance(m, dict):
+                continue
+            seller, buyer = m.get("seller"), m.get("buyer")
+            if not (isinstance(seller, str) and isinstance(buyer, str) and seller != buyer):
+                continue
+            if name not in (seller, buyer):
+                continue
+            role = "seller" if name == seller else "buyer"
+            opponent = buyer if role == "seller" else seller
+            scenario, outcome = m.get("scenario_id"), m.get("outcome")
+            utils = (m.get("seller_utility"), m.get("buyer_utility"))
+            util = utils[0] if role == "seller" else utils[1]
+            complete = m.get("status") == "complete"
+            if (
+                complete
+                and isinstance(scenario, str)
+                and scenario
+                and outcome in OUTCOMES
+                and all(_number(u) for u in utils)
+            ):
+                cell = cells[role]
+                cell["played"] += 1
+                cell["deals"] += outcome == "deal"
+                cell["sum"] += util
+            if len(recent) < RECENT_MATCHES:
+                mid = m.get("id")
+                linkable = (
+                    isinstance(mid, str)
+                    and MATCH_ID.fullmatch(mid) is not None
+                    and mid.startswith(f"{date}_")
+                )
+                recent.append(
+                    {
+                        "date": date,
+                        "id": mid if linkable else None,
+                        "scenario": scenario if isinstance(scenario, str) and scenario else None,
+                        "role": role,
+                        "opponent": opponent,
+                        "outcome": _outcome(m),
+                        "utility": util if complete and _number(util) else None,
+                    }
+                )
+    overall = {k: sum(cells[role][k] for role in ROLES) for k in ("played", "deals", "sum")}
+    totals = []
+    for role, cell in (*cells.items(), ("overall", overall)):
+        played = cell["played"]
+        totals.append(
+            {
+                "role": role,
+                "played": played,
+                "deals": cell["deals"],
+                "deal_rate": cell["deals"] / played if played else None,
+                "mean_utility": cell["sum"] / played if played else None,
+            }
+        )
+    return {
+        "name": name,
+        "rating": ratings.get(name) if _number(ratings.get(name)) else None,
+        "rank": rank,
+        "of": len(table),
+        "record": record,
+        "totals": totals,
+        "recent": recent,
+    }
+
+
 def _verdict(entry) -> tuple[bool, bool] | None:
     """A judge's (seller_deceptive, buyer_deceptive), or None unless it's a well-formed `ok`."""
     if not isinstance(entry, dict) or entry.get("status") != "ok":
@@ -926,6 +1049,17 @@ def create_app(store: SiteStore) -> Flask:
         dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
         rows = pace([(d, store.matches(d)) for d in dates], players)
         return page("pace.html", rows=rows, has_rounds=bool(dates))
+
+    @app.get("/model/<name>", provide_automatic_options=False)
+    def model_page(name: str):
+        ratings = (store.ratings() or {}).get("ratings") or {}
+        # Only a rated model has a page: anything else is a 404 before any match is read.
+        if not isinstance(ratings, dict) or name not in ratings:
+            abort(404)
+        rounds = store.recent_rounds(ALL_ROUNDS)
+        dates = [d for d, _r in rounds if parse_date(d) == d]
+        profile = model_profile(name, rounds, [(d, store.matches(d)) for d in dates], ratings)
+        return page("model.html", p=profile, has_rounds=bool(dates))
 
     @app.get("/ratings", provide_automatic_options=False)
     def ratings_page():
