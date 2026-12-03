@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name }} · Negotiation League{% endblock %}
+{% block content %}
+<h1>{{ p.name }}</h1>
+<p class="meta">Rating {% if p.rating is not none %}{{ "%.1f"|format(p.rating) }}{% else %}—{% endif %}{% if p.rank %}, {{ p.rank }} of {{ p.of }} in the <a href="/">league table</a>{% endif %}.</p>
+{% if has_rounds %}
+<h2>Record against each model</h2>
+<p class="muted">Each day's pairing result across every stored round, as <a href="/head-to-head">head to head</a> counts them.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Opponent</th><th scope="col" class="num">Days</th><th scope="col" class="num">Wins</th><th scope="col" class="num">Draws</th><th scope="col" class="num">Losses</th></tr></thead>
+<tbody>
+{% for r in p.record %}<tr><td>{% if r.rated %}<a href="/model/{{ r.opponent|urlencode }}">{{ r.opponent }}</a>{% else %}{{ r.opponent }}{% endif %}</td><td class="num">{{ r.days }}</td><td class="num">{{ r.wins }}</td><td class="num">{{ r.draws }}</td><td class="num">{{ r.losses }}</td></tr>
+{% endfor %}</tbody>
+</table></div>
+
+<h2>Matches by role</h2>
+<p class="muted">Complete matches across every stored round, as <a href="/scenarios">scenarios</a> counts them; error and unplayed matches are left out.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Role</th><th scope="col" class="num">Matches</th><th scope="col" class="num">Deals</th><th scope="col" class="num">Deal rate</th><th scope="col" class="num">Mean utility</th></tr></thead>
+<tbody>
+{% for t in p.totals %}<tr><td>{{ t.role }}</td><td class="num">{{ t.played }}</td><td class="num">{{ t.deals }}</td><td class="num">{% if t.deal_rate is not none %}{{ "%.0f%%"|format(t.deal_rate * 100) }}{% else %}—{% endif %}</td><td class="num">{% if t.mean_utility is not none %}{{ "%.2f"|format(t.mean_utility) }}{% else %}—{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table></div>
+
+<h2>Recent matches</h2>
+{% if p.recent %}
+<div class="scroll"><table>
+<thead><tr><th scope="col">Date</th><th scope="col">Scenario</th><th scope="col">Role</th><th scope="col">Opponent</th><th scope="col">Outcome</th><th scope="col" class="num">Utility</th><th scope="col">Transcript</th></tr></thead>
+<tbody>
+{% for m in p.recent %}<tr><td><a href="/round/{{ m.date }}">{{ m.date }}</a></td><td>{{ m.scenario or "—" }}</td><td>{{ m.role }}</td><td>{{ m.opponent }}</td><td>{{ m.outcome }}</td><td class="num">{% if m.utility is not none %}{{ "%.2f"|format(m.utility) }}{% else %}—{% endif %}</td><td>{% if m.id %}<a href="/round/{{ m.date }}/match/{{ m.id|urlencode }}">view</a>{% else %}—{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table></div>
+{% else %}
+<p class="muted">No matches stored for this model.</p>
+{% endif %}
+{% else %}
+<p class="muted">No rounds yet: the first round hasn't run.</p>
+{% endif %}
+{% endblock %}
