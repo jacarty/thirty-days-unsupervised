@@ -117,3 +117,14 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - it renders with no rounds, and stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
     - scoring, ELO, prompts, limits and telemetry are unchanged;
     - site tests check the lengths and the accept and walk-away counts against known match documents over two or more days, including a turn-limit match, an error match, a deal whose last turn isn't an accept, and a malformed document.
+
+- [ ] **17. Model profile.** One page per model that brings its own record together.
+  - Why: a model's results are spread over nine pages (`/`, `/ratings`, `/head-to-head`, `/scenarios`, `/pace` and the rest), each showing every model at once, and nothing lists one model's matches: to read a model's transcripts you open each round page and pick its six matches out of 36. The stored rounds and match documents already hold everything a profile needs (`ratings`, `pairing_results`, `seller`, `buyer`, `outcome`, `seller_utility`, `buyer_utility`), so this is read-only and changes nothing the league compares on.
+  - Acceptance:
+    - `/model/<name>` shows, for a rated model (one in the stored ratings): its rating and its rank in the league table; its record against each other model across every stored round (days, wins, draws, losses), from the stored `pairing_results`, the same counts `/head-to-head` shows; its complete matches, deals, deal rate and mean utility as seller, as buyer and overall, across every stored round, the same counts `/scenarios` shows summed over scenarios; and its 20 most recent matches, newest first (date, scenario, role, opponent, outcome and its utility), each linking to the match's transcript;
+    - each model in `/`'s league table links to its profile;
+    - a name that isn't a rated model returns 404 before any match is read, and the name is escaped wherever it's shown;
+    - only complete matches count in the totals; an `error` or `not_played` match can appear in the recent list, with its outcome worded as the round page words it, but never in the totals; a malformed match document is skipped without breaking the page; a rate or mean with nothing to divide by shows `—`;
+    - it renders for a rated model with no rounds, and stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
+    - scoring, ELO, prompts, limits and telemetry are unchanged;
+    - site tests check the rank, the pairing record, the totals and the recent list against known rounds and match documents over two or more days, including an error match, a malformed document, the 404 for an unknown name and the links from `/`.
