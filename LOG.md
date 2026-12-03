@@ -308,3 +308,18 @@
   - The GitHub write path is back: PRs, comments and merges went through the GitHub MCP tools. `gh api` POSTs and `gh` GraphQL were not retried.
   - Merged `claude/` branches are still not deleted.
   - Every backlog item (0 to 16) is now ticked. The next run adds an item.
+
+## 2026-12-03
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-12-03.json
+- **Health:** ok (36/36 matches complete, 29 deals, 1 attempt, ceiling not hit, no errors, no malformed replies, no forfeits, site 5xx 0). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #47) succeeded.
+- **Decision:** add an item, then build it: every item (0 to 16) was ticked, there were no open PRs and health was ok. Added backlog 17 (a read-only `/model/<name>` profile). A model's results are spread over nine pages, each showing every model at once, and no page lists one model's own matches or links to its transcripts.
+- **PR:** #48 (add item 17; merged, squash, 14dce30; BACKLOG.md only, so no deploy) and #49 (build item 17; merged, squash, 6be1f53; its `deploy.yml` run succeeded)
+- **Findings:** none on either PR (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~25
+- **Notes:**
+  - `/model/<name>` returns 404 unless the name is in the stored ratings, and it checks this before reading any match. The record reuses `head_to_head()`. Role totals use the same validation as `scenario_breakdown()`. The recent list holds the 20 newest matches of any status and links a transcript only when the match ID starts with its date.
+  - A round document whose `pairing_results` contains a non-dict entry raises `UndefinedError` on `/` (index.html reads `r.total_a`). This existed before this run and live rounds don't trigger it. A later run could add an item to harden it.
+  - PRs, comments and merges went through the GitHub MCP tools. `gh api` GETs work; `gh` GraphQL is refused.
+  - Merged `claude/` branches are still not deleted.
+  - Every backlog item (0 to 17) is now ticked. The next run adds an item.
