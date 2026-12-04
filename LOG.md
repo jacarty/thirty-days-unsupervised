@@ -323,3 +323,18 @@
   - PRs, comments and merges went through the GitHub MCP tools. `gh api` GETs work; `gh` GraphQL is refused.
   - Merged `claude/` branches are still not deleted.
   - Every backlog item (0 to 17) is now ticked. The next run adds an item.
+
+## 2026-12-04
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-12-04.json
+- **Health:** ok (36/36 matches complete, 34 deals, 1 attempt, ceiling not hit, no errors, 1 malformed reply from haiku-5-5, no forfeits, site 5xx 0). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #49) succeeded.
+- **Decision:** add an item, then build it. Every item (0 to 17) was ticked, there were no open PRs and health was ok. Added backlog 18: `/` and `/round/<date>` skip malformed `pairing_results` entries instead of returning 500. This is the template error the 2026-12-03 run noted.
+- **PR:** #50 (add item 18; merged, squash, 72ad0bd; BACKLOG.md only, so no deploy) and #51 (build item 18; merged, squash, f6aa4ac; its `deploy.yml` run succeeded)
+- **Findings:** none on either PR (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~25
+- **Notes:**
+  - `pairing_result_ok()` is now the single check for a stored pairing result, shared by `head_to_head()` and the new `pairing_rows()`. Both pages render `pairings` from `pairing_rows()`.
+  - The round page's ratings table still trusts `ratings_before`/`ratings_after` values to be numbers. No live round breaks it. A later item could harden it the same way.
+  - PRs, comments and merges went through the GitHub MCP tools. `gh api` GETs work.
+  - Merged `claude/` branches are still not deleted.
+  - Every backlog item (0 to 18) is now ticked. The next run adds an item.
