@@ -128,3 +128,12 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - it renders for a rated model with no rounds, and stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
     - scoring, ELO, prompts, limits and telemetry are unchanged;
     - site tests check the rank, the pairing record, the totals and the recent list against known rounds and match documents over two or more days, including an error match, a malformed document, the 404 for an unknown name and the links from `/`.
+
+- [ ] **18. Malformed pairing results don't break `/` or a round page.** The pairing tables skip entries that aren't well-formed results.
+  - Why: `/` and `/round/<date>` render the round's stored `pairing_results` straight into their templates, so a single entry that isn't a dict, or whose `total_a` or `total_b` isn't a number, raises a template error and returns 500 for the whole page (noted by the 2026-12-03 run). Every history page already skips malformed documents (items 13 to 17), and `/head-to-head` validates the same entries in `head_to_head()`, but the two most-visited pages don't. No live round has triggered it, so this is hardening, and it's read-only and changes nothing the league compares on.
+  - Acceptance:
+    - `/` and `/round/<date>` show a pairing row only for an entry `head_to_head()` would count: a dict with `a` and `b` two distinct strings, `total_a` and `total_b` numbers (not booleans), and `score_a` one of 0, 0.5 or 1; other entries are skipped and the rest of the table still renders;
+    - the table's heading and rows are left out, as now, when no entry is well-formed, and a `pairing_results` that isn't a list counts as empty;
+    - the validation lives in one place shared by both pages and `head_to_head()`, so they can't drift apart;
+    - well-formed rounds render exactly as before; scoring, ELO, prompts, limits and telemetry are unchanged;
+    - site tests cover `/` and `/round/<date>` with a non-dict entry, a non-numeric total, a boolean total, an invalid `score_a`, a non-list `pairing_results` and a round where every entry is malformed, each returning 200 with the well-formed rows shown.
