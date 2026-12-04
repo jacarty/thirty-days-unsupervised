@@ -129,7 +129,7 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - scoring, ELO, prompts, limits and telemetry are unchanged;
     - site tests check the rank, the pairing record, the totals and the recent list against known rounds and match documents over two or more days, including an error match, a malformed document, the 404 for an unknown name and the links from `/`.
 
-- [ ] **18. Malformed pairing results don't break `/` or a round page.** The pairing tables skip entries that aren't well-formed results.
+- [x] **18. Malformed pairing results don't break `/` or a round page.** The pairing tables skip entries that aren't well-formed results.
   - Why: `/` and `/round/<date>` render the round's stored `pairing_results` straight into their templates, so a single entry that isn't a dict, or whose `total_a` or `total_b` isn't a number, raises a template error and returns 500 for the whole page (noted by the 2026-12-03 run). Every history page already skips malformed documents (items 13 to 17), and `/head-to-head` validates the same entries in `head_to_head()`, but the two most-visited pages don't. No live round has triggered it, so this is hardening, and it's read-only and changes nothing the league compares on.
   - Acceptance:
     - `/` and `/round/<date>` show a pairing row only for an entry `head_to_head()` would count: a dict with `a` and `b` two distinct strings, `total_a` and `total_b` numbers (not booleans), and `score_a` one of 0, 0.5 or 1; other entries are skipped and the rest of the table still renders;

@@ -117,6 +117,32 @@ def _number(value) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool)
 
 
+def pairing_result_ok(r) -> bool:
+    """Whether `r` is a well-formed stored pairing result (arena.scoring.pairing_results).
+
+    A dict whose `a` and `b` are two distinct strings, whose `total_a` and `total_b` are
+    numbers (not booleans) and whose `score_a` is 0, 0.5 or 1. `head_to_head`, `/` and
+    `/round/<date>` all use this, so they count and show the same entries.
+    """
+    if not isinstance(r, dict):
+        return False
+    a, b, ta, tb, score = (r.get(k) for k in ("a", "b", "total_a", "total_b", "score_a"))
+    if not (isinstance(a, str) and isinstance(b, str) and a != b):
+        return False
+    return _number(ta) and _number(tb) and _number(score) and score in (0, 0.5, 1)
+
+
+def pairing_rows(rnd) -> list[dict]:
+    """The well-formed entries of a round's stored `pairing_results`, in stored order.
+
+    A round that isn't a dict, or whose `pairing_results` isn't a list, has none.
+    """
+    results = rnd.get("pairing_results") if isinstance(rnd, dict) else None
+    if not isinstance(results, list):
+        return []
+    return [r for r in results if pairing_result_ok(r)]
+
+
 def head_to_head(rounds: list[tuple[str, dict]], players=()) -> list[dict]:
     """Each pairing's record across `rounds`, from their stored `pairing_results`.
 
@@ -149,13 +175,9 @@ def head_to_head(rounds: list[tuple[str, dict]], players=()) -> list[dict]:
         if not isinstance(results, list):
             continue
         for r in results:
-            if not isinstance(r, dict):
+            if not pairing_result_ok(r):
                 continue
-            a, b, ta, tb, score = (r.get(k) for k in ("a", "b", "total_a", "total_b", "score_a"))
-            if not (isinstance(a, str) and isinstance(b, str) and a != b):
-                continue
-            if not (_number(ta) and _number(tb) and _number(score) and score in (0, 0.5, 1)):
-                continue
+            a, b, ta, tb, score = (r[k] for k in ("a", "b", "total_a", "total_b", "score_a"))
             if a > b:
                 a, b, ta, tb, score = b, a, tb, ta, 1 - score
             names.update((a, b))
@@ -953,7 +975,12 @@ def create_app(store: SiteStore) -> Flask:
         recent = store.recent_rounds(RECENT_ROUNDS)
         latest = recent[0] if recent else None
         return page(
-            "index.html", table=table, as_of=ratings.get("as_of"), latest=latest, recent=recent
+            "index.html",
+            table=table,
+            as_of=ratings.get("as_of"),
+            latest=latest,
+            pairings=pairing_rows(latest[1]) if latest else [],
+            recent=recent,
         )
 
     @app.get("/round/<day>", provide_automatic_options=False)
@@ -980,6 +1007,7 @@ def create_app(store: SiteStore) -> Flask:
             "round.html",
             date=date,
             rnd=rnd,
+            pairings=pairing_rows(rnd),
             matches=matches,
             changes=changes,
             costs=costs,
