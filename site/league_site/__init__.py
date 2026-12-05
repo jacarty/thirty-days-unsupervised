@@ -117,6 +117,17 @@ def _number(value) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool)
 
 
+def rating_entries(ratings) -> dict:
+    """The well-formed entries of a stored ratings map: a string model id and a number.
+
+    Booleans aren't numbers here, and anything that isn't a dict has no entries. `/`,
+    `/round/<date>` and `rating_history` all use this, so they show the same entries.
+    """
+    if not isinstance(ratings, dict):
+        return {}
+    return {p: r for p, r in ratings.items() if isinstance(p, str) and _number(r)}
+
+
 def pairing_result_ok(r) -> bool:
     """Whether `r` is a well-formed stored pairing result (arena.scoring.pairing_results).
 
@@ -804,7 +815,7 @@ def rating_history(rounds: list[tuple[str, dict]]) -> list[tuple[str, dict[str, 
         after = (rnd or {}).get("ratings_after")
         if parse_date(date) != date or not isinstance(after, dict):
             continue
-        ratings = {p: float(r) for p, r in after.items() if isinstance(p, str) and _number(r)}
+        ratings = {p: float(r) for p, r in rating_entries(after).items()}
         if ratings:
             out.append((date, ratings))
     return out
@@ -970,8 +981,12 @@ def create_app(store: SiteStore) -> Flask:
 
     @app.get("/", provide_automatic_options=False)
     def index():
-        ratings = store.ratings() or {}
-        table = sorted((ratings.get("ratings") or {}).items(), key=lambda kv: (-kv[1], kv[0]))
+        ratings = store.ratings()
+        if not isinstance(ratings, dict):
+            ratings = {}
+        table = sorted(
+            rating_entries(ratings.get("ratings")).items(), key=lambda kv: (-kv[1], kv[0])
+        )
         recent = store.recent_rounds(RECENT_ROUNDS)
         latest = recent[0] if recent else None
         return page(
@@ -991,9 +1006,10 @@ def create_app(store: SiteStore) -> Flask:
         rnd = store.round(date)
         if rnd is None:
             abort(404)
-        before, after = rnd.get("ratings_before") or {}, rnd.get("ratings_after") or {}
+        before = rating_entries(rnd.get("ratings_before"))
+        after = rating_entries(rnd.get("ratings_after"))
         # A player missing from `ratings_before` (every player on the first league day) started
-        # at ELO_START, as arena.elo.apply_day assumes.
+        # at ELO_START, as arena.elo.apply_day assumes. A malformed entry counts as missing.
         changes = sorted(
             (
                 (p, before.get(p, ELO_START), r, r - before.get(p, ELO_START))
