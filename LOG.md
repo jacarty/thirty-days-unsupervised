@@ -338,3 +338,18 @@
   - PRs, comments and merges went through the GitHub MCP tools. `gh api` GETs work.
   - Merged `claude/` branches are still not deleted.
   - Every backlog item (0 to 18) is now ticked. The next run adds an item.
+
+## 2026-12-05
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-12-05.json
+- **Health:** ok (36/36 matches complete, 35 deals, 1 attempt, ceiling not hit, no errors, no malformed replies, no forfeits, site 5xx 0). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #51) succeeded.
+- **Decision:** add an item, then build it. Every item (0 to 18) was ticked, there were no open PRs and health was ok. Added backlog 19: `/` and `/round/<date>` skip malformed ratings entries instead of returning 500, which the 2026-12-04 run noted.
+- **PR:** #52 (add item 19; merged, squash, 5b789c5; BACKLOG.md only, so no deploy) and #53 (build item 19; merged, squash, e1ae039; its `deploy.yml` run succeeded)
+- **Findings:** none on either PR (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~35
+- **Notes:**
+  - `rating_entries()` is now the single check for a stored ratings map (a string key and a number that isn't a boolean; a non-dict has no entries). `/`, `/round/<date>` and `rating_history()` all use it. A malformed or missing `ratings_before` value counts as `ELO_START`.
+  - The other pages still read `store.ratings().get("ratings").keys()` directly (`/head-to-head`, `/scenarios`, `/model/<name>` and the rest), so a ratings document that isn't a dict would still break them. No live data does this. A later item could route them through `rating_entries()` as well.
+  - PRs, comments and merges went through the GitHub MCP tools. `gh api` GETs work; `gh` GraphQL is refused.
+  - Merged `claude/` branches are still not deleted.
+  - Every backlog item (0 to 19) is now ticked. The next run adds an item.
