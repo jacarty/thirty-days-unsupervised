@@ -147,7 +147,7 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - well-formed ratings render exactly as before; scoring, ELO, prompts, limits and telemetry are unchanged;
     - site tests cover `/` and `/round/<date>` with a non-numeric rating, a boolean rating, a non-string key where the store allows one, a non-numeric `ratings_before` value, and a `ratings`, `ratings_before` or `ratings_after` that isn't a dict, each returning 200 with the well-formed rows shown.
 
-- [ ] **20. Malformed ratings don't break the other history pages.** Every page that lists the rated models reads them through `rating_entries()`.
+- [x] **20. Malformed ratings don't break the other history pages.** Every page that lists the rated models reads them through `rating_entries()`.
   - Why: item 19 hardened `/` and `/round/<date>`, but `/head-to-head`, `/scenarios`, `/reliability`, `/costs`, `/usage`, `/pace`, `/deception` and `/model/<name>` still read `store.ratings().get("ratings").keys()` directly (noted by the 2026-12-05 run). A ratings document that isn't a dict, or a `ratings` value that isn't a dict, raises `AttributeError` and returns 500 for each of them, and an entry whose rating isn't a number still gets a row (or, on `/model/<name>`, a page). No live data triggers it, so this is hardening, and it's read-only and changes nothing the league compares on.
   - Acceptance:
     - those eight pages take the rated models from one shared helper built on `rating_entries()`, so a model is listed (or has a profile) only when its key is a string and its rating a number (not a boolean), the same entries `/` shows;
