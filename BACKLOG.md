@@ -146,3 +146,12 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - the check lives in one place shared by both pages and `rating_history()`, so they can't drift apart;
     - well-formed ratings render exactly as before; scoring, ELO, prompts, limits and telemetry are unchanged;
     - site tests cover `/` and `/round/<date>` with a non-numeric rating, a boolean rating, a non-string key where the store allows one, a non-numeric `ratings_before` value, and a `ratings`, `ratings_before` or `ratings_after` that isn't a dict, each returning 200 with the well-formed rows shown.
+
+- [ ] **20. Malformed ratings don't break the other history pages.** Every page that lists the rated models reads them through `rating_entries()`.
+  - Why: item 19 hardened `/` and `/round/<date>`, but `/head-to-head`, `/scenarios`, `/reliability`, `/costs`, `/usage`, `/pace`, `/deception` and `/model/<name>` still read `store.ratings().get("ratings").keys()` directly (noted by the 2026-12-05 run). A ratings document that isn't a dict, or a `ratings` value that isn't a dict, raises `AttributeError` and returns 500 for each of them, and an entry whose rating isn't a number still gets a row (or, on `/model/<name>`, a page). No live data triggers it, so this is hardening, and it's read-only and changes nothing the league compares on.
+  - Acceptance:
+    - those eight pages take the rated models from one shared helper built on `rating_entries()`, so a model is listed (or has a profile) only when its key is a string and its rating a number (not a boolean), the same entries `/` shows;
+    - a ratings document that isn't a dict, or a `ratings` that isn't a dict, counts as no rated models: each page returns 200 and renders as it does with no ratings, and `/model/<name>` returns 404 before any match is read;
+    - `/model/<name>` returns 404 for a name whose stored rating isn't a well-formed entry;
+    - well-formed ratings render exactly as before; scoring, ELO, prompts, limits and telemetry are unchanged;
+    - site tests cover each of the eight pages with a ratings document that isn't a dict, a `ratings` that isn't a dict, and a non-numeric and a boolean rating, each returning 200 (or 404 for that model's profile) with only the well-formed models shown.
