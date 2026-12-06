@@ -121,11 +121,21 @@ def rating_entries(ratings) -> dict:
     """The well-formed entries of a stored ratings map: a string model id and a number.
 
     Booleans aren't numbers here, and anything that isn't a dict has no entries. `/`,
-    `/round/<date>` and `rating_history` all use this, so they show the same entries.
+    `/round/<date>`, `rating_history` and (through `rated_models`) the history pages all use
+    this, so they show the same entries.
     """
     if not isinstance(ratings, dict):
         return {}
     return {p: r for p, r in ratings.items() if isinstance(p, str) and _number(r)}
+
+
+def rated_models(doc) -> dict:
+    """The rated models in a stored ratings document, as `rating_entries` reads them.
+
+    A document that isn't a dict has no rated models. Every page that lists the rated models
+    (`/` and the history pages) uses this, so they show the same models.
+    """
+    return rating_entries(doc.get("ratings") if isinstance(doc, dict) else None)
 
 
 def pairing_result_ok(r) -> bool:
@@ -984,9 +994,7 @@ def create_app(store: SiteStore) -> Flask:
         ratings = store.ratings()
         if not isinstance(ratings, dict):
             ratings = {}
-        table = sorted(
-            rating_entries(ratings.get("ratings")).items(), key=lambda kv: (-kv[1], kv[0])
-        )
+        table = sorted(rated_models(ratings).items(), key=lambda kv: (-kv[1], kv[0]))
         recent = store.recent_rounds(RECENT_ROUNDS)
         latest = recent[0] if recent else None
         return page(
@@ -1055,50 +1063,50 @@ def create_app(store: SiteStore) -> Flask:
 
     @app.get("/head-to-head", provide_automatic_options=False)
     def head_to_head_page():
-        players = ((store.ratings() or {}).get("ratings") or {}).keys()
+        players = rated_models(store.ratings()).keys()
         rows = head_to_head(store.recent_rounds(ALL_ROUNDS), players)
         return page("head_to_head.html", rows=rows)
 
     @app.get("/scenarios", provide_automatic_options=False)
     def scenarios_page():
-        players = ((store.ratings() or {}).get("ratings") or {}).keys()
+        players = rated_models(store.ratings()).keys()
         dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
         matches = [m for d in dates for m in store.matches(d)]
         return page("scenarios.html", sections=scenario_breakdown(matches, players))
 
     @app.get("/reliability", provide_automatic_options=False)
     def reliability_page():
-        players = ((store.ratings() or {}).get("ratings") or {}).keys()
+        players = rated_models(store.ratings()).keys()
         dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
         days = reliability([(d, store.matches(d)) for d in dates], players)
         return page("reliability.html", days=days)
 
     @app.get("/costs", provide_automatic_options=False)
     def costs_page():
-        players = ((store.ratings() or {}).get("ratings") or {}).keys()
+        players = rated_models(store.ratings()).keys()
         dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
         c = cost_history([(d, store.matches(d)) for d in dates], players)
         return page("costs.html", c=c)
 
     @app.get("/usage", provide_automatic_options=False)
     def usage_page():
-        players = ((store.ratings() or {}).get("ratings") or {}).keys()
+        players = rated_models(store.ratings()).keys()
         dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
         u = usage_history([(d, store.matches(d)) for d in dates], players)
         return page("usage.html", u=u)
 
     @app.get("/pace", provide_automatic_options=False)
     def pace_page():
-        players = ((store.ratings() or {}).get("ratings") or {}).keys()
+        players = rated_models(store.ratings()).keys()
         dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
         rows = pace([(d, store.matches(d)) for d in dates], players)
         return page("pace.html", rows=rows, has_rounds=bool(dates))
 
     @app.get("/model/<name>", provide_automatic_options=False)
     def model_page(name: str):
-        ratings = (store.ratings() or {}).get("ratings") or {}
+        ratings = rated_models(store.ratings())
         # Only a rated model has a page: anything else is a 404 before any match is read.
-        if not isinstance(ratings, dict) or name not in ratings:
+        if name not in ratings:
             abort(404)
         rounds = store.recent_rounds(ALL_ROUNDS)
         dates = [d for d, _r in rounds if parse_date(d) == d]
@@ -1118,7 +1126,7 @@ def create_app(store: SiteStore) -> Flask:
 
     @app.get("/deception", provide_automatic_options=False)
     def deception_page():
-        players = ((store.ratings() or {}).get("ratings") or {}).keys()
+        players = rated_models(store.ratings()).keys()
         dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
         matches = [m for d in dates for m in store.matches(d)]
         return page("deception.html", d=deception(matches, players))
