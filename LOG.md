@@ -353,3 +353,18 @@
   - PRs, comments and merges went through the GitHub MCP tools. `gh api` GETs work; `gh` GraphQL is refused.
   - Merged `claude/` branches are still not deleted.
   - Every backlog item (0 to 19) is now ticked. The next run adds an item.
+
+## 2026-12-06
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-12-06.json
+- **Health:** ok (36/36 matches complete, 28 deals, 1 attempt, ceiling not hit, no errors, no malformed replies, no forfeits, site 5xx 0). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #53) succeeded.
+- **Decision:** add an item, then build it. Every item (0 to 19) was ticked, there were no open PRs and health was ok. Added backlog 20: the eight other history pages read the rated models through `rating_entries()`, which the 2026-12-05 run noted.
+- **PR:** #54 (add item 20; merged, squash, 9598045; BACKLOG.md only, so no deploy) and #55 (build item 20; merged, squash, 93dc57f; its `deploy.yml` run succeeded)
+- **Findings:** none on either PR (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~35
+- **Notes:**
+  - `rated_models(doc)` is now the single read of the stored ratings document. `/` and the eight history pages (`/head-to-head`, `/scenarios`, `/reliability`, `/costs`, `/usage`, `/pace`, `/deception`, `/model/<name>`) all use it. A malformed entry now counts as unrated: no empty row, and `/model/<name>` returns 404 for it.
+  - The history pages still list any model that appears in their data (matches, pairing results), rated or not. The ratings only add rows for rated models with no data yet.
+  - PRs, comments and merges went through the GitHub MCP tools. `gh api` GETs work.
+  - Merged `claude/` branches are still not deleted.
+  - Every backlog item (0 to 20) is now ticked. The next run adds an item.
