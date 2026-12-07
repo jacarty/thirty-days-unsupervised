@@ -156,7 +156,7 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - well-formed ratings render exactly as before; scoring, ELO, prompts, limits and telemetry are unchanged;
     - site tests cover each of the eight pages with a ratings document that isn't a dict, a `ratings` that isn't a dict, and a non-numeric and a boolean rating, each returning 200 (or 404 for that model's profile) with only the well-formed models shown.
 
-- [ ] **21. Surplus split.** How much of the zone of agreement each model keeps when it makes a deal.
+- [x] **21. Surplus split.** How much of the zone of agreement each model keeps when it makes a deal.
   - Why: utility is measured against each side's target, which can sit outside the zone of agreement, so it doesn't show how a deal's surplus was split between the two sides; and it's clamped at 0, so a deal agreed past a side's own reservation (worse for it than walking away) looks the same as one at its reservation, and no page shows it. Every scenario has a zone of agreement (setup §4.5), and each stored match document already holds its `price`, `outcome` and rolled `values` (`seller_reservation`, `buyer_reservation`), which come from the public daily seed, so this is read-only and changes nothing the league compares on.
   - Acceptance:
     - `/surplus` shows, for each rated model, across every stored round: as seller, as buyer and overall, its deals, its mean share of the zone of agreement, and its deals agreed past its own reservation; linked from `/`;

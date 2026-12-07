@@ -617,6 +617,77 @@ def pace(days: list[tuple[str, list[dict]]], players=()) -> list[dict]:
     return rows
 
 
+SURPLUS_ROLES = ("seller", "buyer")
+
+
+def _clamp01(x: float) -> float:
+    return min(1.0, max(0.0, x))
+
+
+def surplus(days: list[tuple[str, list[dict]]], players=()) -> list[dict]:
+    """How each model splits the zone of agreement in its deals (backlog 21).
+
+    `days` is (date, that day's match documents). Only `complete` matches with outcome `deal`
+    count. A deal's seller share is (price - seller_reservation) / (buyer_reservation -
+    seller_reservation) and the buyer's is one minus that, each clamped to 0-1 for the mean. A
+    seller's deal is past its reservation when the price is below `seller_reservation`, a
+    buyer's when it's above `buyer_reservation`. A document with no numeric price, a `values`
+    that isn't a dict, reservations that aren't numbers or don't leave a zone, or players that
+    aren't two distinct strings is skipped.
+
+    Returns a row per player, sorted by name: {"player", "roles": {role: {"deals", "share"
+    (mean or None), "past"}} for "seller", "buyer" and "overall"}. Every player in `players`
+    gets a row, as does any player a counted deal names.
+    """
+    names = {p for p in players if isinstance(p, str)}
+    shares: dict[str, dict[str, list[float]]] = {}
+    past: dict[str, dict[str, int]] = {}
+    for _date, matches in days:
+        for m in matches:
+            if not isinstance(m, dict) or m.get("status") != "complete":
+                continue
+            if m.get("outcome") != "deal":
+                continue
+            seller, buyer, price = m.get("seller"), m.get("buyer"), m.get("price")
+            values = m.get("values")
+            if not (isinstance(seller, str) and isinstance(buyer, str) and seller != buyer):
+                continue
+            if not _number(price) or not isinstance(values, dict):
+                continue
+            lo, hi = values.get("seller_reservation"), values.get("buyer_reservation")
+            if not (_number(lo) and _number(hi) and hi > lo):
+                continue
+            names.update((seller, buyer))
+            seller_share = (price - lo) / (hi - lo)
+            for player, role, share, beyond in (
+                (seller, "seller", seller_share, price < lo),
+                (buyer, "buyer", 1 - seller_share, price > hi),
+            ):
+                shares.setdefault(player, {}).setdefault(role, []).append(_clamp01(share))
+                if beyond:
+                    counts = past.setdefault(player, {})
+                    counts[role] = counts.get(role, 0) + 1
+    rows = []
+    for p in sorted(names):
+        mine, beyond = shares.get(p, {}), past.get(p, {})
+        roles = {
+            r: {
+                "deals": len(mine.get(r, [])),
+                "share": _mean(mine.get(r, [])),
+                "past": beyond.get(r, 0),
+            }
+            for r in SURPLUS_ROLES
+        }
+        every = [s for r in SURPLUS_ROLES for s in mine.get(r, [])]
+        roles["overall"] = {
+            "deals": len(every),
+            "share": _mean(every),
+            "past": sum(beyond.values()),
+        }
+        rows.append({"player": p, "roles": roles})
+    return rows
+
+
 RECENT_MATCHES = 20
 
 
@@ -1101,6 +1172,13 @@ def create_app(store: SiteStore) -> Flask:
         dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
         rows = pace([(d, store.matches(d)) for d in dates], players)
         return page("pace.html", rows=rows, has_rounds=bool(dates))
+
+    @app.get("/surplus", provide_automatic_options=False)
+    def surplus_page():
+        players = rated_models(store.ratings()).keys()
+        dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
+        rows = surplus([(d, store.matches(d)) for d in dates], players)
+        return page("surplus.html", rows=rows, has_rounds=bool(dates))
 
     @app.get("/model/<name>", provide_automatic_options=False)
     def model_page(name: str):

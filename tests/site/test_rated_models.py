@@ -6,7 +6,16 @@ from league_site import create_app, rated_models
 from league_site.store import MemorySiteStore
 
 D = "2026-11-21"
-PAGES = ["/head-to-head", "/scenarios", "/reliability", "/costs", "/usage", "/pace", "/deception"]
+PAGES = [
+    "/head-to-head",
+    "/scenarios",
+    "/reliability",
+    "/costs",
+    "/usage",
+    "/pace",
+    "/surplus",
+    "/deception",
+]
 GOOD = {"alphamodel": 1510.0, "betamodel": 1490.0}
 BAD_VALUES = ["lots", None, True, False, [1500], {"r": 1500}]
 

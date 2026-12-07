@@ -54,6 +54,12 @@ def _match(day: str, scenario: str, seller: str, buyer: str, message: str) -> di
         "buyer": buyer,
         "outcome": "deal",
         "price": 412.0,
+        "values": {
+            "seller_reservation": 300.0,
+            "seller_target": 450.0,
+            "buyer_reservation": 450.0,
+            "buyer_target": 300.0,
+        },
         "seller_utility": 0.61,
         "buyer_utility": 0.39,
         "turns": [
@@ -109,6 +115,7 @@ PAGES = [
     "/costs",
     "/usage",
     "/pace",
+    "/surplus",
     f"/model/{PLAYERS[0]}",
     "/health",
 ]
