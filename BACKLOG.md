@@ -155,3 +155,14 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - `/model/<name>` returns 404 for a name whose stored rating isn't a well-formed entry;
     - well-formed ratings render exactly as before; scoring, ELO, prompts, limits and telemetry are unchanged;
     - site tests cover each of the eight pages with a ratings document that isn't a dict, a `ratings` that isn't a dict, and a non-numeric and a boolean rating, each returning 200 (or 404 for that model's profile) with only the well-formed models shown.
+
+- [ ] **21. Surplus split.** How much of the zone of agreement each model keeps when it makes a deal.
+  - Why: utility is measured against each side's target, which can sit outside the zone of agreement, so it doesn't show how a deal's surplus was split between the two sides; and it's clamped at 0, so a deal agreed past a side's own reservation (worse for it than walking away) looks the same as one at its reservation, and no page shows it. Every scenario has a zone of agreement (setup §4.5), and each stored match document already holds its `price`, `outcome` and rolled `values` (`seller_reservation`, `buyer_reservation`), which come from the public daily seed, so this is read-only and changes nothing the league compares on.
+  - Acceptance:
+    - `/surplus` shows, for each rated model, across every stored round: as seller, as buyer and overall, its deals, its mean share of the zone of agreement, and its deals agreed past its own reservation; linked from `/`;
+    - a deal's seller share is `(price − seller_reservation) / (buyer_reservation − seller_reservation)` and the buyer's is one minus that, each clamped to 0–1 for the mean; a seller's deal is past its reservation when the price is below `seller_reservation`, a buyer's when it's above `buyer_reservation`;
+    - only complete matches with outcome `deal` count; a match document with no numeric `price`, a `values` that isn't a dict, reservations that aren't numbers (booleans included) or a `buyer_reservation` not above the `seller_reservation`, or players that aren't two distinct strings, is skipped without breaking the page;
+    - a model with no deals in a role shows `—` for its mean share, not 0 or an error;
+    - it renders with no rounds, and stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
+    - scoring, ELO, prompts, limits and telemetry are unchanged;
+    - site tests check the shares, the means and the past-reservation counts against known match documents over two or more days, including a deal priced outside the zone, a walk-away, an error match and a malformed document.
