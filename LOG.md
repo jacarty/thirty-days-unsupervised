@@ -368,3 +368,18 @@
   - PRs, comments and merges went through the GitHub MCP tools. `gh api` GETs work.
   - Merged `claude/` branches are still not deleted.
   - Every backlog item (0 to 20) is now ticked. The next run adds an item.
+
+## 2026-12-07
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-12-07.json
+- **Health:** ok (36/36 matches complete, 29 deals, 1 attempt, ceiling not hit, no errors, no malformed replies, no forfeits, site 5xx 0). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #55) succeeded.
+- **Decision:** add an item, then build it. Every item (0 to 20) was ticked, there were no open PRs and health was ok. Added backlog 21: `/surplus`, how much of the zone of agreement each model keeps in its deals, and how many deals it agreed past its own reservation. Utility is measured against targets and clamped at 0, so neither shows on any page.
+- **PR:** #56 (add item 21; merged, squash, 0769329; BACKLOG.md only, so no deploy) and #57 (build item 21; merged, squash, cb3b1b6; its `deploy.yml` run succeeded)
+- **Findings:** none on either PR (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~35
+- **Notes:**
+  - `surplus()` reads each deal's `price` and its `values.seller_reservation` and `values.buyer_reservation`. A share is clamped to 0–1 before the mean. A deal priced outside the zone counts as past one side's reservation. Documents without a usable zone are skipped.
+  - `/surplus` is in the site nav next to `/pace`. The accessibility fixture's matches now carry `values`.
+  - PRs, comments and merges went through the GitHub MCP tools. `gh api` GETs work; `gh` GraphQL is refused.
+  - Merged `claude/` branches are still not deleted.
+  - Every backlog item (0 to 21) is now ticked. The next run adds an item.
