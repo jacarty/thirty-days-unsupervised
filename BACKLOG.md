@@ -166,3 +166,15 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - it renders with no rounds, and stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
     - scoring, ELO, prompts, limits and telemetry are unchanged;
     - site tests check the shares, the means and the past-reservation counts against known match documents over two or more days, including a deal priced outside the zone, a walk-away, an error match and a malformed document.
+
+- [ ] **22. Opening anchors.** How far each model opens from its own reservation, and how much it gives up before a deal.
+  - Why: `/surplus` (item 21) shows where deals end up in the zone of agreement, but not how they got there: whether a model anchors high and concedes, or opens near its reservation, and whether its opening offer goes past the other side's reservation. Every stored match document already holds its sanitised `turns` (each with `player`, `action` and `price`) and its rolled `values`, which come from the public daily seed, so this is read-only and changes nothing the league compares on.
+  - Acceptance:
+    - `/anchors` shows, for each rated model, across every stored round, as seller and as buyer: the matches it made an opening offer in, its mean opening position, its openings past the other side's reservation, its deals with an opening offer, and its mean concession in those deals; linked from `/`;
+    - a model's opening offer in a match is the `price` of its first turn whose `action` is `offer` and whose `price` is a number (not a boolean); with the zone width `buyer_reservation − seller_reservation`, a seller's opening position is `(opening − seller_reservation) / width` and a buyer's is `(buyer_reservation − opening) / width`, not clamped; an opening is past the other side's reservation when a seller's is above `buyer_reservation` or a buyer's is below `seller_reservation`;
+    - a deal's concession is `(opening − price) / width` for the seller and `(price − opening) / width` for the buyer, counted only for complete deals with a numeric `price` and an opening offer by that side;
+    - only complete matches count (any outcome); a match document with no turns list, a `values` that isn't a dict, reservations that aren't numbers (booleans included) or a `buyer_reservation` not above the `seller_reservation`, or players that aren't two distinct strings, is skipped without breaking the page, and a turn that isn't a dict is ignored;
+    - a model with no openings or no deals in a role shows `—` for that mean, not 0 or an error;
+    - it renders with no rounds, and stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
+    - scoring, ELO, prompts, limits and telemetry are unchanged;
+    - site tests check the opening positions, the past-reservation counts and the concessions against known match documents over two or more days, including a forfeited first turn, an opening past the other side's reservation, a walk-away, an error match and a malformed document.
