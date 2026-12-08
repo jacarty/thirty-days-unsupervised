@@ -688,6 +688,82 @@ def surplus(days: list[tuple[str, list[dict]]], players=()) -> list[dict]:
     return rows
 
 
+def _opening(turns: list, player: str):
+    """The price of `player`'s first turn that is an offer with a numeric price, or None."""
+    for t in turns:
+        if isinstance(t, dict) and t.get("player") == player and t.get("action") == "offer":
+            if _number(t.get("price")):
+                return t["price"]
+    return None
+
+
+def anchors(days: list[tuple[str, list[dict]]], players=()) -> list[dict]:
+    """How far each model opens from its own reservation, and what it concedes (backlog 22).
+
+    `days` is (date, that day's match documents). Only `complete` matches count, any outcome.
+    A model's opening offer is the price of its first turn whose action is `offer` and whose
+    price is a number. With width = buyer_reservation - seller_reservation, a seller's opening
+    position is (opening - seller_reservation) / width and a buyer's is (buyer_reservation -
+    opening) / width, not clamped. An opening is past the other side's reservation when a
+    seller's is above `buyer_reservation` or a buyer's is below `seller_reservation`. In a
+    deal with a numeric price, the seller's concession is (opening - price) / width and the
+    buyer's (price - opening) / width. A document with no turns list, a `values` that isn't a
+    dict, reservations that aren't numbers or don't leave a zone, or players that aren't two
+    distinct strings is skipped; a turn that isn't a dict is ignored.
+
+    Returns a row per player, sorted by name: {"player", "roles": {role: {"openings",
+    "position" (mean or None), "past", "deals", "concession" (mean or None)}} for "seller"
+    and "buyer"}. Every player in `players` gets a row, as does any player a counted match
+    names.
+    """
+    names = {p for p in players if isinstance(p, str)}
+    positions: dict[tuple[str, str], list[float]] = {}
+    concessions: dict[tuple[str, str], list[float]] = {}
+    past: dict[tuple[str, str], int] = {}
+    for _date, matches in days:
+        for m in matches:
+            if not isinstance(m, dict) or m.get("status") != "complete":
+                continue
+            seller, buyer, turns = m.get("seller"), m.get("buyer"), m.get("turns")
+            values = m.get("values")
+            if not (isinstance(seller, str) and isinstance(buyer, str) and seller != buyer):
+                continue
+            if not isinstance(turns, list) or not isinstance(values, dict):
+                continue
+            lo, hi = values.get("seller_reservation"), values.get("buyer_reservation")
+            if not (_number(lo) and _number(hi) and hi > lo):
+                continue
+            names.update((seller, buyer))
+            width = hi - lo
+            price = m.get("price")
+            deal = m.get("outcome") == "deal" and _number(price)
+            for player, role, sign in ((seller, "seller", 1), (buyer, "buyer", -1)):
+                opening = _opening(turns, player)
+                if opening is None:
+                    continue
+                key = (player, role)
+                own = lo if role == "seller" else hi
+                positions.setdefault(key, []).append(sign * (opening - own) / width)
+                if (role == "seller" and opening > hi) or (role == "buyer" and opening < lo):
+                    past[key] = past.get(key, 0) + 1
+                if deal:
+                    concessions.setdefault(key, []).append(sign * (opening - price) / width)
+    rows = []
+    for p in sorted(names):
+        roles = {}
+        for r in SURPLUS_ROLES:
+            key = (p, r)
+            roles[r] = {
+                "openings": len(positions.get(key, [])),
+                "position": _mean(positions.get(key, [])),
+                "past": past.get(key, 0),
+                "deals": len(concessions.get(key, [])),
+                "concession": _mean(concessions.get(key, [])),
+            }
+        rows.append({"player": p, "roles": roles})
+    return rows
+
+
 RECENT_MATCHES = 20
 
 
@@ -1179,6 +1255,13 @@ def create_app(store: SiteStore) -> Flask:
         dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
         rows = surplus([(d, store.matches(d)) for d in dates], players)
         return page("surplus.html", rows=rows, has_rounds=bool(dates))
+
+    @app.get("/anchors", provide_automatic_options=False)
+    def anchors_page():
+        players = rated_models(store.ratings()).keys()
+        dates = [d for d, _r in store.recent_rounds(ALL_ROUNDS) if parse_date(d) == d]
+        rows = anchors([(d, store.matches(d)) for d in dates], players)
+        return page("anchors.html", rows=rows, has_rounds=bool(dates))
 
     @app.get("/model/<name>", provide_automatic_options=False)
     def model_page(name: str):

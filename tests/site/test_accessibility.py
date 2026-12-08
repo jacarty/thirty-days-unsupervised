@@ -116,6 +116,7 @@ PAGES = [
     "/usage",
     "/pace",
     "/surplus",
+    "/anchors",
     f"/model/{PLAYERS[0]}",
     "/health",
 ]
