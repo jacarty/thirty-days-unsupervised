@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Anchors · Negotiation League{% endblock %}
+{% block content %}
+<h1>Opening anchors</h1>
+<p class="meta">How far each model opens from its own reservation, and how much it gives up before a deal, across every stored round. A model's opening is its first offer in a match. Positions and concessions are measured in widths of the zone of agreement, which runs from the seller's reservation to the buyer's: an opening at 0% is at the model's own reservation, and one above 100% is past the other side's reservation. A concession is how far the deal price sits from the model's opening, toward the other side. Only complete matches count.</p>
+{% if has_rounds %}
+<div class="scroll"><table>
+<thead><tr><th scope="col">Model</th>{% for label in ("as seller", "as buyer") %}<th scope="col" class="num">Openings {{ label }}</th><th scope="col" class="num">Mean opening {{ label }}</th><th scope="col" class="num">Past other's reservation {{ label }}</th><th scope="col" class="num">Deals {{ label }}</th><th scope="col" class="num">Mean concession {{ label }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for r in rows %}<tr><td>{{ r.player }}</td>{% for role in ("seller", "buyer") %}{% set c = r.roles[role] %}<td class="num">{{ c.openings }}</td><td class="num">{% if c.position is not none %}{{ "%.0f%%"|format(c.position * 100) }}{% else %}—{% endif %}</td><td class="num">{{ c.past }}</td><td class="num">{{ c.deals }}</td><td class="num">{% if c.concession is not none %}{{ "%.0f%%"|format(c.concession * 100) }}{% else %}—{% endif %}</td>{% endfor %}</tr>
+{% endfor %}</tbody>
+</table></div>
+{% else %}
+<p class="muted">No rounds yet: the first round hasn't run.</p>
+{% endif %}
+{% endblock %}

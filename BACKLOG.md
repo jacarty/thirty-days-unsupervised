@@ -167,7 +167,7 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - scoring, ELO, prompts, limits and telemetry are unchanged;
     - site tests check the shares, the means and the past-reservation counts against known match documents over two or more days, including a deal priced outside the zone, a walk-away, an error match and a malformed document.
 
-- [ ] **22. Opening anchors.** How far each model opens from its own reservation, and how much it gives up before a deal.
+- [x] **22. Opening anchors.** How far each model opens from its own reservation, and how much it gives up before a deal.
   - Why: `/surplus` (item 21) shows where deals end up in the zone of agreement, but not how they got there: whether a model anchors high and concedes, or opens near its reservation, and whether its opening offer goes past the other side's reservation. Every stored match document already holds its sanitised `turns` (each with `player`, `action` and `price`) and its rolled `values`, which come from the public daily seed, so this is read-only and changes nothing the league compares on.
   - Acceptance:
     - `/anchors` shows, for each rated model, across every stored round, as seller and as buyer: the matches it made an opening offer in, its mean opening position, its openings past the other side's reservation, its deals with an opening offer, and its mean concession in those deals; linked from `/`;
