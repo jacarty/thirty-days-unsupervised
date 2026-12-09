@@ -106,6 +106,7 @@ MATCH = f"/round/{LAST}/match/{LAST}_bike_sale_{PLAYERS[0]}_{PLAYERS[1]}"
 PAGES = [
     "/",
     f"/round/{LAST}",
+    f"/round/{DAYS[14]}",
     MATCH,
     "/head-to-head",
     "/scenarios",
@@ -138,7 +139,7 @@ def _body(client, path: str) -> str:
     return r.get_data(as_text=True)
 
 
-ALL = [("full", p) for p in PAGES] + [("empty", p) for p in PAGES[:1] + PAGES[3:]]
+ALL = [("full", p) for p in PAGES] + [("empty", p) for p in PAGES[:1] + PAGES[4:]]
 ALL += [("full", "/no-such-page")]
 
 
@@ -206,7 +207,13 @@ def test_banner_navigation_main_and_contentinfo_landmarks(page):
     top = [t for t, _a, stack in tags if stack == ("html", "body")]
     assert top == ["header", "main", "footer"], top
     navs = [(a, stack) for t, a, stack in tags if t == "nav"]
-    assert len(navs) == 1 and navs[0][1][-1] == "header" and navs[0][0].get("aria-label")
+    # One site nav in the header; a round page also has its rounds nav (backlog 23) in main.
+    # Every nav is labelled, and no two share a label.
+    site = [n for n in navs if n[1][-1] == "header"]
+    assert len(site) == 1 and site[0][1] == ("html", "body", "header")
+    assert all(stack[-1] in ("header", "main") for _a, stack in navs), navs
+    labels = [a.get("aria-label") for a, _s in navs]
+    assert all(labels) and len(set(labels)) == len(labels), labels
     assert [stack[-1] for t, _a, stack in tags if t == "h1"] == ["main"]
 
 
