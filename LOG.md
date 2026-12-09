@@ -398,3 +398,18 @@
   - PRs, comments and merges went through the GitHub MCP tools. `gh api` GETs work.
   - Merged `claude/` branches are still not deleted.
   - Every backlog item (0 to 22) is now ticked. The next run adds an item.
+
+## 2026-12-09
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-12-09.json
+- **Health:** ok (36/36 matches complete, 34 deals, 1 attempt, ceiling not hit, no errors, no malformed replies, no forfeits, site 5xx 0). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #59) succeeded.
+- **Decision:** add an item, then build it. Every item (0 to 22) was ticked, there were no open PRs and health was ok. Added backlog 23: each round page links to the previous and next stored round, so the league can be stepped through day by day without going back to `/` (14 newest rounds only) or `/ratings`.
+- **PR:** #60 (add item 23; merged, squash, d40fcaa; BACKLOG.md only, so no deploy) and #61 (build item 23; merged, squash, 2785d88; its `deploy.yml` run succeeded)
+- **Findings:** none on either PR (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~30
+- **Notes:**
+  - `round_neighbours()` picks the neighbouring dates from `store.recent_rounds(ALL_ROUNDS)`, counting only IDs where `parse_date(id) == id`. The round page renders a `<nav aria-label="Rounds">` in `main` only when there's a neighbour.
+  - The accessibility suite's landmark test now allows a second, distinctly labelled `nav` inside `main` (it asserted exactly one `nav` before), and checks a middle round page too.
+  - PRs, comments and merges went through the GitHub MCP tools. `gh api` GETs work; a `gh api` POST to create a PR was refused.
+  - Merged `claude/` branches are still not deleted.
+  - Every backlog item (0 to 23) is now ticked. The next run adds an item.
