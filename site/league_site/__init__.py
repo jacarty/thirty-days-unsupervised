@@ -104,6 +104,19 @@ def last_finished(rounds: list[tuple[str, dict]]) -> tuple[str, str] | None:
     return None
 
 
+def round_neighbours(rounds: list[tuple[str, dict]], date: str) -> tuple[str | None, str | None]:
+    """(previous, next) stored round dates around `date` (backlog 23).
+
+    `rounds` is (round ID, document) pairs in any order. Only an ID that is a valid date in
+    canonical form counts, so a malformed ID is never linked. Either side is None when there's
+    no such round.
+    """
+    dates = {d for d, _r in rounds if isinstance(d, str) and parse_date(d) == d}
+    before = [d for d in dates if d < date]
+    after = [d for d in dates if d > date]
+    return (max(before) if before else None, min(after) if after else None)
+
+
 def offer_text(value) -> str | None:
     """A turn's price for display: whole numbers without decimals, others to two places."""
     if isinstance(value, bool) or not isinstance(value, int | float):
@@ -1174,9 +1187,12 @@ def create_app(store: SiteStore) -> Flask:
         )
         matches = store.matches(date)
         costs = round_costs(matches)
+        prev_round, next_round = round_neighbours(store.recent_rounds(ALL_ROUNDS), date)
         return page(
             "round.html",
             date=date,
+            prev_round=prev_round,
+            next_round=next_round,
             rnd=rnd,
             pairings=pairing_rows(rnd),
             matches=matches,

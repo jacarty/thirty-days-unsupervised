@@ -3,7 +3,8 @@
 {% block content %}
 <h1>Round {{ date }}</h1>
 <p class="meta">{{ rnd.status }}{% if rnd.attempts %} · {{ rnd.attempts }} attempt{{ "s" if rnd.attempts != 1 }}{% endif %}{% if rnd.ceiling_hit %} · stopped at the token ceiling{% endif %}{% if rnd.finished_at %} · finished {{ rnd.finished_at }}{% endif %}</p>
-
+{% if prev_round or next_round %}<nav aria-label="Rounds">{% if prev_round %}<a href="/round/{{ prev_round }}" rel="prev">← Previous round: {{ prev_round }}</a>{% endif %}{% if next_round %}<a href="/round/{{ next_round }}" rel="next">Next round: {{ next_round }} →</a>{% endif %}</nav>
+{% endif %}
 {% if changes %}
 <h2>Ratings</h2>
 <div class="scroll"><table>
