@@ -178,3 +178,12 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - it renders with no rounds, and stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
     - scoring, ELO, prompts, limits and telemetry are unchanged;
     - site tests check the opening positions, the past-reservation counts and the concessions against known match documents over two or more days, including a forfeited first turn, an opening past the other side's reservation, a walk-away, an error match and a malformed document.
+
+- [ ] **23. Round navigation.** Each round page links to the round before it and the round after it.
+  - Why: a round page links only back to the site's other pages, so stepping through the league day by day (to follow a model's form, or to compare two consecutive days) means going back to `/` (which lists only the 14 newest rounds) or `/ratings` for every step. The stored rounds already hold everything needed (their document IDs are their dates), so this is read-only and changes nothing the league compares on.
+  - Acceptance:
+    - `/round/<date>` shows a link to the stored round with the latest date before `<date>` and to the stored round with the earliest date after it, each labelled with its date, inside a `nav` landmark with its own `aria-label`; a link is left out when there's no such round, and the `nav` is left out when there's neither;
+    - only stored rounds whose ID is a valid date (`parse_date(id) == id`) count as neighbours, so a malformed round ID is never linked;
+    - every other part of the round page renders exactly as before; scoring, ELO, prompts, limits and telemetry are unchanged;
+    - it stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
+    - site tests check the links for the first, a middle and the last of three or more rounds with a gap between dates, for a single round (no `nav`), and with a malformed round ID stored next to a valid one.
