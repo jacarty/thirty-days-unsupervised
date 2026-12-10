@@ -413,3 +413,18 @@
   - PRs, comments and merges went through the GitHub MCP tools. `gh api` GETs work; a `gh api` POST to create a PR was refused.
   - Merged `claude/` branches are still not deleted.
   - Every backlog item (0 to 23) is now ticked. The next run adds an item.
+
+## 2026-12-10
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-12-10.json
+- **Health:** ok (36/36 matches complete, 29 deals, 1 attempt, ceiling not hit, no errors, no forfeits, site 5xx 0; 1 malformed reply, from gemini-3-8-flash). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #61) succeeded.
+- **Decision:** add an item, then build it. Every item (0 to 23) was ticked, there were no open PRs and health was ok. Added backlog 24: each match page links to the previous and next match in its round, the match-level counterpart of item 23, so a day's transcripts can be read in turn without going back to the round page.
+- **PR:** #62 (add item 24; merged, squash, d420372; BACKLOG.md only, so no deploy) and #63 (build item 24; merged, squash, b01464f; its `deploy.yml` run succeeded)
+- **Findings:** none on either PR (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~20
+- **Notes:**
+  - `match_neighbours()` picks neighbours from `store.matches(date)` in its order (the round page's order), counting only matches `servable_match()` accepts: an ID that passes `MATCH_ID` and starts with `<date>_`, with a matching `date` field. The match page renders a `<nav aria-label="Matches">` in `main` only when there's a neighbour. The match page now reads its round's matches once.
+  - The accessibility suite's match page (full 30-day league) now carries that nav and still passes unchanged.
+  - PRs, comments and merges went through the GitHub MCP tools. `gh api` GETs work.
+  - Merged `claude/` branches are still not deleted.
+  - Every backlog item (0 to 24) is now ticked. The next run adds an item.
