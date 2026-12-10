@@ -2,7 +2,8 @@
 
 Thirteen GET routes and nothing else: `/`, `/round/<date>` (with each match's estimated cost and
 each model's for the day), `/round/<date>/match/<id>` (a match's
-sanitised transcript), `/head-to-head` (each pairing's record across all days), `/scenarios`
+sanitised transcript, with links to its neighbours in the round), `/head-to-head` (each
+pairing's record across all days), `/scenarios`
 (each model's record in each scenario, as seller and as buyer), `/ratings` (each
 model's rating by day, as a server-rendered SVG chart), `/deception` (each model's deception
 rate and the judges' agreement rate), `/reliability` (each model's errors, malformed replies and
@@ -115,6 +116,35 @@ def round_neighbours(rounds: list[tuple[str, dict]], date: str) -> tuple[str | N
     before = [d for d in dates if d < date]
     after = [d for d in dates if d > date]
     return (max(before) if before else None, min(after) if after else None)
+
+
+def servable_match(m, date: str) -> bool:
+    """Whether the match page would serve `m` for `date`: its ID passes MATCH_ID, starts with
+    `<date>_`, and its `date` field is `date`."""
+    if not isinstance(m, dict):
+        return False
+    mid = m.get("id")
+    return (
+        isinstance(mid, str)
+        and MATCH_ID.fullmatch(mid) is not None
+        and mid.startswith(f"{date}_")
+        and m.get("date") == date
+    )
+
+
+def match_neighbours(matches: list[dict], date: str, mid: str) -> tuple[dict | None, dict | None]:
+    """(previous, next) matches around `mid` in a round's stored order (backlog 24).
+
+    `matches` is `store.matches(date)`, the order `/round/<date>` lists them in. Only a match
+    the match page would serve counts, so a malformed one is never linked. Either side is None
+    when there's no such match, and both are when `mid` isn't among them.
+    """
+    valid = [m for m in matches if servable_match(m, date)]
+    ids = [m["id"] for m in valid]
+    if mid not in ids:
+        return None, None
+    i = ids.index(mid)
+    return (valid[i - 1] if i > 0 else None, valid[i + 1] if i + 1 < len(valid) else None)
 
 
 def offer_text(value) -> str | None:
@@ -1214,10 +1244,13 @@ def create_app(store: SiteStore) -> Flask:
         if m is None or m.get("date") != date:
             abort(404)
         turns = [t for t in (m.get("turns") or []) if isinstance(t, dict)]
+        prev_match, next_match = match_neighbours(store.matches(date), date, mid)
         return page(
             "match.html",
             date=date,
             mid=mid,
+            prev_match=prev_match,
+            next_match=next_match,
             m=m,
             turns=turns,
             offer_text=offer_text,
