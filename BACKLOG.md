@@ -187,3 +187,12 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - every other part of the round page renders exactly as before; scoring, ELO, prompts, limits and telemetry are unchanged;
     - it stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
     - site tests check the links for the first, a middle and the last of three or more rounds with a gap between dates, for a single round (no `nav`), and with a malformed round ID stored next to a valid one.
+
+- [ ] **24. Match navigation.** Each match page links to the match before it and the match after it in its round.
+  - Why: a match page links only back to its round, so reading a day's 36 transcripts in turn (to follow one scenario across its pairings, or one model's matches) means going back to `/round/<date>` between every match. Item 23 did the same for rounds. The round's stored matches already give the order the round page lists them in, so this is read-only and changes nothing the league compares on.
+  - Acceptance:
+    - `/round/<date>/match/<id>` shows a link to the match listed just before it and the match listed just after it on `/round/<date>` (the order of `store.matches(date)`), each labelled with its scenario and players, inside a `nav` landmark with its own `aria-label`; a link is left out when there's no such match, and the `nav` is left out when there's neither;
+    - only matches the match page itself would serve count as neighbours (an ID that `MATCH_ID` accepts, that starts with `<date>_`, and whose `date` is `<date>`), so a malformed match is never linked;
+    - every other part of the match page renders exactly as before, and an unknown date or ID still returns 404; scoring, ELO, prompts, limits and telemetry are unchanged;
+    - it stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB);
+    - site tests check the links for the first, a middle and the last of three or more matches in a round, for a round with a single match (no `nav`), that matches from another date are never linked, and that a malformed match stored between two valid ones is skipped.
