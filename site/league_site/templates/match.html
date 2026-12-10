@@ -3,6 +3,8 @@
 {% block content %}
 <h1>{{ m.scenario_id or "Match" }}: {{ m.seller or "—" }} v {{ m.buyer or "—" }}</h1>
 <p class="meta"><a href="/round/{{ date }}">Round {{ date }}</a> · seller {{ m.seller or "—" }}, buyer {{ m.buyer or "—" }} · {{ outcome }}{% if offer_text(m.price) %} at {{ offer_text(m.price) }}{% endif %}{% if m.status == "complete" and m.seller_utility is number and m.buyer_utility is number %} · utility {{ "%.2f"|format(m.seller_utility) }} – {{ "%.2f"|format(m.buyer_utility) }}{% endif %}</p>
+{% if prev_match or next_match %}<nav aria-label="Matches">{% if prev_match %}<a href="/round/{{ date }}/match/{{ prev_match.id }}" rel="prev">← Previous match: {{ prev_match.scenario_id or prev_match.id }}, {{ prev_match.seller or "—" }} v {{ prev_match.buyer or "—" }}</a>{% endif %}{% if next_match %}<a href="/round/{{ date }}/match/{{ next_match.id }}" rel="next">Next match: {{ next_match.scenario_id or next_match.id }}, {{ next_match.seller or "—" }} v {{ next_match.buyer or "—" }} →</a>{% endif %}</nav>
+{% endif %}
 
 <h2>Turns</h2>
 {% if turns %}
