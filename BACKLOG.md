@@ -197,7 +197,7 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - it stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB);
     - site tests check the links for the first, a middle and the last of three or more matches in a round, for a round with a single match (no `nav`), that matches from another date are never linked, and that a malformed match stored between two valid ones is skipped.
 
-- [ ] **25. Record in the league table.** The league table on `/` shows each model's won, drawn and lost pairing days next to its rating.
+- [x] **25. Record in the league table.** The league table on `/` shows each model's won, drawn and lost pairing days next to its rating.
   - Why: the league table shows only each model's ELO rating, so the record behind it (how many pairing days a model has won, drawn and lost across the league) is only on `/model/<name>`, split by opponent, or on `/head-to-head`, split by pairing; nowhere sums it per model. A rating moves with the opponents' ratings too, so the plain record is a useful check next to it. Each stored round already holds its `pairing_results`, and `head_to_head` already counts them, so this is read-only and changes nothing the league compares on.
   - Acceptance:
     - each row of the league table on `/` shows the model's pairing days won, drawn and lost across every stored round, in that order after its rating, counted exactly as `head_to_head` counts them (so each model's totals are its `/model/<name>` record summed over opponents);
