@@ -196,3 +196,13 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - every other part of the match page renders exactly as before, and an unknown date or ID still returns 404; scoring, ELO, prompts, limits and telemetry are unchanged;
     - it stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB);
     - site tests check the links for the first, a middle and the last of three or more matches in a round, for a round with a single match (no `nav`), that matches from another date are never linked, and that a malformed match stored between two valid ones is skipped.
+
+- [ ] **25. Record in the league table.** The league table on `/` shows each model's won, drawn and lost pairing days next to its rating.
+  - Why: the league table shows only each model's ELO rating, so the record behind it (how many pairing days a model has won, drawn and lost across the league) is only on `/model/<name>`, split by opponent, or on `/head-to-head`, split by pairing; nowhere sums it per model. A rating moves with the opponents' ratings too, so the plain record is a useful check next to it. Each stored round already holds its `pairing_results`, and `head_to_head` already counts them, so this is read-only and changes nothing the league compares on.
+  - Acceptance:
+    - each row of the league table on `/` shows the model's pairing days won, drawn and lost across every stored round, in that order after its rating, counted exactly as `head_to_head` counts them (so each model's totals are its `/model/<name>` record summed over opponents);
+    - the table still lists only the rated models, in the same order (rating descending, then name); a rated model with no results shows 0, 0 and 0, and a model that appears only in pairing results isn't added;
+    - pairing results that aren't well-formed (`pairing_result_ok`) are skipped, and a round whose `pairing_results` isn't a list counts for nothing, without breaking the page;
+    - every other part of `/` renders exactly as before; scoring, ELO, prompts, limits and telemetry are unchanged;
+    - it stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
+    - site tests check the won, drawn and lost counts against known rounds over two or more days, including a draw, a rated model with no results, an unrated model in the results, a malformed result and a round with no `pairing_results` list.
