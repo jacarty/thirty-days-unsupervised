@@ -1,6 +1,7 @@
 """league-site: the league's read-only, server-rendered site (setup §5.1).
 
-Thirteen GET routes and nothing else: `/`, `/round/<date>` (with each match's estimated cost and
+Thirteen GET routes and nothing else: `/` (the league table, with each model's record),
+`/round/<date>` (with each match's estimated cost and
 each model's for the day), `/round/<date>/match/<id>` (a match's
 sanitised transcript, with links to its neighbours in the round), `/head-to-head` (each
 pairing's record across all days), `/scenarios`
@@ -268,6 +269,25 @@ def head_to_head(rounds: list[tuple[str, dict]], players=()) -> list[dict]:
         entry["mean_a"] = sum_a / days if days else None
         entry["mean_b"] = sum_b / days if days else None
         out.append(entry)
+    return out
+
+
+def league_records(rounds: list[tuple[str, dict]], players=()) -> dict[str, dict]:
+    """Each of `players`' pairing days won, drawn and lost across `rounds` (backlog 25).
+
+    Counted exactly as `head_to_head` counts them, so a model's totals are its `/model/<name>`
+    record summed over opponents. Only `players` get an entry (all zeros with no results);
+    a model that appears only in pairing results isn't added.
+    """
+    names = [p for p in players if isinstance(p, str)]
+    out = {p: {"won": 0, "drawn": 0, "lost": 0} for p in names}
+    for row in head_to_head(rounds, names):
+        for me, wins, losses in (("a", "a_wins", "b_wins"), ("b", "b_wins", "a_wins")):
+            entry = out.get(row[me])
+            if entry is not None:
+                entry["won"] += row[wins]
+                entry["drawn"] += row["draws"]
+                entry["lost"] += row[losses]
     return out
 
 
@@ -1184,12 +1204,15 @@ def create_app(store: SiteStore) -> Flask:
         ratings = store.ratings()
         if not isinstance(ratings, dict):
             ratings = {}
-        table = sorted(rated_models(ratings).items(), key=lambda kv: (-kv[1], kv[0]))
+        rated = rated_models(ratings)
+        table = sorted(rated.items(), key=lambda kv: (-kv[1], kv[0]))
+        records = league_records(store.recent_rounds(ALL_ROUNDS), rated.keys())
         recent = store.recent_rounds(RECENT_ROUNDS)
         latest = recent[0] if recent else None
         return page(
             "index.html",
             table=table,
+            records=records,
             as_of=ratings.get("as_of"),
             latest=latest,
             pairings=pairing_rows(latest[1]) if latest else [],
