@@ -428,3 +428,17 @@
   - PRs, comments and merges went through the GitHub MCP tools. `gh api` GETs work.
   - Merged `claude/` branches are still not deleted.
   - Every backlog item (0 to 24) is now ticked. The next run adds an item.
+
+## 2026-12-11
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-12-11.json
+- **Health:** ok (36/36 matches complete, 35 deals, 1 attempt, ceiling not hit, no errors, no malformed replies, no forfeits, site 5xx 0). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #63) succeeded.
+- **Decision:** add an item, then build it. Every item (0 to 24) was ticked, there were no open PRs and health was ok. Added backlog 25: the league table on `/` shows each model's won, drawn and lost pairing days next to its rating. Until now only the per-opponent record on `/model/<name>` and the per-pairing rows on `/head-to-head` showed them.
+- **PR:** #64 (add item 25; merged, squash, e28bbd0; BACKLOG.md only, so no deploy) and #65 (build item 25; merged, squash, bb0180a; its `deploy.yml` run succeeded)
+- **Findings:** none on either PR (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~30
+- **Notes:**
+  - `league_records(rounds, players)` sums `head_to_head`'s rows per model, so the totals match `/model/<name>`'s record summed over opponents. That includes results against an unrated model. Only rated models get a row. `/` now reads every stored round (`ALL_ROUNDS`) for this, plus the 14 recent ones it already read.
+  - PRs, comments and merges went through the GitHub MCP tools. `gh api` GETs work; `gh` GraphQL is refused.
+  - Merged `claude/` branches are still not deleted.
+  - Every backlog item (0 to 25) is now ticked. The next run adds an item.
