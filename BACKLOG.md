@@ -206,3 +206,13 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - every other part of `/` renders exactly as before; scoring, ELO, prompts, limits and telemetry are unchanged;
     - it stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
     - site tests check the won, drawn and lost counts against known rounds over two or more days, including a draw, a rated model with no results, an unrated model in the results, a malformed result and a round with no `pairing_results` list.
+
+- [ ] **26. Rating by day on the model page.** `/model/<name>` shows the model's rating before and after each stored round, and the change.
+  - Why: a model's page shows only its current rating and rank, so how it got there (which days it gained or lost rating, and by how much) means opening every round page in turn, or reading every model's line on `/ratings` at once. Each stored round already holds its `ratings_before` and `ratings_after`, and the round page already works the change out from them, so this is read-only and changes nothing the league compares on.
+  - Acceptance:
+    - `/model/<name>` shows a table with a row for each stored round whose `ratings_after` has a well-formed entry for the model (as `rating_entries` reads it), newest first: the round's date linked to `/round/<date>`, the rating before, the rating after and the change;
+    - the rating before and the change are worked out exactly as the round page's ratings table works them out: a model missing from `ratings_before` (or with a malformed entry there) started at `ELO_START`, so each row matches the model's row on that round page;
+    - only rounds whose ID is a valid date (`parse_date(id) == id`) count; a round with no `ratings_after`, a `ratings_after` that isn't a dict, or no entry for the model gives no row, without breaking the page; a rated model with no rows shows a short note instead of the table;
+    - every other part of the model page renders exactly as before, and an unrated or unknown model still returns 404; scoring, ELO, prompts, limits and telemetry are unchanged;
+    - it stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
+    - site tests check the rows against known rounds over three or more days, including the model's first day (no `ratings_before` entry), a malformed `ratings_before` entry, a round where the model has no rating, a round with no `ratings_after`, and a malformed round ID.
