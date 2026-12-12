@@ -1041,6 +1041,30 @@ def rating_history(rounds: list[tuple[str, dict]]) -> list[tuple[str, dict[str, 
     return out
 
 
+def model_rating_days(name: str, rounds: list[tuple[str, dict]]) -> list[dict]:
+    """One model's rating before and after each stored round (backlog 26), newest first.
+
+    `rounds` are (date, round document) in any order. Returns a row per round whose ID is a
+    valid date and whose `ratings_after` has a well-formed entry for `name` (as
+    `rating_entries` reads it): {"date", "before", "after", "change"}. The rating before is
+    worked out as the round page works it out: a model missing from `ratings_before`, or with
+    a malformed entry there, started at ELO_START. A round document that isn't a dict gives
+    no row.
+    """
+    out = []
+    for date, rnd in sorted(rounds, key=lambda dr: dr[0], reverse=True):
+        if parse_date(date) != date or not isinstance(rnd, dict):
+            continue
+        after = rating_entries(rnd.get("ratings_after"))
+        if name not in after:
+            continue
+        before = rating_entries(rnd.get("ratings_before")).get(name, ELO_START)
+        out.append(
+            {"date": date, "before": before, "after": after[name], "change": after[name] - before}
+        )
+    return out
+
+
 def _fmt(value: float) -> str:
     return f"{value:.1f}"
 
@@ -1344,7 +1368,12 @@ def create_app(store: SiteStore) -> Flask:
         rounds = store.recent_rounds(ALL_ROUNDS)
         dates = [d for d, _r in rounds if parse_date(d) == d]
         profile = model_profile(name, rounds, [(d, store.matches(d)) for d in dates], ratings)
-        return page("model.html", p=profile, has_rounds=bool(dates))
+        return page(
+            "model.html",
+            p=profile,
+            has_rounds=bool(dates),
+            rating_days=model_rating_days(name, rounds),
+        )
 
     @app.get("/ratings", provide_automatic_options=False)
     def ratings_page():

@@ -13,6 +13,19 @@
 {% endfor %}</tbody>
 </table></div>
 
+<h2>Rating by day</h2>
+{% if rating_days %}
+<p class="muted">The rating before and after each stored round, as that round's page shows it.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Round</th><th scope="col" class="num">Before</th><th scope="col" class="num">After</th><th scope="col" class="num">Change</th></tr></thead>
+<tbody>
+{% for r in rating_days %}<tr><td><a href="/round/{{ r.date }}">{{ r.date }}</a></td><td class="num">{{ "%.1f"|format(r.before) }}</td><td class="num">{{ "%.1f"|format(r.after) }}</td><td class="num {{ 'up' if r.change > 0 else 'down' if r.change < 0 }}">{{ "%+.1f"|format(r.change) }}</td></tr>
+{% endfor %}</tbody>
+</table></div>
+{% else %}
+<p class="muted">No rated rounds stored for this model.</p>
+{% endif %}
+
 <h2>Matches by role</h2>
 <p class="muted">Complete matches across every stored round, as <a href="/scenarios">scenarios</a> counts them; error and unplayed matches are left out.</p>
 <div class="scroll"><table>
