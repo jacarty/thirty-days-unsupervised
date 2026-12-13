@@ -216,3 +216,13 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - every other part of the model page renders exactly as before, and an unrated or unknown model still returns 404; scoring, ELO, prompts, limits and telemetry are unchanged;
     - it stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
     - site tests check the rows against known rounds over three or more days, including the model's first day (no `ratings_before` entry), a malformed `ratings_before` entry, a round where the model has no rating, a round with no `ratings_after`, and a malformed round ID.
+
+- [ ] **27. Round outcome summary.** Each round page shows how its matches ended: deals, walk-aways, turn limits, errors and unplayed matches, and the day's deal rate.
+  - Why: a round page lists its 36 matches one row each, so how a day went overall (how many deals, how many walk-aways, whether any match errored or went unplayed) means counting rows by hand. The daily telemetry counts deals and errors, but it isn't on the site, and nothing on the site sums a single day's outcomes. Each stored match already holds its `status` and `outcome`, so this is read-only and changes nothing the league compares on.
+  - Acceptance:
+    - `/round/<date>` shows a table, above the matches table, with the number of the round's stored matches that ended in a deal, a walk-away and the turn limit (complete matches, by `outcome`), that errored (`status` `error`), and that weren't played (`status` `not_played`), plus the total and the deal rate (deals over complete matches, or "—" when none is complete);
+    - a match with any other `status` or `outcome`, or that isn't a dict, is counted under "other" (shown only when there's one) and never breaks the page; the counts always add up to the total;
+    - a round with no stored matches shows no summary table, and the "No matches stored" note still shows;
+    - every other part of the round page renders exactly as before; scoring, ELO, prompts, limits and telemetry are unchanged;
+    - it stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
+    - site tests check the counts and the deal rate against known match documents, including each outcome, an error, an unplayed match, an unknown status, a non-dict document, a round with no complete match and a round with no matches.
