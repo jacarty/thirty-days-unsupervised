@@ -38,6 +38,15 @@
 </table></div>
 {% endif %}
 
+{% if summary %}
+<h2>Outcomes</h2>
+<p class="muted">How the round's stored matches ended. The deal rate is deals over complete matches.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Deals</th><th scope="col">Walk-aways</th><th scope="col">Turn limits</th><th scope="col">Errors</th><th scope="col">Not played</th>{% if summary.other %}<th scope="col">Other</th>{% endif %}<th scope="col">Total</th><th scope="col">Deal rate</th></tr></thead>
+<tbody><tr><td class="num">{{ summary.deal }}</td><td class="num">{{ summary.walk_away }}</td><td class="num">{{ summary.turn_limit }}</td><td class="num">{{ summary.error }}</td><td class="num">{{ summary.not_played }}</td>{% if summary.other %}<td class="num">{{ summary.other }}</td>{% endif %}<td class="num">{{ summary.total }}</td><td class="num">{% if summary.deal_rate is not none %}{{ "%.0f%%"|format(summary.deal_rate * 100) }}{% else %}—{% endif %}</td></tr></tbody>
+</table></div>
+{% endif %}
+
 <h2>Matches</h2>
 {% if matches %}
 <div class="scroll"><table>
