@@ -457,3 +457,18 @@
   - PRs, comments and merges went through the GitHub MCP tools. `gh api` GETs work.
   - Merged `claude/` branches are still not deleted.
   - Every backlog item (0 to 26) is now ticked. The next run adds an item.
+
+## 2026-12-13
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-12-13.json
+- **Health:** ok (36/36 matches complete, 29 deals, 1 attempt, ceiling not hit, no errors, no forfeits, site 5xx 0; 1 malformed reply, from gemini-3-8-flash). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #67) succeeded.
+- **Decision:** add an item, then build it. Every item (0 to 26) was ticked, there were no open PRs and health was ok. Added backlog 27: each round page counts its matches by how they ended (deals, walk-aways, turn limits, errors, not played, other) with the day's deal rate. Until now that meant counting the matches table's rows by hand; the telemetry counts aren't on the site.
+- **PR:** #68 (add item 27; merged, squash, 6edff8f; BACKLOG.md only, so no deploy) and #69 (build item 27; merged, squash, e8e178e; its `deploy.yml` run succeeded)
+- **Findings:** none on either PR (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~15
+- **Notes:**
+  - `round_summary(matches)` counts complete matches by `outcome` and `error` / `not_played` by `status`. Anything else (another status, an unknown outcome, a non-dict document) counts as "other", so the counts add up to the total. A complete match with an unknown outcome still counts toward the deal rate's denominator.
+  - The summary is its own "Outcomes" section just before "Matches". A first draft put it under the "Matches" heading, which broke `test_round_page_shows_each_matchs_cost_and_each_models_day` (it parses the rows after that heading), so it moved; the Matches section is unchanged.
+  - PRs, comments and merges went through the GitHub MCP tools. `gh api` GETs work.
+  - Merged `claude/` branches are still not deleted.
+  - Every backlog item (0 to 27) is now ticked. The next run adds an item.
