@@ -430,6 +430,43 @@ def match_cost(m) -> dict | None:
     return {"usd": total, "confirmed": confirmed}
 
 
+ROUND_OUTCOMES = ("deal", "walk_away", "turn_limit")
+
+
+def round_summary(matches: list) -> dict | None:
+    """How a round's stored matches ended (backlog 27), or None when there are none.
+
+    Complete matches count by `outcome` (deal, walk-away, turn limit); `status` `error` and
+    `not_played` count as errors and unplayed. Anything else (another status, a complete match
+    with another outcome, a document that isn't a dict) counts as "other", so the counts
+    always add up to the total. The deal rate is deals over complete matches, or None when no
+    match is complete.
+    """
+    if not matches:
+        return None
+    counts = {o: 0 for o in ROUND_OUTCOMES} | {"error": 0, "not_played": 0, "other": 0}
+    complete = 0
+    for m in matches:
+        status = m.get("status") if isinstance(m, dict) else None
+        outcome = m.get("outcome") if isinstance(m, dict) else None
+        if status == "complete" and isinstance(outcome, str) and outcome in ROUND_OUTCOMES:
+            counts[outcome] += 1
+            complete += 1
+        elif status == "complete":
+            counts["other"] += 1
+            complete += 1
+        elif status in ("error", "not_played"):
+            counts[status] += 1
+        else:
+            counts["other"] += 1
+    return {
+        **counts,
+        "total": len(matches),
+        "complete": complete,
+        "deal_rate": counts["deal"] / complete if complete else None,
+    }
+
+
 def round_costs(matches: list[dict]) -> list[dict]:
     """Each model's estimated cost for the day, summed over its matches' stored `costs`.
 
@@ -1264,6 +1301,7 @@ def create_app(store: SiteStore) -> Flask:
         )
         matches = store.matches(date)
         costs = round_costs(matches)
+        summary = round_summary(matches)
         prev_round, next_round = round_neighbours(store.recent_rounds(ALL_ROUNDS), date)
         return page(
             "round.html",
@@ -1274,6 +1312,7 @@ def create_app(store: SiteStore) -> Flask:
             pairings=pairing_rows(rnd),
             matches=matches,
             changes=changes,
+            summary=summary,
             costs=costs,
             cost_total=sum(r["usd"] for r in costs),
             any_unconfirmed=not all(r["confirmed"] for r in costs),
