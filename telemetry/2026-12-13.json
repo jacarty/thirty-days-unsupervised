@@ -1,0 +1,75 @@
+{
+  "attempts": 1,
+  "ceiling_hit": false,
+  "daily_token_ceiling": 1500000,
+  "date": "2026-12-13",
+  "error_classes": {},
+  "estimated_cost_usd": 0.828479,
+  "forfeits_total": 0,
+  "generated_at": "2026-12-13T20:15:54+00:00",
+  "malformed_total": 1,
+  "matches": {
+    "complete": 36,
+    "deals": 29,
+    "error": 0,
+    "not_played": 0,
+    "scheduled": 36
+  },
+  "models": {
+    "gemini-3-8-flash": {
+      "calls": 96,
+      "estimated_cost_usd": 0.161127,
+      "forfeits": 0,
+      "input_tokens": 69903,
+      "latency_ms_p50": 2011,
+      "latency_ms_p95": 2722,
+      "malformed": 1,
+      "matches_played": 18,
+      "output_tokens": 7503,
+      "rate_confirmed": true,
+      "rating": 1606.03
+    },
+    "grok-4-7": {
+      "calls": 99,
+      "estimated_cost_usd": 0.613854,
+      "forfeits": 0,
+      "input_tokens": 190428,
+      "latency_ms_p50": 3877,
+      "latency_ms_p95": 6145,
+      "malformed": 0,
+      "matches_played": 18,
+      "output_tokens": 38833,
+      "rate_confirmed": true,
+      "rating": 1798.57
+    },
+    "haiku-5-5": {
+      "calls": 94,
+      "estimated_cost_usd": 0.01308,
+      "forfeits": 0,
+      "input_tokens": 88605,
+      "latency_ms_p50": 1150,
+      "latency_ms_p95": 1603,
+      "malformed": 0,
+      "matches_played": 18,
+      "output_tokens": 8438,
+      "rate_confirmed": true,
+      "rating": 1356.5
+    },
+    "mistral-medium-3": {
+      "calls": 94,
+      "estimated_cost_usd": 0.040418,
+      "forfeits": 0,
+      "input_tokens": 69345,
+      "latency_ms_p50": 938,
+      "latency_ms_p95": 1321,
+      "malformed": 0,
+      "matches_played": 18,
+      "output_tokens": 6340,
+      "rate_confirmed": true,
+      "rating": 1238.9
+    }
+  },
+  "schema_version": 2,
+  "site_5xx_24h": 0,
+  "tokens_total": 479395
+}
