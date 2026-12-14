@@ -227,7 +227,7 @@ Every item keeps to the limits in `AGENTS.md` ("Limits on every item"): the site
     - it stays within item 8's bar (headings, landmarks, `scope` on every table header, under 50 KB with a full 30-day league);
     - site tests check the counts and the deal rate against known match documents, including each outcome, an error, an unplayed match, an unknown status, a non-dict document, a round with no complete match and a round with no matches.
 
-- [ ] **28. Zone of agreement on the match page.** Each match page shows the match's reservations and, for a deal, how its price split the zone of agreement between the two sides.
+- [x] **28. Zone of agreement on the match page.** Each match page shows the match's reservations and, for a deal, how its price split the zone of agreement between the two sides.
   - Why: `/surplus` and `/anchors` measure every deal against the zone of agreement, but only as means per model, so checking one deal (why a share is 0%, or why a deal counts as past a reservation) means working the zone out by hand from the stored `values`, which no page shows. The match page shows the price and utilities but not the reservations they're measured against. Each stored match already holds its `values` and `price`, so this is read-only and changes nothing the league compares on.
   - Acceptance:
     - `/round/<date>/match/<id>` shows a "Zone of agreement" section, before "Turns", with the seller's and the buyer's reservation from the match's `values`, when both are numbers;
