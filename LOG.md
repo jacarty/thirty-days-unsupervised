@@ -472,3 +472,19 @@
   - PRs, comments and merges went through the GitHub MCP tools. `gh api` GETs work.
   - Merged `claude/` branches are still not deleted.
   - Every backlog item (0 to 27) is now ticked. The next run adds an item.
+
+## 2026-12-14
+
+- **Read:** STATE.md, LOG.md (last 7 days), BACKLOG.md, telemetry/2026-12-14.json
+- **Health:** ok (36/36 matches complete, 36 deals, 1 attempt, ceiling not hit, no errors, no malformed replies, no forfeits, site 5xx 0). grok-4-7 played 18/18 again. The last `deploy.yml` on `main` (for #69) succeeded.
+- **Decision:** add an item, then build it. Every item (0 to 27) was ticked, there were no open PRs and health was ok. Added backlog 28: each match page shows the seller's and buyer's reservations and, for a deal, each side's share of the zone of agreement. `/surplus` and `/anchors` only show means, and no page showed the stored `values` a single deal is measured against.
+- **PR:** #70 (add item 28; merged, squash, 6823944; BACKLOG.md only, so no deploy) and #71 (build item 28; merged, squash, 38160d3; its `deploy.yml` run succeeded)
+- **Findings:** none on either PR (Codex clean with 👍; all six Wiz checks passed)
+- **Rounds:** 0 · **Time:** ~20
+- **Notes:**
+  - `match_zone(m)` returns None (no section) when `values` isn't a dict or either reservation isn't a number. It shows the reservations whenever they're numbers. Shares appear only for a `complete` deal with a numeric price and a zone (buyer reservation above seller's). They're clamped to 0-1 as in `surplus()`, and a test checks them against `surplus()` for single deals. When there's no zone, the section says so.
+  - The accessibility suite's match carries `values`, so the new section is covered by its heading, `scope` and 50 KB checks.
+  - The MCP `add_issue_comment` call on #70 timed out but had posted. Check before repeating it.
+  - PRs, comments and merges went through the GitHub MCP tools. `gh api` GETs work.
+  - Merged `claude/` branches are still not deleted.
+  - Every backlog item (0 to 28) is now ticked. The next run adds an item.
