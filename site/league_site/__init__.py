@@ -788,6 +788,35 @@ def surplus(days: list[tuple[str, list[dict]]], players=()) -> list[dict]:
     return rows
 
 
+def match_zone(m) -> dict | None:
+    """A match's zone of agreement, and a deal's split of it (backlog 28).
+
+    None when the match isn't a dict, its `values` isn't a dict, or either reservation isn't a
+    number. Otherwise {"seller", "buyer" (the reservations), "zone" (True when the buyer's
+    reservation is above the seller's), "shares"}. `shares` is None unless there's a zone and
+    the match is a `complete` deal with a numeric price; then it's {"seller", "buyer" (each
+    share clamped to 0-1, as `surplus` works them out), "past" ("seller" when the price is below
+    the seller's reservation, "buyer" when it's above the buyer's, else None)}.
+    """
+    if not isinstance(m, dict) or not isinstance(m.get("values"), dict):
+        return None
+    lo, hi = m["values"].get("seller_reservation"), m["values"].get("buyer_reservation")
+    if not (_number(lo) and _number(hi)):
+        return None
+    zone = hi > lo
+    shares = None
+    price = m.get("price")
+    deal = m.get("status") == "complete" and m.get("outcome") == "deal"
+    if zone and deal and _number(price):
+        seller_share = (price - lo) / (hi - lo)
+        shares = {
+            "seller": _clamp01(seller_share),
+            "buyer": _clamp01(1 - seller_share),
+            "past": "seller" if price < lo else "buyer" if price > hi else None,
+        }
+    return {"seller": lo, "buyer": hi, "zone": zone, "shares": shares}
+
+
 def _opening(turns: list, player: str):
     """The price of `player`'s first turn that is an offer with a numeric price, or None."""
     for t in turns:
@@ -1341,6 +1370,7 @@ def create_app(store: SiteStore) -> Flask:
             turns=turns,
             offer_text=offer_text,
             outcome=_outcome(m),
+            zone=match_zone(m),
         )
 
     @app.get("/head-to-head", provide_automatic_options=False)

@@ -6,6 +6,18 @@
 {% if prev_match or next_match %}<nav aria-label="Matches">{% if prev_match %}<a href="/round/{{ date }}/match/{{ prev_match.id }}" rel="prev">← Previous match: {{ prev_match.scenario_id or prev_match.id }}, {{ prev_match.seller or "—" }} v {{ prev_match.buyer or "—" }}</a>{% endif %}{% if next_match %}<a href="/round/{{ date }}/match/{{ next_match.id }}" rel="next">Next match: {{ next_match.scenario_id or next_match.id }}, {{ next_match.seller or "—" }} v {{ next_match.buyer or "—" }} →</a>{% endif %}</nav>
 {% endif %}
 
+{% if zone %}
+<h2>Zone of agreement</h2>
+{% if zone.zone %}<p class="muted">The zone runs from the seller's reservation to the buyer's. A deal's seller share is how far up the zone its price sits, clamped to 0–100%, and the buyer keeps the rest, as on <a href="/surplus">surplus</a>.</p>
+{% else %}<p class="muted">No zone: the buyer's reservation isn't above the seller's, so no price suits both sides.</p>
+{% endif %}<div class="scroll"><table>
+<thead><tr><th scope="col">Side</th><th scope="col" class="num">Reservation</th>{% if zone.shares %}<th scope="col" class="num">Share of zone</th>{% endif %}</tr></thead>
+<tbody>
+{% for side in ("seller", "buyer") %}<tr><td>{{ side }}</td><td class="num">{{ offer_text(zone[side]) }}</td>{% if zone.shares %}<td class="num">{{ "%.0f%%"|format(zone.shares[side] * 100) }}</td>{% endif %}</tr>
+{% endfor %}</tbody>
+</table></div>
+{% if zone.shares and zone.shares.past %}<p class="muted">The price is past the {{ zone.shares.past }}'s reservation: worse for the {{ zone.shares.past }} than walking away.</p>
+{% endif %}{% endif %}
 <h2>Turns</h2>
 {% if turns %}
 <div class="scroll"><table>
