@@ -1,9 +1,10 @@
 """league-site: the league's read-only, server-rendered site (setup §5.1).
 
-Thirteen GET routes and nothing else: `/` (the league table, with each model's record),
+GET routes and nothing else: `/` (the league table, with each model's record),
 `/round/<date>` (with each match's estimated cost and
 each model's for the day), `/round/<date>/match/<id>` (a match's
-sanitised transcript, with links to its neighbours in the round), `/head-to-head` (each
+sanitised transcript, with links to its neighbours in the round), `/round/<date>/transcript.txt`
+(every match of the round as one plain-text transcript), `/head-to-head` (each
 pairing's record across all days), `/scenarios`
 (each model's record in each scenario, as seller and as buyer), `/ratings` (each
 model's rating by day, as a server-rendered SVG chart), `/deception` (each model's deception
@@ -29,7 +30,7 @@ from datetime import UTC, datetime
 from datetime import date as Date
 from importlib import resources
 
-from flask import Flask, abort, render_template, request
+from flask import Flask, Response, abort, render_template, request
 from werkzeug.exceptions import HTTPException
 
 from league_site.store import SiteStore
@@ -1373,6 +1374,14 @@ def create_app(store: SiteStore) -> Flask:
             zone=match_zone(m),
         )
 
+    @app.get("/round/<day>/transcript.txt", provide_automatic_options=False)
+    def transcript_page(day: str):
+        date = parse_date(day)
+        if date is None or date != day or store.round(date) is None:
+            abort(404)
+        body = daily_transcript(date, store.matches(date))
+        return Response(body, mimetype="text/plain")
+
     @app.get("/head-to-head", provide_automatic_options=False)
     def head_to_head_page():
         players = rated_models(store.ratings()).keys()
@@ -1469,6 +1478,79 @@ def create_app(store: SiteStore) -> Flask:
         return page("health.html", last=last, drift=model_drift(last[1]) if last else None)
 
     return app
+
+
+TRANSCRIPT_RULE = "=" * 72
+
+
+def _indented(text: str, prefix: str = "    ") -> list[str]:
+    """`text` as lines, each under `prefix`, so a message's own line breaks stay readable."""
+    return [prefix + line for line in str(text).splitlines() or [""]]
+
+
+def daily_transcript(date: str, matches: list) -> str:
+    """Every stored match of one round as plain text, in the round page's order.
+
+    Each match gets a header (scenario, sides, outcome, utilities and its page) and then its
+    turns: the side and model, the action and offer, any limit it claimed, and its sanitised
+    message. A sanitised invalid reply the arena kept is shown, marked as not counted. Model text
+    is never interpreted: the route serves this as text/plain.
+    """
+    docs = [m for m in matches if isinstance(m, dict)]
+    lines = [
+        f"Negotiation League: round {date}, full transcript",
+        f"{len(docs)} match{'es' if len(docs) != 1 else ''}, in the order the round page lists"
+        " them. Messages are the public, sanitised messages each side sent; the system prompts"
+        " and each side's private values are not shown.",
+    ]
+    for i, m in enumerate(docs, start=1):
+        seller, buyer = m.get("seller") or "-", m.get("buyer") or "-"
+        lines += ["", TRANSCRIPT_RULE]
+        lines.append(f"Match {i} of {len(docs)}: {m.get('scenario_id') or '-'}")
+        lines.append(f"Seller {seller} v buyer {buyer}")
+        outcome = _outcome(m)
+        price = offer_text(m.get("price"))
+        if price and m.get("status") == "complete":
+            outcome += f" at {price}"
+        su, bu = m.get("seller_utility"), m.get("buyer_utility")
+        if m.get("status") == "complete" and _number(su) and _number(bu):
+            outcome += f", utility {su:.2f} - {bu:.2f}"
+        lines.append(f"Outcome: {outcome}")
+        if servable_match(m, date):
+            lines.append(f"Page: /round/{date}/match/{m['id']}")
+        lines.append(TRANSCRIPT_RULE)
+        turns = [t for t in (m.get("turns") or []) if isinstance(t, dict)]
+        if not turns:
+            lines += ["", "No turns recorded for this match."]
+        for j, t in enumerate(turns, start=1):
+            n = t["n"] if _whole(t.get("n")) else j
+            who = str(t.get("role") or "-")
+            if t.get("player"):
+                who += f" ({t['player']})"
+            if t.get("forfeited"):
+                act = "forfeited"
+            elif t.get("action"):
+                act = str(t["action"]).replace("_", " ")
+            else:
+                act = "-"
+            if offer_text(t.get("price")):
+                act += f" {offer_text(t['price'])}"
+            lines += ["", f"{n}. {who}: {act}"]
+            raws = t.get("raw_invalid")
+            for raw in raws if isinstance(raws, list) else []:
+                lines.append("    [invalid reply, not counted]")
+                lines += _indented(raw, "      ")
+            if t.get("forfeited"):
+                lines.append("    No valid reply: the turn was forfeited.")
+            elif isinstance(t.get("message"), str) and t["message"]:
+                lines += _indented(t["message"])
+            claims = t.get("claims")
+            for c in claims if isinstance(claims, list) else []:
+                if isinstance(c, dict) and offer_text(c.get("value")):
+                    lines.append(f"    (claimed limit: {offer_text(c['value'])})")
+    if not docs:
+        lines += ["", "No matches stored for this round."]
+    return "\n".join(lines) + "\n"
 
 
 def _outcome(m: dict) -> str:
