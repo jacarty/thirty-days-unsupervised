@@ -1,8 +1,8 @@
 """league-site: the league's read-only, server-rendered site (setup §5.1).
 
-Thirteen GET routes and nothing else: `/` (the league table, with each model's record),
-`/round/<date>` (with each match's estimated cost and
-each model's for the day), `/round/<date>/match/<id>` (a match's
+GET routes and nothing else: `/` (the league table, with each model's record),
+`/round/<date>` (with each match's estimated cost and each model's for the day, and every
+match's transcript in a collapsible section), `/round/<date>/match/<id>` (a match's
 sanitised transcript, with links to its neighbours in the round), `/head-to-head` (each
 pairing's record across all days), `/scenarios`
 (each model's record in each scenario, as seller and as buyer), `/ratings` (each
@@ -1343,6 +1343,7 @@ def create_app(store: SiteStore) -> Flask:
             changes=changes,
             summary=summary,
             costs=costs,
+            offer_text=offer_text,
             cost_total=sum(r["usd"] for r in costs),
             any_unconfirmed=not all(r["confirmed"] for r in costs),
             match_cost=match_cost,

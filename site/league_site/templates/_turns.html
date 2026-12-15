@@ -1,0 +1,17 @@
+{# A match's turns table, shared by the match page and the round page's transcripts. Needs `turns` (dicts only) and `offer_text`. #}
+{% if turns %}
+<div class="scroll"><table>
+<thead><tr><th scope="col" class="num">#</th><th scope="col">Side</th><th scope="col">Action</th><th scope="col" class="num">Offer</th><th scope="col">Message</th></tr></thead>
+<tbody>
+{% for t in turns %}<tr>
+<td class="num">{{ t.n if t.n is number else loop.index }}</td>
+<td>{{ t.role or "—" }}{% if t.player %} <span class="muted">({{ t.player }})</span>{% endif %}</td>
+<td>{% if t.forfeited %}forfeited{% elif t.action %}{{ t.action|replace("_", " ") }}{% else %}—{% endif %}</td>
+<td class="num">{{ offer_text(t.price) or "—" }}</td>
+<td class="message">{% if t.forfeited %}<span class="muted">No valid reply: the turn was forfeited.</span>{% elif t.message %}{{ t.message }}{% else %}<span class="muted">—</span>{% endif %}</td>
+</tr>
+{% endfor %}</tbody>
+</table></div>
+{% else %}
+<p class="muted">No turns recorded for this match.</p>
+{% endif %}

@@ -67,4 +67,15 @@
 {% else %}
 <p class="muted">No matches stored for this round.</p>
 {% endif %}
+
+{% if matches %}
+<h2>Transcripts</h2>
+<p class="muted">Every match's turns, in the order above. Open one to read it.</p>
+{% for m in matches %}{% set turns = (m.turns if m.turns is iterable and m.turns is not string and m.turns is not mapping else [])|select("mapping")|list %}
+<details>
+<summary>{{ m.scenario_id or "—" }}: {{ m.seller or "—" }} v {{ m.buyer or "—" }} · {% if m.status == "complete" %}{{ m.outcome|replace("_", " ") }}{% if offer_text(m.price) %} at {{ offer_text(m.price) }}{% endif %}{% elif m.status == "not_played" %}not played{% else %}error{% endif %} · {{ turns|length }} turn{{ "s" if turns|length != 1 }}</summary>
+{% include "_turns.html" %}
+{% if m.id %}<p><a href="/round/{{ date }}/match/{{ m.id|urlencode }}">Match page</a></p>{% endif %}
+</details>
+{% endfor %}{% endif %}
 {% endblock %}
