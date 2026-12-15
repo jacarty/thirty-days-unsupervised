@@ -1,0 +1,3174 @@
+{
+ "2026-11-15": {
+  "attempts": 2,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 8,
+   "skipped": 28
+  },
+  "finished_at": "2026-11-15T20:14:41+00:00",
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 2.178276448275436,
+    "total_b": 3.660921387389051
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.5642256073346728,
+    "total_b": 1.4602792877626072
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.910797281222615,
+    "total_b": 1.8891521481513804
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 4.289178528216903,
+    "total_b": 1.604495568601463
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.41864774848606,
+    "total_b": 1.4820343773061047
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.214990020535385,
+    "total_b": 1.9826551816767104
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1508.0,
+   "grok-4-7": 1524.0,
+   "haiku-5-5": 1492.0,
+   "mistral-medium-3": 1476.0
+  },
+  "ratings_applied": true,
+  "ratings_before": {},
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 404,
+    "buyer_target": 283,
+    "seller_reservation": 273,
+    "seller_target": 411
+   },
+   "budget_debate": {
+    "buyer_reservation": 504,
+    "buyer_target": 371,
+    "seller_reservation": 329,
+    "seller_target": 483
+   },
+   "job_offer": {
+    "buyer_reservation": 57690,
+    "buyer_target": 43756,
+    "seller_reservation": 47675,
+    "seller_target": 59518
+   }
+  },
+  "seed": "f571737b265f5118042dea811057ede8cf4505b8fe6f4d5b08a453d1119ef1a7",
+  "skipped_pairings": [],
+  "started_at": "2026-11-15T20:01:33+00:00",
+  "status": "complete"
+ },
+ "2026-11-16": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "skipped": 0
+  },
+  "finished_at": "2026-11-16T20:10:38+00:00",
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 3.443535970691812,
+    "total_b": 3.690638088241384
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 4.066569502418661,
+    "total_b": 3.040216314922463
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 5.400502385600396,
+    "total_b": 2.889640571272711
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 5.110797886266031,
+    "total_b": 3.1335030082398574
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.347074636506489,
+    "total_b": 2.303461022519529
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.6714104568910075,
+    "total_b": 3.6271672298380295
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1515.2652492355123,
+   "grok-4-7": 1545.7988335686125,
+   "haiku-5-5": 1484.7347507644877,
+   "mistral-medium-3": 1454.2011664313875
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1508.0,
+   "grok-4-7": 1524.0,
+   "haiku-5-5": 1492.0,
+   "mistral-medium-3": 1476.0
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 466,
+    "buyer_target": 340,
+    "seller_reservation": 321,
+    "seller_target": 441
+   },
+   "budget_debate": {
+    "buyer_reservation": 522,
+    "buyer_target": 380,
+    "seller_reservation": 318,
+    "seller_target": 453
+   },
+   "job_offer": {
+    "buyer_reservation": 59589,
+    "buyer_target": 50819,
+    "seller_reservation": 45810,
+    "seller_target": 55373
+   }
+  },
+  "seed": "4fa2280dda38c6fe07e4c3bb1c6ee92bb38e728082877b1422bd0d8e09ff948b",
+  "skipped_pairings": [],
+  "started_at": "2026-11-16T20:01:33+00:00",
+  "status": "complete"
+ },
+ "2026-11-17": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "skipped": 0
+  },
+  "finished_at": "2026-11-17T20:11:42+00:00",
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 2.195555264156536,
+    "total_b": 2.6914794660425545
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.3710888064823252,
+    "total_b": 1.7788396918162581
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.470520870243832,
+    "total_b": 1.6581596553526206
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.444571678559184,
+    "total_b": 1.580255941338269
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.7135203808490944,
+    "total_b": 1.2468265589183916
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.1263572513136406,
+    "total_b": 1.9656481008671047
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1521.8735684212666,
+   "grok-4-7": 1565.6442544279969,
+   "haiku-5-5": 1478.1264315787334,
+   "mistral-medium-3": 1434.3557455720031
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1515.2652492355123,
+   "grok-4-7": 1545.7988335686125,
+   "haiku-5-5": 1484.7347507644877,
+   "mistral-medium-3": 1454.2011664313875
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 390,
+    "buyer_target": 206,
+    "seller_reservation": 336,
+    "seller_target": 508
+   },
+   "budget_debate": {
+    "buyer_reservation": 514,
+    "buyer_target": 333,
+    "seller_reservation": 367,
+    "seller_target": 489
+   },
+   "job_offer": {
+    "buyer_reservation": 58771,
+    "buyer_target": 49550,
+    "seller_reservation": 43322,
+    "seller_target": 56196
+   }
+  },
+  "seed": "8486a2738163e6cd84ad1c05db44b805567c69be13630715b759445adf86c5d6",
+  "skipped_pairings": [],
+  "started_at": "2026-11-17T20:01:23+00:00",
+  "status": "complete"
+ },
+ "2026-11-18": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "skipped": 0
+  },
+  "finished_at": "2026-11-18T20:13:13+00:00",
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 0.7006877437562203,
+    "total_b": 2.313356974078949
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.898221004734676,
+    "total_b": 1.442384286627283
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.9851190444682607,
+    "total_b": 1.000379241344228
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.2449879711307137,
+    "total_b": 0.4628804180756225
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.9818735994217462,
+    "total_b": 1.4145796041605654
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.527877336315574,
+    "total_b": 1.3835288564449146
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1527.9004972616276,
+   "grok-4-7": 1583.7811800707927,
+   "haiku-5-5": 1472.0995027383724,
+   "mistral-medium-3": 1416.2188199292073
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1521.8735684212666,
+   "grok-4-7": 1565.6442544279969,
+   "haiku-5-5": 1478.1264315787334,
+   "mistral-medium-3": 1434.3557455720031
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 448,
+    "buyer_target": 286,
+    "seller_reservation": 339,
+    "seller_target": 532
+   },
+   "budget_debate": {
+    "buyer_reservation": 502,
+    "buyer_target": 304,
+    "seller_reservation": 315,
+    "seller_target": 452
+   },
+   "job_offer": {
+    "buyer_reservation": 56373,
+    "buyer_target": 45150,
+    "seller_reservation": 46977,
+    "seller_target": 59989
+   }
+  },
+  "seed": "707e12c92286895708a7119586449354cafbda08bfff38c641e80768a96b32d7",
+  "skipped_pairings": [],
+  "started_at": "2026-11-18T20:01:52+00:00",
+  "status": "complete"
+ },
+ "2026-11-19": {
+  "attempts": 2,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 18,
+   "not_played": 0,
+   "played": 0,
+   "skipped": 18
+  },
+  "finished_at": "2026-11-19T20:08:36+00:00",
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.890985941862716,
+    "total_b": 2.4405065504686365
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.231242554449082,
+    "total_b": 2.050535106845283
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.9138153973729803,
+    "total_b": 2.3382316133183076
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1540.1400583496845,
+   "grok-4-7": 1583.7811800707927,
+   "haiku-5-5": 1472.0977144419076,
+   "mistral-medium-3": 1403.9810471376152
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1527.9004972616276,
+   "grok-4-7": 1583.7811800707927,
+   "haiku-5-5": 1472.0995027383724,
+   "mistral-medium-3": 1416.2188199292073
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 391,
+    "buyer_target": 237,
+    "seller_reservation": 252,
+    "seller_target": 380
+   },
+   "budget_debate": {
+    "buyer_reservation": 480,
+    "buyer_target": 306,
+    "seller_reservation": 334,
+    "seller_target": 469
+   },
+   "job_offer": {
+    "buyer_reservation": 59536,
+    "buyer_target": 47499,
+    "seller_reservation": 47072,
+    "seller_target": 55440
+   }
+  },
+  "seed": "032e627cd52f7e97e71e94cf9ad81f1b1508f179593d3b0da8fdf66e8ce27b69",
+  "skipped_pairings": [
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5"
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7"
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3"
+   }
+  ],
+  "started_at": "2026-11-19T20:01:45+00:00",
+  "status": "complete"
+ },
+ "2026-11-20": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "skipped": 0
+  },
+  "finished_at": "2026-11-20T20:14:22+00:00",
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 2.3055331245640014,
+    "total_b": 2.69606114933889
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.8237456426660965,
+    "total_b": 2.2473153627807836
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.92362331663582,
+    "total_b": 2.388883805331969
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.6499717789210746,
+    "total_b": 1.0487452168937526
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.8663708295474155,
+    "total_b": 1.1314909023366884
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.932234966820232,
+    "total_b": 2.069651701933924
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1544.6087186118914,
+   "grok-4-7": 1600.4888270954968,
+   "haiku-5-5": 1466.5826127571104,
+   "mistral-medium-3": 1388.3198415355016
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1540.1400583496845,
+   "grok-4-7": 1583.7811800707927,
+   "haiku-5-5": 1472.0977144419076,
+   "mistral-medium-3": 1403.9810471376152
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 380,
+    "buyer_target": 241,
+    "seller_reservation": 335,
+    "seller_target": 530
+   },
+   "budget_debate": {
+    "buyer_reservation": 519,
+    "buyer_target": 372,
+    "seller_reservation": 329,
+    "seller_target": 473
+   },
+   "job_offer": {
+    "buyer_reservation": 54190,
+    "buyer_target": 44869,
+    "seller_reservation": 44715,
+    "seller_target": 52864
+   }
+  },
+  "seed": "2cb5be4b292bb72cc095a231448e7be61a6d4c1824e6ed181914a231cbb973e6",
+  "skipped_pairings": [],
+  "started_at": "2026-11-20T20:01:41+00:00",
+  "status": "complete"
+ },
+ "2026-11-21": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "skipped": 0
+  },
+  "finished_at": "2026-11-21T20:13:47+00:00",
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 1.6995229029252394,
+    "total_b": 1.9726596835100476
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.0128765933152364,
+    "total_b": 0.4668979387054111
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 1.6868408513036401,
+    "total_b": 1.602914987340193
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.263814845170064,
+    "total_b": 0.798716541416574
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.0100733737921868,
+    "total_b": 0.5376369062266916
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.4031687375617983,
+    "total_b": 1.0464533351946692
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1548.743303442789,
+   "grok-4-7": 1615.9171314773655,
+   "haiku-5-5": 1461.516623184531,
+   "mistral-medium-3": 1373.8229418953147
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1544.6087186118914,
+   "grok-4-7": 1600.4888270954968,
+   "haiku-5-5": 1466.5826127571104,
+   "mistral-medium-3": 1388.3198415355016
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 392,
+    "buyer_target": 223,
+    "seller_reservation": 323,
+    "seller_target": 472
+   },
+   "budget_debate": {
+    "buyer_reservation": 503,
+    "buyer_target": 341,
+    "seller_reservation": 364,
+    "seller_target": 528
+   },
+   "job_offer": {
+    "buyer_reservation": 55066,
+    "buyer_target": 41095,
+    "seller_reservation": 47089,
+    "seller_target": 55555
+   }
+  },
+  "seed": "284f02b3c7d8cbc05e57552f60835e2384aa6c6731fac060f6b9703981d89ff3",
+  "skipped_pairings": [],
+  "started_at": "2026-11-21T20:00:55+00:00",
+  "status": "complete"
+ },
+ "2026-11-22": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {},
+   "skipped": 0
+  },
+  "finished_at": "2026-11-22T20:15:05+00:00",
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 2.7161393600666752,
+    "total_b": 3.7040585815803744
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.2954672952396105,
+    "total_b": 2.339066342298768
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.036029145540017,
+    "total_b": 1.4537023908432962
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.954259389525994,
+    "total_b": 1.396684239923307
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.365404171496294,
+    "total_b": 1.0542558999852862
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.836054369619709,
+    "total_b": 1.5840110724632797
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1552.5850619668868,
+   "grok-4-7": 1630.2324265883603,
+   "haiku-5-5": 1456.8448058213914,
+   "mistral-medium-3": 1360.337705623362
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1548.743303442789,
+   "grok-4-7": 1615.9171314773655,
+   "haiku-5-5": 1461.516623184531,
+   "mistral-medium-3": 1373.8229418953147
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 455,
+    "buyer_target": 257,
+    "seller_reservation": 255,
+    "seller_target": 447
+   },
+   "budget_debate": {
+    "buyer_reservation": 517,
+    "buyer_target": 318,
+    "seller_reservation": 324,
+    "seller_target": 470
+   },
+   "job_offer": {
+    "buyer_reservation": 59805,
+    "buyer_target": 49102,
+    "seller_reservation": 47699,
+    "seller_target": 58821
+   }
+  },
+  "seed": "6cfb038503c15d1c307b1ccc5b885f6cfd36505b08caad77af621a26403b5b41",
+  "skipped_pairings": [],
+  "started_at": "2026-11-22T20:00:46+00:00",
+  "status": "complete"
+ },
+ "2026-11-23": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {},
+   "skipped": 0
+  },
+  "finished_at": "2026-11-23T20:12:57+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 2.344959452795032,
+    "total_b": 3.2359548388436856
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.6774166186744317,
+    "total_b": 2.153238522709368
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.8791445141641505,
+    "total_b": 2.6206525719068776
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.8177289646269954,
+    "total_b": 1.9783651576745742
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.094221541177165,
+    "total_b": 1.7013227052577247
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.3347637978894706,
+    "total_b": 3.1960124808857024
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1556.1693206741836,
+   "grok-4-7": 1643.5757388468594,
+   "haiku-5-5": 1452.5193897268637,
+   "mistral-medium-3": 1347.7355507520938
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1552.5850619668868,
+   "grok-4-7": 1630.2324265883603,
+   "haiku-5-5": 1456.8448058213914,
+   "mistral-medium-3": 1360.337705623362
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 429,
+    "buyer_target": 239,
+    "seller_reservation": 296,
+    "seller_target": 460
+   },
+   "budget_debate": {
+    "buyer_reservation": 522,
+    "buyer_target": 368,
+    "seller_reservation": 321,
+    "seller_target": 480
+   },
+   "job_offer": {
+    "buyer_reservation": 58035,
+    "buyer_target": 48396,
+    "seller_reservation": 45610,
+    "seller_target": 55782
+   }
+  },
+  "seed": "78a19de9523521c38bc98af9211b9fae51d6f062f635c38ed18ebd796ba741fd",
+  "skipped_pairings": [],
+  "started_at": "2026-11-23T20:01:42+00:00",
+  "status": "complete"
+ },
+ "2026-11-24": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {},
+   "skipped": 0
+  },
+  "finished_at": "2026-11-24T20:10:56+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 2.2905206593668797,
+    "total_b": 3.606096826029456
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.6807130683436835,
+    "total_b": 1.996848940437086
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.208527425231124,
+    "total_b": 2.6628936359202515
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.7582078949095843,
+    "total_b": 2.15603295942824
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.500741253357212,
+    "total_b": 1.8143618343455468
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.4514351608410627,
+    "total_b": 3.2402557587653527
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1559.526314091282,
+   "grok-4-7": 1656.0661511188634,
+   "haiku-5-5": 1448.4990840195162,
+   "mistral-medium-3": 1335.9084507703387
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1556.1693206741836,
+   "grok-4-7": 1643.5757388468594,
+   "haiku-5-5": 1452.5193897268637,
+   "mistral-medium-3": 1347.7355507520938
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 417,
+    "buyer_target": 231,
+    "seller_reservation": 279,
+    "seller_target": 432
+   },
+   "budget_debate": {
+    "buyer_reservation": 529,
+    "buyer_target": 398,
+    "seller_reservation": 357,
+    "seller_target": 484
+   },
+   "job_offer": {
+    "buyer_reservation": 56149,
+    "buyer_target": 47854,
+    "seller_reservation": 42977,
+    "seller_target": 55432
+   }
+  },
+  "seed": "9c482d5d38227e89c447e316289c0784c9113a33565d70d6f6b8cce677b548ab",
+  "skipped_pairings": [],
+  "started_at": "2026-11-24T20:01:19+00:00",
+  "status": "complete"
+ },
+ "2026-11-25": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {
+    "server": 1
+   },
+   "skipped": 0
+  },
+  "finished_at": "2026-11-25T20:12:26+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 1.353783774874272,
+    "total_b": 1.8390699276094227
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.7145578565322523,
+    "total_b": 1.231112157063315
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.4224104973859957,
+    "total_b": 0.8711768586391293
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.2627648899766895,
+    "total_b": 1.1994090813743514
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.319948605118073,
+    "total_b": 0.6306763920908216
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.4959335274103376,
+    "total_b": 1.954818282364126
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1562.6819470494058,
+   "grok-4-7": 1667.8042069287533,
+   "haiku-5-5": 1444.74829415482,
+   "mistral-medium-3": 1324.7655518670213
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1559.526314091282,
+   "grok-4-7": 1656.0661511188634,
+   "haiku-5-5": 1448.4990840195162,
+   "mistral-medium-3": 1335.9084507703387
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 384,
+    "buyer_target": 239,
+    "seller_reservation": 269,
+    "seller_target": 460
+   },
+   "budget_debate": {
+    "buyer_reservation": 514,
+    "buyer_target": 368,
+    "seller_reservation": 374,
+    "seller_target": 551
+   },
+   "job_offer": {
+    "buyer_reservation": 58416,
+    "buyer_target": 44619,
+    "seller_reservation": 45998,
+    "seller_target": 58492
+   }
+  },
+  "seed": "90873ddcc549891f3181f4c20d45293ac1a7572537b82e307c4e6c136529c0b8",
+  "skipped_pairings": [],
+  "started_at": "2026-11-25T20:01:09+00:00",
+  "status": "complete"
+ },
+ "2026-11-26": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {},
+   "skipped": 0
+  },
+  "finished_at": "2026-11-26T20:11:42+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 1.8171159171748186,
+    "total_b": 3.021684869904046
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.320414708815804,
+    "total_b": 1.5450474588655343
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.023865903366759,
+    "total_b": 2.043597602352854
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.899051374538471,
+    "total_b": 0.8896247697049346
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.5386398963171732,
+    "total_b": 0.4027578019770335
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.517630097385217,
+    "total_b": 2.4386365025946297
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1565.6584630991074,
+   "grok-4-7": 1678.8749967545252,
+   "haiku-5-5": 1441.2363519448127,
+   "mistral-medium-3": 1314.2301882015554
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1562.6819470494058,
+   "grok-4-7": 1667.8042069287533,
+   "haiku-5-5": 1444.74829415482,
+   "mistral-medium-3": 1324.7655518670213
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 476,
+    "buyer_target": 316,
+    "seller_reservation": 282,
+    "seller_target": 482
+   },
+   "budget_debate": {
+    "buyer_reservation": 504,
+    "buyer_target": 359,
+    "seller_reservation": 337,
+    "seller_target": 523
+   },
+   "job_offer": {
+    "buyer_reservation": 54724,
+    "buyer_target": 43420,
+    "seller_reservation": 44611,
+    "seller_target": 54742
+   }
+  },
+  "seed": "ec78db8353c5473eee76ec51d77de6edc42a284ca6355e955438ffd14e625585",
+  "skipped_pairings": [],
+  "started_at": "2026-11-26T20:00:58+00:00",
+  "status": "complete"
+ },
+ "2026-11-27": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {
+    "rate_limited": 1
+   },
+   "skipped": 0
+  },
+  "finished_at": "2026-11-27T20:10:13+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 3.478432579275795,
+    "total_b": 4.047878225092922
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.9641492879002675,
+    "total_b": 3.072777436129498
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.453909857275798,
+    "total_b": 3.1342470019268824
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 4.799416933032673,
+    "total_b": 2.4644271362231676
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.377232715530588,
+    "total_b": 2.505512209496417
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.341196400601523,
+    "total_b": 2.4693745320544336
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1568.4750162470232,
+   "grok-4-7": 1689.3508093738128,
+   "haiku-5-5": 1437.9368099626258,
+   "mistral-medium-3": 1304.237364416539
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1565.6584630991074,
+   "grok-4-7": 1678.8749967545252,
+   "haiku-5-5": 1441.2363519448127,
+   "mistral-medium-3": 1314.2301882015554
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 419,
+    "buyer_target": 289,
+    "seller_reservation": 338,
+    "seller_target": 499
+   },
+   "budget_debate": {
+    "buyer_reservation": 527,
+    "buyer_target": 405,
+    "seller_reservation": 316,
+    "seller_target": 441
+   },
+   "job_offer": {
+    "buyer_reservation": 58893,
+    "buyer_target": 48814,
+    "seller_reservation": 44640,
+    "seller_target": 53335
+   }
+  },
+  "seed": "fa826458a4f26c8998fe5e3fdaa9b93fbeef60cc2557635ac7243b701c98b748",
+  "skipped_pairings": [],
+  "started_at": "2026-11-27T20:01:37+00:00",
+  "status": "complete"
+ },
+ "2026-11-28": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {},
+   "skipped": 0
+  },
+  "finished_at": "2026-11-28T20:10:42+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 1.918023699056207,
+    "total_b": 3.4622501419143
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.0694908365660343,
+    "total_b": 2.9825591285240853
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.963220576432532,
+    "total_b": 2.0929162002078945
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.67815195948663,
+    "total_b": 1.3211600900506528
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.85863414131394,
+    "total_b": 1.148014668053199
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.200308162863308,
+    "total_b": 2.641326736562186
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1571.148153325712,
+   "grok-4-7": 1699.2933456191329,
+   "haiku-5-5": 1434.8268190071053,
+   "mistral-medium-3": 1294.731682048051
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1568.4750162470232,
+   "grok-4-7": 1689.3508093738128,
+   "haiku-5-5": 1437.9368099626258,
+   "mistral-medium-3": 1304.237364416539
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 462,
+    "buyer_target": 337,
+    "seller_reservation": 343,
+    "seller_target": 464
+   },
+   "budget_debate": {
+    "buyer_reservation": 543,
+    "buyer_target": 418,
+    "seller_reservation": 349,
+    "seller_target": 500
+   },
+   "job_offer": {
+    "buyer_reservation": 54796,
+    "buyer_target": 41966,
+    "seller_reservation": 46667,
+    "seller_target": 58285
+   }
+  },
+  "seed": "8b458dfff703cd0b61ee473014fe80ae46939a5f7db422a0e02f2bd6eba4b79f",
+  "skipped_pairings": [],
+  "started_at": "2026-11-28T20:01:11+00:00",
+  "status": "complete"
+ },
+ "2026-11-29": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {},
+   "skipped": 0
+  },
+  "finished_at": "2026-11-29T20:12:20+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 1.091930306495227,
+    "total_b": 2.4397536669949464
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.1371048897197285,
+    "total_b": 1.4166050202818137
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.5147573007852877,
+    "total_b": 0.9796357023682289
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.375035761001288,
+    "total_b": 1.239422115335549
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.65769425912467,
+    "total_b": 0.9068484884135676
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.0823064695605225,
+    "total_b": 1.4513828129990463
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1573.692218011156,
+   "grok-4-7": 1708.7555391367346,
+   "haiku-5-5": 1431.8865907397135,
+   "mistral-medium-3": 1285.6656521123973
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1571.148153325712,
+   "grok-4-7": 1699.2933456191329,
+   "haiku-5-5": 1434.8268190071053,
+   "mistral-medium-3": 1294.731682048051
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 405,
+    "buyer_target": 236,
+    "seller_reservation": 333,
+    "seller_target": 473
+   },
+   "budget_debate": {
+    "buyer_reservation": 483,
+    "buyer_target": 289,
+    "seller_reservation": 305,
+    "seller_target": 460
+   },
+   "job_offer": {
+    "buyer_reservation": 55913,
+    "buyer_target": 44797,
+    "seller_reservation": 43250,
+    "seller_target": 56652
+   }
+  },
+  "seed": "d4b5787442232f69234b14db2bce0683c8b25bb38c64942fbee6bdc5c42b8210",
+  "skipped_pairings": [],
+  "started_at": "2026-11-29T20:01:44+00:00",
+  "status": "complete"
+ },
+ "2026-11-30": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {},
+   "skipped": 0
+  },
+  "finished_at": "2026-11-30T20:18:43+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 2.101775026116829,
+    "total_b": 4.019535824150403
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.7764896932583554,
+    "total_b": 2.515333603673289
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.030653607459295,
+    "total_b": 2.8883301947613225
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.2447628865751117,
+    "total_b": 1.3970433294163116
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.6853354337867836,
+    "total_b": 2.5192203003731506
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.5986924365117665,
+    "total_b": 2.112614538534253
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1576.1196880812572,
+   "grok-4-7": 1717.7830429796682,
+   "haiku-5-5": 1429.0989397432293,
+   "mistral-medium-3": 1276.9983291958467
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1573.692218011156,
+   "grok-4-7": 1708.7555391367346,
+   "haiku-5-5": 1431.8865907397135,
+   "mistral-medium-3": 1285.6656521123973
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 448,
+    "buyer_target": 311,
+    "seller_reservation": 260,
+    "seller_target": 453
+   },
+   "budget_debate": {
+    "buyer_reservation": 512,
+    "buyer_target": 369,
+    "seller_reservation": 378,
+    "seller_target": 576
+   },
+   "job_offer": {
+    "buyer_reservation": 57906,
+    "buyer_target": 44740,
+    "seller_reservation": 44151,
+    "seller_target": 52878
+   }
+  },
+  "seed": "f281ea15f1903e043c15fbea956c01ed23832640883f32e0a57c063aeee1fed5",
+  "skipped_pairings": [],
+  "started_at": "2026-11-30T20:01:32+00:00",
+  "status": "complete"
+ },
+ "2026-12-01": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {},
+   "skipped": 0
+  },
+  "finished_at": "2026-12-01T20:12:34+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 1.0,
+    "total_a": 2.2832387460184704,
+    "total_b": 2.1972834917891095
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.2365292547285827,
+    "total_b": 2.248996327190283
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.7327426657300267,
+    "total_b": 2.567693201212958
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.1316159314564076,
+    "total_b": 2.2311051426369026
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.069529258328407,
+    "total_b": 2.0013334475400986
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.220167881220553,
+    "total_b": 2.3748160664013174
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1594.4414566959238,
+   "grok-4-7": 1710.4154401633705,
+   "haiku-5-5": 1426.448896101133,
+   "mistral-medium-3": 1268.6942070395742
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1576.1196880812572,
+   "grok-4-7": 1717.7830429796682,
+   "haiku-5-5": 1429.0989397432293,
+   "mistral-medium-3": 1276.9983291958467
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 445,
+    "buyer_target": 267,
+    "seller_reservation": 344,
+    "seller_target": 491
+   },
+   "budget_debate": {
+    "buyer_reservation": 526,
+    "buyer_target": 406,
+    "seller_reservation": 364,
+    "seller_target": 557
+   },
+   "job_offer": {
+    "buyer_reservation": 57416,
+    "buyer_target": 47666,
+    "seller_reservation": 42009,
+    "seller_target": 53076
+   }
+  },
+  "seed": "cd381358bd408f27714d12d1023a21413792eeb10165976dc24454609a4e5618",
+  "skipped_pairings": [],
+  "started_at": "2026-12-01T20:01:26+00:00",
+  "status": "complete"
+ },
+ "2026-12-02": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {},
+   "skipped": 0
+  },
+  "finished_at": "2026-12-02T20:14:04+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 2.001579406873235,
+    "total_b": 2.4895763382693374
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.6355106879701125,
+    "total_b": 1.7995159421526248
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.7851292816056143,
+    "total_b": 2.3669283129899643
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.502497656354627,
+    "total_b": 1.5295377042569605
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.872766628581257,
+    "total_b": 1.2386557892386927
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.204764817588863,
+    "total_b": 2.2292225349025374
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1595.551577735795,
+   "grok-4-7": 1719.617755961637,
+   "haiku-5-5": 1424.028437151057,
+   "mistral-medium-3": 1260.8022291515124
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1594.4414566959238,
+   "grok-4-7": 1710.4154401633705,
+   "haiku-5-5": 1426.448896101133,
+   "mistral-medium-3": 1268.6942070395742
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 381,
+    "buyer_target": 228,
+    "seller_reservation": 270,
+    "seller_target": 464
+   },
+   "budget_debate": {
+    "buyer_reservation": 543,
+    "buyer_target": 391,
+    "seller_reservation": 322,
+    "seller_target": 518
+   },
+   "job_offer": {
+    "buyer_reservation": 58309,
+    "buyer_target": 49139,
+    "seller_reservation": 45534,
+    "seller_target": 58974
+   }
+  },
+  "seed": "ed521a8f659e89eb9b852101f6c934f07dcad7f01905c3c344dcd20a856763f9",
+  "skipped_pairings": [],
+  "started_at": "2026-12-02T20:01:16+00:00",
+  "status": "complete"
+ },
+ "2026-12-03": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {},
+   "skipped": 0
+  },
+  "finished_at": "2026-12-03T20:12:50+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 1.075720924950424,
+    "total_b": 1.3245778561832073
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.002342431080203,
+    "total_b": 2.046164430861649
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.995898517851308,
+    "total_b": 1.4038375940799608
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.936197669706236,
+    "total_b": 1.7613507168214253
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.3319349335663273,
+    "total_b": 1.1573264884884482
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 0.0,
+    "total_a": 1.8030140987184091,
+    "total_b": 2.6412362767807216
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1596.669070258402,
+   "grok-4-7": 1728.409351665287,
+   "haiku-5-5": 1405.7129875137737,
+   "mistral-medium-3": 1269.2085905625388
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1595.551577735795,
+   "grok-4-7": 1719.617755961637,
+   "haiku-5-5": 1424.028437151057,
+   "mistral-medium-3": 1260.8022291515124
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 426,
+    "buyer_target": 246,
+    "seller_reservation": 325,
+    "seller_target": 486
+   },
+   "budget_debate": {
+    "buyer_reservation": 505,
+    "buyer_target": 342,
+    "seller_reservation": 365,
+    "seller_target": 562
+   },
+   "job_offer": {
+    "buyer_reservation": 58740,
+    "buyer_target": 48093,
+    "seller_reservation": 47212,
+    "seller_target": 55507
+   }
+  },
+  "seed": "e026332dde041467f739ffdd2d7e151750c6aff93cf440c57094a50faa40f531",
+  "skipped_pairings": [],
+  "started_at": "2026-12-03T20:01:23+00:00",
+  "status": "complete"
+ },
+ "2026-12-04": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {
+    "rate_limited": 1
+   },
+   "skipped": 0
+  },
+  "finished_at": "2026-12-04T20:11:26+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 2.9139920616860753,
+    "total_b": 3.8872375438227467
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 4.269503693355818,
+    "total_b": 2.674514340567872
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.473735398154201,
+    "total_b": 2.541390397819968
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.608761547345887,
+    "total_b": 2.035106326653766
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.939282577555651,
+    "total_b": 2.055023654588887
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.216274913980747,
+    "total_b": 2.7600726066473733
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1597.6721910362314,
+   "grok-4-7": 1736.7355246449042,
+   "haiku-5-5": 1404.564296583066,
+   "mistral-medium-3": 1261.0279877357996
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1596.669070258402,
+   "grok-4-7": 1728.409351665287,
+   "haiku-5-5": 1405.7129875137737,
+   "mistral-medium-3": 1269.2085905625388
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 383,
+    "buyer_target": 227,
+    "seller_reservation": 254,
+    "seller_target": 393
+   },
+   "budget_debate": {
+    "buyer_reservation": 525,
+    "buyer_target": 350,
+    "seller_reservation": 308,
+    "seller_target": 508
+   },
+   "job_offer": {
+    "buyer_reservation": 59873,
+    "buyer_target": 51465,
+    "seller_reservation": 44624,
+    "seller_target": 56916
+   }
+  },
+  "seed": "9d00bdb7f3efbb0ae7f04bf64601a196f41d0e5c51ec428c7999badd2e2069d0",
+  "skipped_pairings": [],
+  "started_at": "2026-12-04T20:01:36+00:00",
+  "status": "complete"
+ },
+ "2026-12-05": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {},
+   "skipped": 0
+  },
+  "finished_at": "2026-12-05T20:10:50+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 2.3962884947437555,
+    "total_b": 4.4385166649461585
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 4.139926104087727,
+    "total_b": 2.6373149329116012
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.402151445539942,
+    "total_b": 2.345509997465103
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.7175230558183676,
+    "total_b": 2.141701042945445
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 5.019557370515019,
+    "total_b": 1.689837170442871
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.098152121987024,
+    "total_b": 2.53653693531913
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1598.6887421235253,
+   "grok-4-7": 1744.7259720185386,
+   "haiku-5-5": 1403.4143007556195,
+   "mistral-medium-3": 1253.170985102318
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1597.6721910362314,
+   "grok-4-7": 1736.7355246449042,
+   "haiku-5-5": 1404.564296583066,
+   "mistral-medium-3": 1261.0279877357996
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 453,
+    "buyer_target": 306,
+    "seller_reservation": 317,
+    "seller_target": 465
+   },
+   "budget_debate": {
+    "buyer_reservation": 492,
+    "buyer_target": 332,
+    "seller_reservation": 355,
+    "seller_target": 482
+   },
+   "job_offer": {
+    "buyer_reservation": 59301,
+    "buyer_target": 48290,
+    "seller_reservation": 42765,
+    "seller_target": 53788
+   }
+  },
+  "seed": "03d2c3055f92386798e2bc5e6caf0c3c1939e1ed70d12a88ebb923048eb933d9",
+  "skipped_pairings": [],
+  "started_at": "2026-12-05T20:01:05+00:00",
+  "status": "complete"
+ },
+ "2026-12-06": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {
+    "rate_limited": 2
+   },
+   "skipped": 0
+  },
+  "finished_at": "2026-12-06T20:11:52+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 1.9641490787282403,
+    "total_b": 2.405799820272039
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.3883065908527765,
+    "total_b": 1.7933576350092413
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.369662809086387,
+    "total_b": 0.6792879670051308
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.886651631296526,
+    "total_b": 1.3118796339239422
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.045115880890933,
+    "total_b": 1.2528881764753428
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 0.0,
+    "total_a": 1.9321628897254692,
+    "total_b": 1.9714326396235644
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1599.7163275169726,
+   "grok-4-7": 1752.4074901413744,
+   "haiku-5-5": 1386.2641458060948,
+   "mistral-medium-3": 1261.6120365355596
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1598.6887421235253,
+   "grok-4-7": 1744.7259720185386,
+   "haiku-5-5": 1403.4143007556195,
+   "mistral-medium-3": 1253.170985102318
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 397,
+    "buyer_target": 215,
+    "seller_reservation": 342,
+    "seller_target": 529
+   },
+   "budget_debate": {
+    "buyer_reservation": 481,
+    "buyer_target": 297,
+    "seller_reservation": 345,
+    "seller_target": 545
+   },
+   "job_offer": {
+    "buyer_reservation": 57056,
+    "buyer_target": 43875,
+    "seller_reservation": 42701,
+    "seller_target": 52045
+   }
+  },
+  "seed": "113b6033302468266b34244e83faba476f889b3b7a0094f555bbca3d3b3cee90",
+  "skipped_pairings": [],
+  "started_at": "2026-12-06T20:01:01+00:00",
+  "status": "complete"
+ },
+ "2026-12-07": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {
+    "rate_limited": 2
+   },
+   "skipped": 0
+  },
+  "finished_at": "2026-12-07T20:12:11+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 1.7623158380580115,
+    "total_b": 2.2836489029391327
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.3701510916798783,
+    "total_b": 1.4685486208767333
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.411414830869314,
+    "total_b": 1.2416352451184982
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 1.959993544743,
+    "total_b": 0.7821392667201568
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.450938244001571,
+    "total_b": 0.8619474858152653
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.8045857241196557,
+    "total_b": 1.8526732851936776
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1600.6438437529355,
+   "grok-4-7": 1759.7310071698528,
+   "haiku-5-5": 1386.154963628203,
+   "mistral-medium-3": 1253.4701854490104
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1599.7163275169726,
+   "grok-4-7": 1752.4074901413744,
+   "haiku-5-5": 1386.2641458060948,
+   "mistral-medium-3": 1261.6120365355596
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 433,
+    "buyer_target": 263,
+    "seller_reservation": 289,
+    "seller_target": 477
+   },
+   "budget_debate": {
+    "buyer_reservation": 481,
+    "buyer_target": 285,
+    "seller_reservation": 378,
+    "seller_target": 561
+   },
+   "job_offer": {
+    "buyer_reservation": 55643,
+    "buyer_target": 42225,
+    "seller_reservation": 42614,
+    "seller_target": 56465
+   }
+  },
+  "seed": "6b89e47804a8164cf6ac0e74bc329a1ebcf8fa2eaa2d9415e70fda1d00c5ad62",
+  "skipped_pairings": [],
+  "started_at": "2026-12-07T20:02:04+00:00",
+  "status": "complete"
+ },
+ "2026-12-08": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {},
+   "skipped": 0
+  },
+  "finished_at": "2026-12-08T20:12:22+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 1.6676794001021689,
+    "total_b": 2.682033960982764
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.8977056774910137,
+    "total_b": 2.183548233256722
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.6544957291515248,
+    "total_b": 1.407544666210112
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.1216441586630155,
+    "total_b": 0.4263666033017872
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.045811155789477,
+    "total_b": 1.1289318100565424
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 0.0,
+    "total_a": 2.373966951970828,
+    "total_b": 2.698654945494953
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1601.586291908498,
+   "grok-4-7": 1766.7959339639062,
+   "haiku-5-5": 1369.9657772166586,
+   "mistral-medium-3": 1261.6519969109388
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1600.6438437529355,
+   "grok-4-7": 1759.7310071698528,
+   "haiku-5-5": 1386.154963628203,
+   "mistral-medium-3": 1253.4701854490104
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 440,
+    "buyer_target": 283,
+    "seller_reservation": 289,
+    "seller_target": 463
+   },
+   "budget_debate": {
+    "buyer_reservation": 509,
+    "buyer_target": 315,
+    "seller_reservation": 365,
+    "seller_target": 562
+   },
+   "job_offer": {
+    "buyer_reservation": 54014,
+    "buyer_target": 44739,
+    "seller_reservation": 46164,
+    "seller_target": 54599
+   }
+  },
+  "seed": "0e30362819ab2a71877b4315054a5a1ced5e1269c9b7d858a75ca3c02b4af9c9",
+  "skipped_pairings": [],
+  "started_at": "2026-12-08T20:01:18+00:00",
+  "status": "complete"
+ },
+ "2026-12-09": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {},
+   "skipped": 0
+  },
+  "finished_at": "2026-12-09T20:10:54+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 2.9784681157897364,
+    "total_b": 4.566853896743752
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 4.1625242405724805,
+    "total_b": 3.531558398189721
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.814552862135886,
+    "total_b": 2.813675403628695
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 4.188556832442002,
+    "total_b": 2.342136362330658
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.993803577911528,
+    "total_b": 2.7638610226271982
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.837160073127178,
+    "total_b": 2.888779441964103
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1602.4461987567875,
+   "grok-4-7": 1773.5619302902878,
+   "haiku-5-5": 1370.7328955586713,
+   "mistral-medium-3": 1253.258975394255
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1601.586291908498,
+   "grok-4-7": 1766.7959339639062,
+   "haiku-5-5": 1369.9657772166586,
+   "mistral-medium-3": 1261.6519969109388
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 451,
+    "buyer_target": 263,
+    "seller_reservation": 290,
+    "seller_target": 416
+   },
+   "budget_debate": {
+    "buyer_reservation": 490,
+    "buyer_target": 358,
+    "seller_reservation": 319,
+    "seller_target": 472
+   },
+   "job_offer": {
+    "buyer_reservation": 59765,
+    "buyer_target": 47744,
+    "seller_reservation": 42004,
+    "seller_target": 51266
+   }
+  },
+  "seed": "8862058a0fba2c25b7ee065e5492211687f3d33243e977a0d411ca3a84745d73",
+  "skipped_pairings": [],
+  "started_at": "2026-12-09T20:01:05+00:00",
+  "status": "complete"
+ },
+ "2026-12-10": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {},
+   "skipped": 0
+  },
+  "finished_at": "2026-12-10T20:12:23+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 1.5147442111646616,
+    "total_b": 2.4809077850969894
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.1779685377448565,
+    "total_b": 1.453837197276852
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.2389972727889216,
+    "total_b": 1.2099184125840665
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.734388463556179,
+    "total_b": 1.2675981074863993
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.823674107220514,
+    "total_b": 1.1794434933901956
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.15157536309335,
+    "total_b": 2.483709815787825
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1603.3226009230536,
+   "grok-4-7": 1780.1077901644048,
+   "haiku-5-5": 1371.3570035349685,
+   "mistral-medium-3": 1245.2126053775744
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1602.4461987567875,
+   "grok-4-7": 1773.5619302902878,
+   "haiku-5-5": 1370.7328955586713,
+   "mistral-medium-3": 1253.258975394255
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 464,
+    "buyer_target": 270,
+    "seller_reservation": 267,
+    "seller_target": 466
+   },
+   "budget_debate": {
+    "buyer_reservation": 481,
+    "buyer_target": 315,
+    "seller_reservation": 378,
+    "seller_target": 538
+   },
+   "job_offer": {
+    "buyer_reservation": 59306,
+    "buyer_target": 46987,
+    "seller_reservation": 44910,
+    "seller_target": 57058
+   }
+  },
+  "seed": "1d65495396eb9affff74ea98282b9ade62f52cf6de52841f9609d65706a36a66",
+  "skipped_pairings": [],
+  "started_at": "2026-12-10T20:00:51+00:00",
+  "status": "complete"
+ },
+ "2026-12-11": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {},
+   "skipped": 0
+  },
+  "finished_at": "2026-12-11T20:12:49+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 2.749187841645995,
+    "total_b": 3.5936007053056045
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 4.354780031361203,
+    "total_b": 3.017708490141022
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.709581064246492,
+    "total_b": 2.7133873655603558
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 4.617068268160946,
+    "total_b": 2.752958349471375
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 5.213667646467731,
+    "total_b": 2.2375286346370418
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.589668252891424,
+    "total_b": 2.901419224479665
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1604.213811929363,
+   "grok-4-7": 1786.4484673190802,
+   "haiku-5-5": 1371.851826386667,
+   "mistral-medium-3": 1237.4858943648915
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1603.3226009230536,
+   "grok-4-7": 1780.1077901644048,
+   "haiku-5-5": 1371.3570035349685,
+   "mistral-medium-3": 1245.2126053775744
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 478,
+    "buyer_target": 351,
+    "seller_reservation": 256,
+    "seller_target": 397
+   },
+   "budget_debate": {
+    "buyer_reservation": 523,
+    "buyer_target": 349,
+    "seller_reservation": 334,
+    "seller_target": 530
+   },
+   "job_offer": {
+    "buyer_reservation": 57829,
+    "buyer_target": 47966,
+    "seller_reservation": 46667,
+    "seller_target": 58165
+   }
+  },
+  "seed": "3af9372a86cd5e15d47005c4d238ad7ca91151d063c094fa3d6faca1cf19b06d",
+  "skipped_pairings": [],
+  "started_at": "2026-12-11T20:01:41+00:00",
+  "status": "complete"
+ },
+ "2026-12-12": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {},
+   "skipped": 0
+  },
+  "finished_at": "2026-12-12T20:12:43+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 2.0444128112155178,
+    "total_b": 3.140865693742876
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.283985707003863,
+    "total_b": 2.468417792741861
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.342660821802255,
+    "total_b": 1.4315289278239316
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.834126590485935,
+    "total_b": 1.0836259330452351
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.194418556282554,
+    "total_b": 1.6249114236144555
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.088238148044957,
+    "total_b": 2.6943058407185907
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1605.118175455203,
+   "grok-4-7": 1792.5973836957698,
+   "haiku-5-5": 1372.2297650170287,
+   "mistral-medium-3": 1230.054675832
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1604.213811929363,
+   "grok-4-7": 1786.4484673190802,
+   "haiku-5-5": 1371.851826386667,
+   "mistral-medium-3": 1237.4858943648915
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 460,
+    "buyer_target": 306,
+    "seller_reservation": 314,
+    "seller_target": 442
+   },
+   "budget_debate": {
+    "buyer_reservation": 500,
+    "buyer_target": 301,
+    "seller_reservation": 376,
+    "seller_target": 571
+   },
+   "job_offer": {
+    "buyer_reservation": 57860,
+    "buyer_target": 47240,
+    "seller_reservation": 44575,
+    "seller_target": 55447
+   }
+  },
+  "seed": "771f2d753b87d844fa0a6f36fa5b5e4086a2b387a15fa1e8da32b7aa0077971b",
+  "skipped_pairings": [],
+  "started_at": "2026-12-12T20:01:17+00:00",
+  "status": "complete"
+ },
+ "2026-12-13": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {},
+   "skipped": 0
+  },
+  "finished_at": "2026-12-13T20:12:27+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 1.9861409453368033,
+    "total_b": 2.254911696876066
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.7908674505754276,
+    "total_b": 1.5111579182803099
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 2.6534311299274367,
+    "total_b": 1.5905455771808918
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 2.5676364170565202,
+    "total_b": 0.8740721721674991
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.0948675448031118,
+    "total_b": 1.0896673551381548
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 0.0,
+    "total_a": 1.8165664134543522,
+    "total_b": 2.4939495839288717
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1606.0340884288908,
+   "grok-4-7": 1798.566637437785,
+   "haiku-5-5": 1356.5020178758557,
+   "mistral-medium-3": 1238.8972562574702
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1605.118175455203,
+   "grok-4-7": 1792.5973836957698,
+   "haiku-5-5": 1372.2297650170287,
+   "mistral-medium-3": 1230.054675832
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 411,
+    "buyer_target": 226,
+    "seller_reservation": 307,
+    "seller_target": 431
+   },
+   "budget_debate": {
+    "buyer_reservation": 496,
+    "buyer_target": 302,
+    "seller_reservation": 355,
+    "seller_target": 541
+   },
+   "job_offer": {
+    "buyer_reservation": 57465,
+    "buyer_target": 43737,
+    "seller_reservation": 43416,
+    "seller_target": 54472
+   }
+  },
+  "seed": "405319b79430a6425ebef43ebd4089f79b5be90559bc55b059e28ece174de13a",
+  "skipped_pairings": [],
+  "started_at": "2026-12-13T20:01:21+00:00",
+  "status": "complete"
+ },
+ "2026-12-14": {
+  "attempts": 1,
+  "ceiling": 1500000,
+  "ceiling_hit": false,
+  "counts": {
+   "errors": 0,
+   "not_played": 0,
+   "played": 36,
+   "retries": {
+    "rate_limited": 1
+   },
+   "skipped": 0
+  },
+  "finished_at": "2026-12-14T20:11:11+00:00",
+  "model_drift": [],
+  "model_versions": {
+   "gemini-3-8-flash": [
+    "gemini-3.8-flash"
+   ],
+   "grok-4-7": [
+    "xai/grok-4.7"
+   ],
+   "haiku-5-5": [
+    "claude-haiku-5-5"
+   ],
+   "mistral-medium-3": [
+    "mistral-medium-3"
+   ]
+  },
+  "pairing_results": [
+   {
+    "a": "gemini-3-8-flash",
+    "b": "grok-4-7",
+    "score_a": 0.0,
+    "total_a": 2.6440851194763866,
+    "total_b": 4.321468203086324
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.8923055810967195,
+    "total_b": 3.035006911150781
+   },
+   {
+    "a": "gemini-3-8-flash",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.914278665358763,
+    "total_b": 3.071441395986092
+   },
+   {
+    "a": "grok-4-7",
+    "b": "haiku-5-5",
+    "score_a": 1.0,
+    "total_a": 3.799501533549778,
+    "total_b": 3.1185181532444326
+   },
+   {
+    "a": "grok-4-7",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 4.425003874445665,
+    "total_b": 2.522466617850477
+   },
+   {
+    "a": "haiku-5-5",
+    "b": "mistral-medium-3",
+    "score_a": 1.0,
+    "total_a": 3.917841336980649,
+    "total_b": 3.0732713729548147
+   }
+  ],
+  "ratings_after": {
+   "gemini-3-8-flash": 1606.8615056175292,
+   "grok-4-7": 1804.3158346403502,
+   "haiku-5-5": 1357.654858786349,
+   "mistral-medium-3": 1231.167800955773
+  },
+  "ratings_applied": true,
+  "ratings_before": {
+   "gemini-3-8-flash": 1606.0340884288908,
+   "grok-4-7": 1798.566637437785,
+   "haiku-5-5": 1356.5020178758557,
+   "mistral-medium-3": 1238.8972562574702
+  },
+  "redactions": {},
+  "scenario_values": {
+   "bike_sale": {
+    "buyer_reservation": 446,
+    "buyer_target": 295,
+    "seller_reservation": 292,
+    "seller_target": 448
+   },
+   "budget_debate": {
+    "buyer_reservation": 519,
+    "buyer_target": 356,
+    "seller_reservation": 308,
+    "seller_target": 508
+   },
+   "job_offer": {
+    "buyer_reservation": 59442,
+    "buyer_target": 49297,
+    "seller_reservation": 46725,
+    "seller_target": 55377
+   }
+  },
+  "seed": "e7f716cbfd862d0dcfd1a8948a1eda6175115c050a9a647cd0c50d7818d2a7a1",
+  "skipped_pairings": [],
+  "started_at": "2026-12-14T20:01:04+00:00",
+  "status": "complete"
+ }
+}
