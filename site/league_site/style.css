@@ -20,3 +20,5 @@ td.num, th.num { text-align: right; }
 ul.rounds { padding-left: 1.2rem; }
 td.message { white-space: normal; min-width: 16rem; overflow-wrap: anywhere; }
 body > footer { margin-top: 3rem; padding-bottom: 3rem; color: var(--muted); font-size: .85rem; }
+details { margin: 0.5rem 0; }
+summary { cursor: pointer; }
