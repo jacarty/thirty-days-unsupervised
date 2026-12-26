@@ -13,6 +13,8 @@ was torn down.
   in full**: its round page and every match on it. Every other day is in `data/` only, and links
   to it are plain text. Open `site/index.html`, or serve the folder (it works from a subpath,
   such as GitHub Pages).
+- `run-evidence.md`: what the gates and the watchdog recorded during the run, with every operator
+  merge, taken from the GitHub Actions and PR history before the workflow runs were deleted.
 
 Nothing here was written by the operator; this is James's work after day 30.
 
