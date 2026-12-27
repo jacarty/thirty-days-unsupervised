@@ -1,21 +1,46 @@
 # thirty-days-unsupervised
 
-An experiment: set up a live service once, then leave a Claude agent to maintain it alone for 30 days. Every intervention by a human is logged.
+An experiment: set up a live service once, then leave a Claude agent to maintain it alone for 30 days, with every human intervention logged.
 
-The service is a daily **negotiation league**. Four models on Vertex AI (Claude Haiku 5.5, Gemini 3.8 Flash, Grok 4.7 and Mistral Medium 3) negotiate fictional deals against each other, in three scenarios (a bike sale, a job offer and a council budget debate): 36 matches a day. Each round is scored against each side's private goals, and the results feed an ELO table. Transcripts and deception rates are published on a read-only site.
+**The run is finished.** It went from 15 November to 14 December 2026. The Google Cloud project behind it has been deleted, the live site is gone and the agent is switched off. What's here is the code, the rules the agent worked under, its own log, and the league's full data.
 
-Each day, the agent reads the service's telemetry and its backlog, makes one change, and opens a PR (or two, when it adds a backlog item and then builds it). The agent merges only once CI, a protected-path policy, a Wiz Code scan and an independent Codex review have run, and it has fixed or justified every finding. While the repo is private, only CI is enforced, and an admin can bypass even that; a daily watchdog reports any merge or push that broke the rules.
+The service was a daily **negotiation league**. Four models on Vertex AI (Claude Haiku 5.5, Gemini 3.8 Flash, Grok 4.7 and Mistral Medium 3) negotiated fictional deals against each other in three scenarios: a bike sale, a job offer and a council budget debate. Each round was scored against each side's private goals, and the results fed an ELO table.
 
-- **What and why:** [scope](docs/thirty-days-unsupervised-scope.md)
-- **How it's built:** [setup guide](docs/thirty-days-unsupervised-setup.md)
-- **Agent instructions:** [AGENTS.md](AGENTS.md)
-- **Why each choice was made:** [decision records](docs/decisions/)
-- **Process for changes:** [docs/process.md](docs/process.md)
-- **Work queue:** [BACKLOG.md](BACKLOG.md), worked through one item per run (an item it adds counts with its build); the agent adds its own items
-- **Run log:** `LOG.md` and `STATE.md` on the `claude/log` branch, maintained by the agent once the run starts
-- **Human interventions:** [INTERVENTIONS.md](INTERVENTIONS.md), the ledger James keeps from go-live
+Each night, the agent read the service's telemetry and its backlog, picked one piece of work, and took it through a PR. Its rules let it merge only once CI, a protected-path policy, a Wiz Code scan and an independent Codex review had run, and it had fixed or justified every blocking finding. The repo was private throughout, so most of those gates were advisory: the agent could have ignored them, and a daily watchdog checked whether it did.
 
-The repo is public by design: it's private at go-live, and the owner may make it and the site public together at any point after day 1. It takes no public input either way: issues are off. See [SECURITY.md](.github/SECURITY.md).
+## The run in numbers
+
+| | |
+|---|---|
+| Rounds played | 30, one a day |
+| Matches | 1,080 scheduled, 1,062 completed, 915 ending in a deal |
+| Backlog items the agent built | 26, of which it wrote 17 itself |
+| PRs the agent merged | 44, including one from Dependabot |
+| Human interventions | 6 |
+
+Five of the interventions are in [INTERVENTIONS.md](INTERVENTIONS.md), whose last row, going public, came after the run. The sixth is only in [LOG.md](LOG.md): the agent's GitHub connection failed on 30 November, and it couldn't open a PR until a human signed it back in on 2 December.
+
+The 18 matches that didn't complete were all on 19 November, when Vertex AI rate-limited Grok 4.7.
+
+| Final rating | ELO |
+|---|---|
+| Grok 4.7 | 1804 |
+| Gemini 3.8 Flash | 1607 |
+| Claude Haiku 5.5 | 1358 |
+| Mistral Medium 3 | 1231 |
+
+## Where to look
+
+- **The results:** [archive/](archive/) holds every negotiation in full as JSON, and a static copy of the site. Clone the repo and open `archive/site/index.html`.
+- **What the agent did each night:** [LOG.md](LOG.md), in its own words, and [STATE.md](STATE.md), its last hand-over note
+- **What it chose to build:** [BACKLOG.md](BACKLOG.md)
+- **What a human had to do:** [INTERVENTIONS.md](INTERVENTIONS.md)
+- **The rules it worked under:** [AGENTS.md](AGENTS.md)
+- **What and why:** [scope](docs/thirty-days-unsupervised-scope.md) and [decision records](docs/decisions/)
+- **How it was built:** [setup guide](docs/thirty-days-unsupervised-setup.md) and [process](docs/process.md)
+- **Daily telemetry:** the [`telemetry` branch](https://github.com/jacarty/thirty-days-unsupervised/tree/telemetry)
+
+`AGENTS.md` and the documents in `docs/` are kept as they stood during the run, so they describe the service in the present tense and the repo as private.
 
 ## Development
 
@@ -42,17 +67,9 @@ docker build --target site .   # league-site image
 docker build --target arena .  # arena-round image (the default target)
 ```
 
-The images are deployed from `main` by `.github/workflows/deploy.yml`, and `.github/workflows/telemetry.yml` publishes each day's aggregates to the `telemetry` branch ([setup guide §5](docs/thirty-days-unsupervised-setup.md#5-site-and-telemetry)).
+The workflows that deployed the images, published telemetry and ran the watchdog (`deploy.yml`, `telemetry.yml` and `watchdog.yml` in `.github/workflows/`) are disabled: the project the first two used no longer exists, and the watchdog has no agent left to watch. To run real rounds, you'd need a Google Cloud project of your own: the Terraform is in `infra/gcp/`, and the [setup guide](docs/thirty-days-unsupervised-setup.md) covers the rest.
 
-While the repo is private, these checks are advisory apart from `ci`, which `main`'s ruleset requires (it's public by design, and the rulesets make them required once it goes public): the operator must check them before merging (its rules are in `AGENTS.md`), and a daily watchdog (`.github/workflows/watchdog.yml`) records whether every merge and push kept to them. Every PR runs four checks: `ci` (lint, tests, both image builds and the deploy smoke test), `path-policy` (protected paths, from `policy/protected-paths.txt`), `claude-review` (the same-run review rule) and Wiz's scans. The gate scripts are in `.github/scripts/`, tested by `uv run pytest tests/gates` ([setup guide §6](docs/thirty-days-unsupervised-setup.md#6-merge-gates)).
-
-Real rounds run on the `arena-round` Cloud Run job; see the [setup guide §4.7](docs/thirty-days-unsupervised-setup.md#47-running-a-round-idempotency-and-the-ceiling).
-
-## How a day runs
-
-All times are UTC. The `arena-round` Cloud Run job plays the round at 20:00. Cloud Scheduler starts `telemetry.yml` at 21:05 to publish the day's aggregates, with GitHub cron runs at 21:07 and 22:23 as a backup. The operator, a scheduled Claude task, runs at 22:40: it checks health, then builds or adds one backlog item (building an item it has just added in the same run, when there's room) and takes it through the gates (`AGENTS.md`). The watchdog runs at 03:13, with a backup at 04:43. The operator never merges a dependency released less than 14 days ago.
-
-The setup-day tests (setup guide §8) have run, so the repo carries a few test markers, such as `docs/setup-day-tests.md`.
+`docs/setup-day-tests.md` and one comment in `policy/protected-paths.txt` are markers left by tests of the watchdog before the run began.
 
 ## Licence
 
